@@ -1,0 +1,1678 @@
+
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <link rel="stylesheet" href="/static/new/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/static/new/css/line-awesome.min.css">
+  <link rel="stylesheet" href="/static/new/css/flaticon.css">
+  <link rel="stylesheet" href="/static/new/css/swiper-min.css">
+  <link rel="stylesheet" href="/static/new/css/magnific-popup.min.css">
+  <link rel="stylesheet" href="/static/new/css/fancybox.min.css">
+  <link rel="stylesheet" href="/static/new/css/aos.min.css">
+  <link rel="stylesheet" href="/static/new/css/style.css">
+  <link rel="stylesheet" href="/static/new/css/responsive.css">
+  <link rel="stylesheet" href="/static/datatables/dataTables.bootstrap4.min.css">
+  <link rel="stylesheet" href="/static/datatables/buttons.bootstrap4.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/css/select2.min.css" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://code.jquery.com/ui/1.12.1/themes/base/jquery-ui.css">
+  <link rel="icon" type="image/png" href="/static/assets/imgs/logo.png">
+  <title>Rwanda LMIS  | Home </title>
+
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-17XDWE0NYL"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-17XDWE0NYL');
+  </script>
+
+  <style>
+    /* ═══════════════════════════════════════════════════
+       STICKY HEADER FIX — ROOT CAUSE FIXES
+       The original theme's .page-wrapper likely has
+       overflow:hidden or overflow:auto which breaks
+       position:sticky on all children. We fix that here
+       at the highest specificity before anything else.
+    ═══════════════════════════════════════════════════ */
+
+    /* 1. Allow the page to scroll on <html> — not on body or a wrapper */
+    html {
+      overflow-y: scroll !important; /* scroll context lives HERE */
+      overflow-x: hidden !important;
+    }
+
+    /* 2. Body and page-wrapper must NOT create a new scroll container */
+    body {
+      overflow: visible !important;
+    }
+
+    .page-wrapper {
+      overflow: visible !important; /* THE main fix: don't trap stickiness */
+      position: relative;           /* keeps z-index context but not scroll */
+    }
+
+    /* 3. Any element with overflow:hidden that wraps the header
+          can break sticky — use clip instead for pure visual clipping
+          without creating a scroll container. Applied broadly as a
+          safety net for child sections. */
+    .hero-video-wrap,
+    .hero-wrap,
+    .banner-wrap,
+    [class*="hero"],
+    [class*="banner"] {
+      overflow: clip !important; /* clips visually but does NOT break sticky */
+    }
+
+    /* ═══════════════════════════════════════════════════
+       DESIGN TOKENS
+         #0574B9  → main blue
+         #3895CD  → footer / mid blue
+         bg-vulcan → dark top bar
+         #ffffff  → white nav bg
+         #1a2236  → dark text on white
+         #3a4a6b  → secondary text
+    ═══════════════════════════════════════════════════ */
+    :root {
+      --blue:      #0574B9;
+      --blue-mid:  #3895CD;
+      --white:     #FFFFFF;
+      --text-dark: #1a2236;
+      --text-mid:  #3a4a6b;
+      --font-head: 'Plus Jakarta Sans', sans-serif;
+      --font-body: 'DM Sans', sans-serif;
+      --ease:      cubic-bezier(0.4,0,0.2,1);
+
+      /* ── Heights used to offset sticky positions ── */
+      --util-h:   42px;    /* utility bar height          */
+      --nav-h:    79px;    /* main nav height             */
+      --header-h: 121px;   /* util-h + nav-h combined     */
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body { font-family: var(--font-body); margin: 0; color: var(--text-dark); }
+
+    /* The legacy theme (new/css/style.css) @imports Jost + Roboto and
+       applies them via class selectors, which outrank the bare `body`
+       rule above — so most content (headings, buttons, cards, tables)
+       was still rendering in the old theme's fonts, clashing with the
+       DM Sans/Plus Jakarta Sans pairing used in the new header. Force the new pairing
+       everywhere text actually renders. Icon fonts are untouched: every
+       icon in this project (Font Awesome/Flaticon/Line Awesome) is an
+       <i> tag, which this rule deliberately excludes. */
+    body, p, a, li, td, th, label, input, select, textarea, button,
+    .btn, span, div, table, h1, h2, h3, h4, h5, h6 {
+      font-family: var(--font-body) !important;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      font-family: var(--font-head) !important;
+    }
+
+    /* Offset anchor links so headings aren't hidden behind frozen header */
+    :target { scroll-margin-top: calc(var(--header-h) + 12px); }
+
+    /* Bootstrap 4's .container tops out at 1140px (its xl breakpoint),
+       which on wide/ultrawide monitors leaves large dead gutters on the
+       header and content. Past 1400px, hold a constant ~40px side gutter
+       instead of a fixed cap, so margins stay a standard size regardless
+       of monitor width; cap growth only on true ultrawide (2200px+) so
+       text/line-length never gets absurd. */
+    @media (min-width: 1400px) { .container { max-width: calc(100vw - 100px); } }
+    @media (min-width: 2200px) { .container { max-width: 2100px; } }
+
+    /* ── preserve originals ── */
+    .back-to-top        { display: none !important; }
+    .highcharts-credits { display: none !important; }
+    .select2-selection__clear { position: absolute !important; right: 2px !important; }
+    .btn-secondary      { background-color: var(--blue); }
+    .nav-pills .nav-link.active { color: #fff; background-color: var(--blue); }
+    .accordion-item .accordion-header .accordion-button { background-color: #e6f5fe !important; }
+    .fa-solid           { font-size: 20px; color: var(--blue); }
+    #menu ul li a       { padding: 10px 7px 15px 11px !important; }
+    .bg-primary         { --bs-bg-opacity:1; background-color: var(--blue) !important; }
+
+    /* ═══════════════════════════════════════════════════
+       UTILITY BAR — FROZEN
+       position:sticky + top:0 + z-index:1001
+       Works because html is the scroll container (not body/wrapper)
+    ═══════════════════════════════════════════════════ */
+    .util-bar {
+      position: sticky;
+      top: 0;
+      z-index: 1001;
+      padding: 9px 0;
+      font-size: 13px;
+      font-family: var(--font-body);
+      border-bottom: 1px solid rgba(255,255,255,0.10);
+      /* Prevent any inherited overflow from breaking sticky */
+      will-change: transform; /* promotes to own compositing layer */
+    }
+    .util-bar__inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .util-bar__contacts {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+    .util-bar__contacts a {
+      color: rgba(255,255,255,0.82);
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13px;
+      transition: color 0.2s var(--ease);
+    }
+    .util-bar__contacts a:hover { color: #fff; }
+    .util-bar__contacts i { color: #fff; font-size: 12px; opacity: 0.80; }
+
+    .util-bar__actions { display: flex; align-items: center; gap: 8px; }
+
+    .util-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 16px; border-radius: 20px;
+      font-size: 12.5px; font-weight: 500;
+      text-decoration: none;
+      transition: all 0.2s var(--ease);
+      white-space: nowrap;
+      font-family: var(--font-body);
+    }
+    .util-pill--ghost {
+      border: 1px solid rgba(255,255,255,0.35);
+      color: rgba(255,255,255,0.82);
+    }
+    .util-pill--ghost:hover {
+      background: rgba(255,255,255,0.12);
+      color: #fff;
+      border-color: rgba(255,255,255,0.65);
+    }
+    .util-pill--solid {
+      background: var(--blue);
+      color: #fff;
+      border: 1px solid var(--blue);
+    }
+    .util-pill--solid:hover {
+      background: var(--blue-mid);
+      border-color: var(--blue-mid);
+      color: #fff;
+    }
+    .util-divider { width: 1px; height: 18px; background: rgba(255,255,255,0.22); }
+
+    /* ═══════════════════════════════════════════════════
+       MAIN NAV — FROZEN
+       position:sticky + top:var(--util-h) + z-index:1000
+       Sits directly under the util-bar
+    ═══════════════════════════════════════════════════ */
+    .main-nav {
+      background: #ffffff;
+      position: sticky;
+      top: var(--util-h);
+      z-index: 1000;
+      box-shadow: 0 2px 16px rgba(0,0,0,0.10);
+      border-bottom: 3px solid var(--blue);
+      transition: box-shadow 0.2s var(--ease);
+      will-change: transform; /* own compositing layer — prevents flicker */
+    }
+    .main-nav.scrolled {
+      box-shadow: 0 4px 28px rgba(0,0,0,0.16);
+    }
+    .main-nav__inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 76px;
+      gap: 16px;
+    }
+
+    /* Logo */
+    .nav-logo {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      text-decoration: none;
+    }
+    .nav-logo img {
+      height: 46px;
+      width: auto;
+      object-fit: contain;
+    }
+
+    /* Nav list */
+    .nav-list {
+      display: flex;
+      align-items: center;
+      list-style: none;
+      margin: 0; padding: 0;
+      gap: 2px;
+      flex-wrap: nowrap;
+    }
+    .nav-list > li { position: relative; }
+
+    .nav-list > li > a {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-dark);
+      text-decoration: none;
+      border-radius: 6px;
+      white-space: nowrap;
+      font-family: var(--font-body);
+      transition: background 0.18s var(--ease), color 0.18s var(--ease);
+    }
+    .nav-list > li > a:hover {
+      background: rgba(5,116,185,0.08);
+      color: var(--blue);
+    }
+    .nav-list > li > a.active {
+      background: rgba(5,116,185,0.10);
+      color: var(--blue);
+      font-weight: 600;
+    }
+
+    /* Home: icon-only nav entry, sized to match the text items beside it */
+    .nav-list > li > a.nav-home-link {
+      padding: 10px 14px;
+      font-size: 17px;
+    }
+
+    /* Chevron */
+    .nav-list > li.has-children > a::after {
+      content: '';
+      display: inline-block;
+      width: 7px; height: 7px;
+      border-right: 1.8px solid var(--text-mid);
+      border-bottom: 1.8px solid var(--text-mid);
+      transform: rotate(45deg) translateY(-2px);
+      margin-left: 3px;
+      transition: transform 0.2s var(--ease);
+    }
+    .nav-list > li.has-children:hover > a::after {
+      transform: rotate(225deg) translateY(-2px);
+      border-color: var(--blue);
+    }
+
+    /* Dropdown */
+    .nav-dropdown {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      min-width: 240px;
+      background: var(--blue);
+      border: none;
+      border-radius: 8px;
+      padding: 8px;
+      list-style: none;
+      margin: 0;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(8px);
+      transition: opacity 0.18s var(--ease), transform 0.18s var(--ease);
+      box-shadow: 0 12px 32px rgba(5,116,185,0.30);
+      z-index: 50;
+    }
+    /* Invisible bridge over the gap above the dropdown — without this,
+       crossing that gap while moving the mouse toward a submenu item
+       drops :hover and the menu closes before the click lands. */
+    .nav-dropdown::before {
+      content: '';
+      position: absolute;
+      left: 0; right: 0;
+      top: -10px;
+      height: 10px;
+    }
+    .nav-list > li.has-children:hover .nav-dropdown {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+    .nav-dropdown li a {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 10px 16px;
+      font-size: 13.5px;
+      color: rgba(255,255,255,0.85);
+      text-decoration: none;
+      border-radius: 6px;
+      font-family: var(--font-body);
+      transition: background 0.15s, color 0.15s;
+    }
+    .nav-dropdown li a::before {
+      content: '';
+      width: 5px; height: 5px;
+      background: rgba(255,255,255,0.45);
+      border-radius: 50%;
+      flex-shrink: 0;
+      opacity: 0;
+      transition: opacity 0.15s;
+    }
+    .nav-dropdown li a:hover {
+      background: rgba(255,255,255,0.15);
+      color: #fff;
+    }
+    .nav-dropdown li a:hover::before { opacity: 1; }
+
+    /* Mobile toggle */
+    .nav-mobile-toggle {
+      display: none;
+      background: var(--blue);
+      border: none;
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 18px;
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 1100px) {
+      .nav-list > li > a { padding: 10px 10px; font-size: 13px; }
+    }
+    @media (max-width: 991px) {
+      .nav-list { display: none; }
+      .nav-mobile-toggle { display: block; }
+      .util-bar__contacts { display: none; }
+      :root {
+        --util-h:   48px;
+        --header-h: 127px;
+      }
+    }
+
+    /* ═══════════════════════════════════════════════════
+       MOBILE MENU PANEL
+       Fixed panel that appears directly below the frozen nav.
+       z-index 998 keeps it below the headers (1000/1001)
+       but above page content.
+    ═══════════════════════════════════════════════════ */
+    #mobileMenuPanel {
+      display: none;
+      position: fixed;
+      top: var(--header-h);   /* starts right below both sticky bars */
+      left: 0; right: 0;
+      background: #fff;
+      padding: 12px 16px;
+      z-index: 998;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+      max-height: calc(100vh - var(--header-h));
+      overflow-y: auto;
+    }
+    #mobileMenuPanel.open { display: block; }
+
+    #mobileMenuPanel .nav-list {
+      display: flex !important;
+      flex-direction: column;
+      width: 100%;
+      gap: 2px;
+    }
+    #mobileMenuPanel .nav-list > li { width: 100%; }
+    #mobileMenuPanel .nav-list > li > a {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 8px;
+    }
+    #mobileMenuPanel .nav-dropdown {
+      position: static;
+      opacity: 1;
+      pointer-events: auto;
+      transform: none;
+      box-shadow: none;
+      background: rgba(5,116,185,0.06);
+      border-radius: 8px;
+      margin: 4px 0 4px 12px;
+      padding: 4px;
+    }
+    #mobileMenuPanel .nav-dropdown li a {
+      color: var(--text-dark);
+      font-size: 13.5px;
+    }
+    #mobileMenuPanel .nav-dropdown li a::before {
+      background: var(--blue);
+      opacity: 0.4;
+    }
+    #mobileMenuPanel .nav-list > li.has-children > a::after {
+      border-color: var(--text-mid);
+    }
+
+    /* ═══════════════════════════════════════════════════
+       PAGE CONTENT OFFSET
+       Pushes all page content below the frozen header.
+       Without this, the first section slides under the header.
+       Using padding-top on a wrapper div (not margin, which
+       can collapse) — safest cross-page approach.
+    ═══════════════════════════════════════════════════ */
+    /* ═══════════════════════════════════════════════════
+       FOOTER  — #3895CD
+    ═══════════════════════════════════════════════════ */
+    .site-footer {
+      background-color: #3895CD;
+      font-family: var(--font-body);
+      position: relative;
+    }
+
+    .footer-main { padding: 60px 0 44px; }
+
+    .footer-grid {
+      display: grid;
+      grid-template-columns: 1.6fr 1fr 1.2fr 1.4fr;
+      gap: 48px;
+    }
+
+    /* Brand */
+    .footer-brand__logo {
+      height: 38px; width: auto; object-fit: contain;
+      margin-bottom: 16px; display: block;
+    }
+    .footer-brand__tagline {
+      font-size: 13.5px;
+      color: rgba(255,255,255,0.78);
+      line-height: 1.70;
+      margin-bottom: 22px;
+      max-width: 250px;
+    }
+    .footer-social { display: flex; gap: 10px; list-style: none; padding: 0; margin: 0; }
+    .footer-social a {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 36px; height: 36px; border-radius: 8px;
+      background: rgba(255,255,255,0.15);
+      border: 1px solid rgba(255,255,255,0.28);
+      color: #fff; font-size: 14px; text-decoration: none;
+      transition: background 0.18s, border-color 0.18s;
+    }
+    .footer-social a:hover {
+      background: rgba(255,255,255,0.28);
+      border-color: rgba(255,255,255,0.55);
+    }
+
+    /* Column headings */
+    .footer-col__title {
+      font-family: var(--font-head);
+      font-size: 12px; font-weight: 700;
+      letter-spacing: 0.12em; text-transform: uppercase;
+      color: #fff;
+      margin-bottom: 20px; padding-bottom: 12px;
+      border-bottom: 1px solid rgba(255,255,255,0.28);
+    }
+
+    /* Link lists */
+    .footer-links { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 2px; }
+    .footer-links a {
+      display: flex; align-items: center; gap: 9px;
+      padding: 6px 0; font-size: 14px;
+      color: rgba(255,255,255,0.80);
+      text-decoration: none;
+      transition: color 0.15s, gap 0.15s;
+    }
+    .footer-links a::before {
+      content: ''; width: 5px; height: 5px;
+      background: rgba(255,255,255,0.50); border-radius: 50%;
+      flex-shrink: 0; transition: background 0.15s;
+    }
+    .footer-links a:hover { color: #fff; gap: 12px; }
+    .footer-links a:hover::before { background: #fff; }
+
+    /* Contact column */
+    .footer-contact-item { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 16px; }
+    .footer-contact-item__icon {
+      width: 36px; height: 36px;
+      background: rgba(255,255,255,0.18); border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      color: #fff; font-size: 14px; flex-shrink: 0; margin-top: 1px;
+    }
+    .footer-contact-item__label {
+      font-size: 12px; color: rgba(255,255,255,0.62);
+      text-transform: uppercase; letter-spacing: 0.08em;
+      display: block; margin-bottom: 3px;
+    }
+    .footer-contact-item__value {
+      font-size: 14px; color: #fff; font-weight: 500;
+      text-decoration: none; display: block;
+      transition: color 0.15s;
+    }
+    a.footer-contact-item__value:hover {
+      color: rgba(255,255,255,0.80);
+      text-decoration: underline;
+    }
+
+    /* Partners */
+    .footer-partners-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .footer-partner-logo {
+      background: #fff;
+      border: 1px solid rgba(255,255,255,0.30);
+      border-radius: 8px;
+      padding: 10px 14px;
+      display: flex; align-items: center; justify-content: center;
+      text-decoration: none;
+      transition: background 0.18s;
+    }
+    .footer-partner-logo:hover { background: #f0f0f0; }
+    .footer-partner-logo img {
+      height: 30px; width: auto; object-fit: contain;
+    }
+
+    /* Footer bottom bar */
+    .footer-bottom {
+      background-color: var(--blue);
+      padding: 16px 0;
+    }
+    .footer-bottom__inner {
+      display: flex; align-items: center;
+      justify-content: space-between; gap: 16px; flex-wrap: wrap;
+    }
+    .footer-bottom__copy { font-size: 13px; color: rgba(255,255,255,0.78); margin: 0; }
+    .footer-bottom__copy a { color: #fff; text-decoration: none; }
+    .footer-bottom__copy a:hover { text-decoration: underline; }
+    .footer-bottom__right { display: flex; align-items: center; gap: 18px; }
+    .footer-bottom__links { display: flex; gap: 18px; list-style: none; padding: 0; margin: 0; }
+    .footer-bottom__links a {
+      font-size: 12.5px; color: rgba(255,255,255,0.72); text-decoration: none;
+      transition: color 0.15s;
+    }
+    .footer-bottom__links a:hover { color: #fff; }
+    .scroll-top-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 12.5px; font-weight: 600; color: #fff;
+      background: rgba(255,255,255,0.15);
+      border: 1px solid rgba(255,255,255,0.38);
+      border-radius: 6px; padding: 7px 15px;
+      text-decoration: none; cursor: pointer;
+      transition: background 0.18s;
+    }
+    .scroll-top-btn:hover { background: rgba(255,255,255,0.28); color: #fff; }
+
+    /* ═══════════════════════════════════════════════════
+       MEGA DROPDOWN — 2-column grouped panel
+       Used by Labour Force & Enterprises (Labour Force + Enterprises)
+    ═══════════════════════════════════════════════════ */
+    .nav-dropdown--mega {
+      min-width: 540px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0;
+      padding: 16px;
+    }
+    .nav-dropdown__group-title {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.50);
+      padding: 6px 16px 4px;
+      margin-bottom: 2px;
+      border-bottom: 1px solid rgba(255,255,255,0.12);
+    }
+    .nav-dropdown__group { padding-right: 8px; }
+    .nav-dropdown__group + .nav-dropdown__group {
+      padding-right: 0; padding-left: 8px;
+      border-left: 1px solid rgba(255,255,255,0.12);
+    }
+
+    /* ── Responsive footer ── */
+    @media (max-width: 900px) {
+      .footer-grid { grid-template-columns: 1fr 1fr; gap: 32px; }
+    }
+    @media (max-width: 560px) {
+      .footer-grid { grid-template-columns: 1fr; gap: 28px; }
+      .footer-bottom__inner { flex-direction: column; text-align: center; }
+      .footer-bottom__right { flex-direction: column; gap: 10px; }
+    }
+
+    /* ═══════════════════════════════════════════════════
+       GLOBAL PROFESSIONAL DATA-TABLE STYLE
+       Applied site-wide via .status-matrix-table so every
+       analytics table (sector, occupation, NEET, formal/
+       informal, establishment, macroeconomics, …) matches
+       the reference look from the Annual Trend page: plain
+       Bootstrap table-sm + table-striped, bold header with
+       a solid bottom rule, left-aligned cells, compact font.
+    ═══════════════════════════════════════════════════ */
+    .status-matrix-table {
+      font-size: 0.85rem;
+    }
+    .status-matrix-table thead th {
+      font-weight: 700;
+      color: #1a2236;
+      vertical-align: bottom;
+      border-bottom: 2px solid #212529;
+      white-space: normal;
+    }
+    .status-matrix-table tbody td,
+    .status-matrix-table thead th {
+      padding: 0.6rem 0.9rem;
+    }
+    .status-matrix-table tbody td:first-child {
+      font-weight: 600;
+      color: #2c3e50;
+      white-space: normal;
+    }
+    .status-matrix-table.table-striped tbody tr:nth-of-type(odd) {
+      background-color: rgba(0,0,0,0.03);
+    }
+
+    /* ═══════════════════════════════════════════════════
+       PAGE-HEADER BREADCRUMB — applied site-wide
+       Every page's hero (.breadcrumb-wrap) renders a
+       "Home / Section / Page" trail (.breadcrumb-menu)
+       under the title — hidden everywhere per request;
+       the title itself is centered and sized up instead.
+    ═══════════════════════════════════════════════════ */
+    .breadcrumb-title .breadcrumb-menu {
+      display: none !important;
+    }
+    .breadcrumb-title {
+      text-align: center;
+    }
+    .breadcrumb-title h2 {
+      font-size: 54px;
+      font-weight: 700;
+    }
+    @media (max-width: 767px) {
+      .breadcrumb-title h2 {
+        font-size: 32px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+<div class="page-wrapper">
+
+  <!-- ══════════════════════════════════════
+       UTILITY BAR — FROZEN (z-index: 1001)
+       Sticks to top:0 — always visible
+  ══════════════════════════════════════ -->
+  <div class="util-bar bg-vulcan">
+    <div class="container">
+      <div class="util-bar__inner">
+        <div class="util-bar__contacts">
+          <a href="tel:+250785569165">
+            <i class="fas fa-phone-alt"></i> +250 785 569 165
+          </a>
+          <a href="mailto:info@mifotra.gov.rw">
+            <i class="fas fa-envelope"></i> info@mifotra.gov.rw
+          </a>
+          <a href="https://www.google.com/maps/search/?api=1&query=KG+7+Ave+Kigali+Rwanda"
+             target="_blank" rel="noopener noreferrer">
+            <i class="fas fa-map-marker-alt"></i> KG 7 Ave, Kigali, Rwanda
+          </a>
+        </div>
+        <div class="util-bar__actions">
+          <a href="/about/" class="util-pill util-pill--ghost">
+            <i class="fas fa-info-circle"></i> About
+          </a>
+          <a href="/blogs/" class="util-pill util-pill--ghost">
+            <i class="fas fa-rss"></i> News
+          </a>
+          <a href="/publications/" class="util-pill util-pill--ghost">
+            <i class="fas fa-file-alt"></i> Publications
+          </a>
+          <div class="util-divider"></div>
+          
+            <a href="/accounts/login/" class="util-pill util-pill--solid">
+              <i class="fas fa-user"></i> Register / Login
+            </a>
+          
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════
+       MAIN NAV — FROZEN (z-index: 1000)
+       Sticks to top:var(--util-h) — below util-bar
+  ══════════════════════════════════════ -->
+  <nav class="main-nav" id="mainNav" role="navigation" aria-label="Main navigation">
+    <div class="container">
+      <div class="main-nav__inner">
+
+        <a href="/" class="nav-logo" aria-label="Rwanda LMIS home">
+          <img src="/static/Logo-10.png" alt="Rwanda LMIS">
+        </a>
+
+        <ul class="nav-list" id="mainMenu">
+
+          <li>
+            <a href="/" class="nav-home-link " aria-label="Home" title="Home">
+              <i class="fas fa-house" aria-hidden="true"></i>
+            </a>
+          </li>
+
+          <!-- Labour Force & Enterprises — mega menu: Labour Force + Enterprises -->
+          <li class="has-children">
+            <a href="#">Labour Force &amp; Enterprises</a>
+            <ul class="nav-dropdown nav-dropdown--mega">
+              <!-- Labour Force group -->
+              <div class="nav-dropdown__group">
+                <span class="nav-dropdown__group-title">Labour Force</span>
+                <li><a href="/key-indicators/labour-force/quarter-trend/">Quarterly Trends</a></li>
+                <li><a href="/key-indicators/labour-force/annual-trend/">Annual Trends</a></li>
+                <li><a href="/key-indicators/economic-sectors/">Economic Sectors</a></li>
+                <li><a href="/occupations/">Occupations</a></li>
+                <li><a href="/key-indicators/labour-force/district/">Districts</a></li>
+                
+              </div>
+              <!-- Enterprises group -->
+              <div class="nav-dropdown__group">
+                <span class="nav-dropdown__group-title">Enterprises</span>
+                <li><a href="/key-indicators/enterprises/quarter-trend/">Quarterly Trends</a></li>
+                <li><a href="/key-indicators/enterprises/annual-trend/">Annual Trends</a></li>
+                <li><a href="/industry-establishments-profiles/">Economic Sectors</a></li>
+                <li><a href="/key-indicators/enterprises/district/">Districts</a></li>
+              </div>
+            </ul>
+          </li>
+
+          <!-- Labour Market Intelligence -->
+          <li class="has-children">
+            <a href="#">Labour Market Intelligence</a>
+            <ul class="nav-dropdown">
+              <li><a href="/labour-market-intelligence/public-workforce/">Public Sector Workforce</a></li>
+              <li><a href="/labour-market-intelligence/private-workforce/">Private Sector Workforce</a></li>
+              <li><a href="/labour-market-intelligence/public-job-market/">Public Sector Job Market</a></li>
+              <li><a href="/labour-market-intelligence/private-job-market/">Private Sector Job Market</a></li>
+            </ul>
+          </li>
+
+          <!-- Education & Training -->
+          <li class="has-children">
+            <a href="#">Education &amp; Training</a>
+            <ul class="nav-dropdown">
+              <span class="nav-dropdown__group-title" style="padding:6px 16px 4px;display:block;font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.5);border-bottom:1px solid rgba(255,255,255,.12);margin-bottom:2px;">Graduate Analysis</span>
+              <li><a href="/education/graduates/">Higher Education Graduates</a></li>
+              <li><a href="/education/ongoing-graduates/">Higher Education Students</a></li>
+              <li><a href="/education/secondary-schools/">Secondary Graduates</a></li>
+              <li><a href="/education/short-term-training/">Skills Training Graduate</a></li>
+              <li><a href="/education/">Explore Institutions</a></li>
+            </ul>
+          </li>
+
+          <!-- Jobs & Opportunities (was "Job and Market Analysis") -->
+          <li class="has-children">
+            <a href="#">Jobs &amp; Opportunities</a>
+            <ul class="nav-dropdown">
+              <li><a href="/job-access/">Job Vacancies</a></li>
+              <li><a href="/careers/internship/">Internship</a></li>
+              <li><a href="/careers/pathways/">Career Pathways</a></li>
+              <li><a href="/labour-mobilities/">Labour Mobility</a></li>
+              <li><a href="/careers/job-fair/">Job Fair</a></li>
+            </ul>
+          </li>
+
+          
+
+        </ul>
+
+        <button class="nav-mobile-toggle" id="mobileToggle" aria-label="Open menu" aria-expanded="false" aria-controls="mobileMenuPanel">
+          <i class="fas fa-bars" id="mobileToggleIcon"></i>
+        </button>
+
+      </div>
+    </div>
+  </nav>
+
+  <!-- ══════════════════════════════════════
+       MOBILE MENU PANEL
+       Separate from nav — renders below the
+       frozen header without breaking sticky.
+  ══════════════════════════════════════ -->
+  <div id="mobileMenuPanel" role="dialog" aria-label="Mobile navigation">
+    <ul class="nav-list">
+      <li><a href="/">Home</a></li>
+
+      <li><a href="/about/">About</a></li>
+
+      <li class="has-children">
+        <a href="#">Labour Force & Enterprises — Labour Force</a>
+        <ul class="nav-dropdown" style="display:block;">
+          <li><a href="/key-indicators/labour-force/quarter-trend/">Quarterly Trends</a></li>
+          <li><a href="/key-indicators/labour-force/annual-trend/">Annual Trends</a></li>
+          <li><a href="/key-indicators/economic-sectors/">Economic Sectors</a></li>
+          <li><a href="/occupations/">Occupations</a></li>
+          <li><a href="/key-indicators/labour-force/district/">Districts</a></li>
+          
+        </ul>
+      </li>
+
+      <li class="has-children">
+        <a href="#">Labour Force & Enterprises — Enterprises</a>
+        <ul class="nav-dropdown" style="display:block;">
+          <li><a href="/key-indicators/enterprises/quarter-trend/">Quarterly Trends</a></li>
+          <li><a href="/key-indicators/enterprises/annual-trend/">Annual Trends</a></li>
+          <li><a href="/industry-establishments-profiles/">Economic Sectors</a></li>
+          <li><a href="/key-indicators/enterprises/district/">Districts</a></li>
+        </ul>
+      </li>
+
+      <li class="has-children">
+        <a href="#">Labour Market Intelligence</a>
+        <ul class="nav-dropdown" style="display:block;">
+          <li><a href="/labour-market-intelligence/public-workforce/">Public Sector Workforce</a></li>
+          <li><a href="/labour-market-intelligence/private-workforce/">Private Sector Workforce</a></li>
+          <li><a href="/labour-market-intelligence/public-job-market/">Public Sector Job Market</a></li>
+          <li><a href="/labour-market-intelligence/private-job-market/">Private Sector Job Market</a></li>
+        </ul>
+      </li>
+
+      <li class="has-children">
+        <a href="#">Education &amp; Training</a>
+        <ul class="nav-dropdown" style="display:block;">
+          <li><a href="/education/graduates/">Higher Education Graduates</a></li>
+          <li><a href="/education/ongoing-graduates/">Higher Education Students</a></li>
+          <li><a href="/education/secondary-schools/">Secondary Graduates</a></li>
+          <li><a href="/education/short-term-training/">Skills Training Graduate</a></li>
+          <li><a href="/education/">Explore Institutions</a></li>
+        </ul>
+      </li>
+
+      <li class="has-children">
+        <a href="#">Jobs &amp; Opportunities</a>
+        <ul class="nav-dropdown" style="display:block;">
+          <li><a href="/job-access/">Job Vacancies</a></li>
+          <li><a href="/careers/internship/">Internship</a></li>
+          <li><a href="/careers/pathways/">Career Pathways</a></li>
+          <li><a href="/labour-mobilities/">Labour Mobility</a></li>
+          <li><a href="/careers/job-fair/">Job Fair</a></li>
+        </ul>
+      </li>
+
+      
+
+      <li><a href="/publications/">Publications</a></li>
+    </ul>
+  </div>
+
+  
+<section class="about-wrap style1 pt-30 pb-40">
+  <div class="breadcrumb-wrap bg-f br-1">
+    <div class="overlay bg-vulcan op-9"></div>
+    <div class="container">
+      <div class="row">
+        <div class="col-xl-12">
+          <div class="breadcrumb-title">
+            <h2>Active Labour Market Programmes</h2>
+            <ul class="breadcrumb-menu list-style">
+              <li><a href="/">Home </a></li>
+              <li><a href="/programmes/">Active LM Programmes </a></li>
+              <li>NATIONAL PROFESSIONAL INTERNSHIP PROGRAMME</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<div class="blog-details-wrap pb-100">
+  <div class="container">
+    <div class="row gx-5">
+      <div class="col-lg-8 sidebar">
+
+        <div class="wh-item-wrap2 sidebar-widget categories">
+          <div class="wh-item">
+            <h3>NATIONAL PROFESSIONAL INTERNSHIP PROGRAMME</h3>
+            <div class="wh-text">
+              <p dir="ltr" style="line-height:1.295;text-align: justify;margin-top:0pt;margin-bottom:8pt;"><span style="font-size:12pt;font-family:Calibri,sans-serif;color:#000000;background-color:transparent;font-weight:700;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap;">Objective: </span><span style="font-size:12pt;font-family:Calibri,sans-serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap;">Equip graduates from higher learning institutions and polytechnics with practical work experience that is relevant to their field of study. This programme is also designed to equip university graduates with the skills, knowledge and experience needed to successfully transition from academic studies to the workplace.</span><span style="font-size:12pt;font-family:Calibri,sans-serif;color:#000000;background-color:transparent;font-weight:700;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap;">&nbsp;</span></p><p dir="ltr" style="line-height:1.295;text-align: justify;margin-top:0pt;margin-bottom:8pt;"><span style="font-size:12pt;font-family:Calibri,sans-serif;color:#000000;background-color:transparent;font-weight:700;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap;">Eligibility</span><span style="font-size:12pt;font-family:Calibri,sans-serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap;">: Rwandans who have graduated from higher learning institutions and polytechnics.&nbsp;</span></p><p dir="ltr" style="line-height:1.295;text-align: justify;margin-top:0pt;margin-bottom:8pt;"><span style="font-size:12pt;font-family:Calibri,sans-serif;color:#000000;background-color:transparent;font-weight:700;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap;">Required documents</span><span style="font-size:12pt;font-family:Calibri,sans-serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap;">: ID, CV, degree, or any other certification proving that all academic requirements have been fulfilled.&nbsp;</span></p><p dir="ltr" style="line-height:1.295;text-align: justify;margin-top:0pt;margin-bottom:8pt;"><span style="font-size:12pt;font-family:Calibri,sans-serif;color:#000000;background-color:transparent;font-weight:700;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap;">Validity of the application</span><span style="font-size:12pt;font-family:Calibri,sans-serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap;">: Applicants can apply no later than one year after graduation.&nbsp;</span></p><p dir="ltr" style="line-height:1.295;text-align: justify;margin-top:0pt;margin-bottom:8pt;"><span style="font-size:12pt;font-family:Calibri,sans-serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap;">Duration: The professional internship lasts for six months, with a possibility of an additional six months depending on the field of education.&nbsp;</span></p><p dir="ltr" style="line-height:1.295;text-align: justify;margin-top:0pt;margin-bottom:8pt;"><span style="font-size:12pt;font-family:Calibri,sans-serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap;">Transportation Facilitation: Frw 50,000 monthly, but we encourage host institutions to provide additional support.&nbsp;</span></p><p dir="ltr" style="line-height:1.295;text-align: justify;margin-top:0pt;margin-bottom:8pt;"><span style="font-size:12pt;font-family:Calibri,sans-serif;color:#000000;background-color:transparent;font-weight:700;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap;">Application process</span><span style="font-size:12pt;font-family:Calibri,sans-serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap;">: Application is done by both interns and employers through </span><a href="http://www.rdb.rw/" style="text-decoration:none;"><span style="font-size:12pt;font-family:Calibri,sans-serif;color:#0563c1;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:underline;-webkit-text-decoration-skip:none;text-decoration-skip-ink:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap;">www.rdb.rw</span></a><span style="font-size:12pt;font-family:Calibri,sans-serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap;">, under the E-Services section, where applicants can apply for a professional internship.&nbsp;</span></p><p style="line-height: 26px; color: rgb(85, 85, 85); font-family: Roboto, sans-serif;"><span id="docs-internal-guid-8efba573-7fff-14a9-bf4a-c986ea689b1c"><span style="font-size: 12pt; font-family: Calibri, sans-serif; color: rgb(0, 0, 0); background-color: transparent; font-weight: 700; font-variant-numeric: normal; font-variant-east-asian: normal; font-variant-alternates: normal; vertical-align: baseline; white-space: pre-wrap;">Host Institutions</span><span style="font-size: 12pt; font-family: Calibri, sans-serif; color: rgb(0, 0, 0); background-color: transparent; font-variant-numeric: normal; font-variant-east-asian: normal; font-variant-alternates: normal; vertical-align: baseline; white-space: pre-wrap;">: Public institutions and private institutions, including private companies, NGOs, civil society organizations, among others.</span></span><br></p>
+              <a href="https://kora.rw/internshiptest/" target="_blank" class="link style1">Read More</a>
+              
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-4">
+        <div class="sidebar">
+          <div class="sidebar-widget categories">
+
+            <h4> Active Labour Market Programmes <br />
+
+            </h4>
+
+            <div class="category-box">
+              <ul class="list-style">
+                
+                <li><a href="/programme/agribusiness-investment-facility/070d83f3-40d0-44bd-856c-a5aec077b932/"><i class="flaticon-next"></i>
+                    AGRIBUSINESS INVESTMENT FACILITY
+                  </a></li>
+                
+                <li><a href="/programme/kora-job-portal/2658a572-ce03-466c-8b53-94538c668b15/"><i class="flaticon-next"></i>
+                    KORA JOB PORTAL
+                  </a></li>
+                
+                <li><a href="/programme/employment-service-centres/412886aa-936c-485e-b0e1-fb7b349e5eae/"><i class="flaticon-next"></i>
+                    EMPLOYMENT SERVICE CENTRES
+                  </a></li>
+                
+                <li><a href="/programme/guarantee/62144067-964e-4739-8600-f2fe8c194f94/"><i class="flaticon-next"></i>
+                    GUARANTEE
+                  </a></li>
+                
+                <li><a href="/programme/leasing/6cef9bbb-a1e2-4467-80be-cd5821122c5b/"><i class="flaticon-next"></i>
+                    LEASING
+                  </a></li>
+                
+                <li><a href="/programme/business-advisory-services/a21f720b-1223-4c8f-922f-ad2e33bc9cb5/"><i class="flaticon-next"></i>
+                    BUSINESS ADVISORY SERVICES
+                  </a></li>
+                
+                <li><a href="/programme/skills-development-fund-sdf/a5b524a3-292c-46fa-943c-ee208691c12b/"><i class="flaticon-next"></i>
+                    SKILLS DEVELOPMENT FUND (SDF)
+                  </a></li>
+                
+                <li><a href="/programme/national-professional-internship-programme/ab5a3667-ef97-4e8f-a19a-bbf05a77b1c0/"><i class="flaticon-next"></i>
+                    NATIONAL PROFESSIONAL INTERNSHIP PROGRAMME
+                  </a></li>
+                
+                <li><a href="/programme/national-skills-development-and-employment-promotion-strategy-nsdeps/b33a9981-377f-4964-8a30-0856d78d078b/"><i class="flaticon-next"></i>
+                    NATIONAL SKILLS DEVELOPMENT AND EMPLOYMENT PROMOTION STRATEGY (NSDEPS)
+                  </a></li>
+                
+                <li><a href="/programme/micro-leasing/d504e8d2-1ff1-4b41-8202-52e65f9eae31/"><i class="flaticon-next"></i>
+                    MICRO LEASING
+                  </a></li>
+                
+
+
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+
+  <!-- ══════════════════════════════════════
+       FOOTER  — #3895CD
+  ══════════════════════════════════════ -->
+  <footer class="site-footer" role="contentinfo">
+
+    <div class="footer-main">
+      <div class="container">
+        <div class="footer-grid">
+
+          <!-- Brand + Social -->
+          <div>
+            <img src="/static/Logo-10.png" alt="Rwanda LMIS" class="footer-brand__logo">
+            <p class="footer-brand__tagline">
+              Providing intelligent, timely labour market insights for Rwanda's workforce, policymakers, and researchers.
+            </p>
+            <ul class="footer-social" aria-label="Follow us on social media">
+              <li>
+                <a href="https://facebook.com" target="_blank" rel="noopener noreferrer" aria-label="Facebook">
+                  <i class="fab fa-facebook-f"></i>
+                </a>
+              </li>
+              <li>
+                <a href="https://x.com" target="_blank" rel="noopener noreferrer" aria-label="X (Twitter)">
+                  <i class="fa-brands fa-x-twitter"></i>
+                </a>
+              </li>
+              <li>
+                <a href="https://linkedin.com" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn">
+                  <i class="fab fa-linkedin-in"></i>
+                </a>
+              </li>
+              <li>
+                <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" aria-label="Instagram">
+                  <i class="fab fa-instagram"></i>
+                </a>
+              </li>
+            </ul>
+          </div>
+
+          <!-- Quick Links -->
+          <div>
+            <h4 class="footer-col__title">Quick Links</h4>
+            <ul class="footer-links">
+              <li><a href="https://www.mifotra.gov.rw/" target="_blank" rel="noopener noreferrer">MIFOTRA</a></li>
+              <li><a href="https://www.statistics.gov.rw/" target="_blank" rel="noopener noreferrer">NISR</a></li>
+              <li><a href="https://www.rtb.gov.rw/" target="_blank" rel="noopener noreferrer">Rwanda TVET Board</a></li>
+              <!-- <li><a href="https://rdb.rw/" target="_blank" rel="noopener noreferrer">Rwanda Development Board</a></li> -->
+              <li><a href="https://jobportal.kora.rw/" target="_blank" rel="noopener noreferrer">Kora Job Portal</a></li>
+              <li><a href="https://internship.rdb.rw/" target="_blank" rel="noopener noreferrer">National Professional Internship Program</a></li>
+            </ul>
+          </div>
+
+          <!-- Contact Us -->
+          <div>
+            <h4 class="footer-col__title">Contact Us</h4>
+            <div class="footer-contact-item">
+              <div class="footer-contact-item__icon"><i class="fas fa-phone-alt"></i></div>
+              <div>
+                <span class="footer-contact-item__label">Phone</span>
+                <a href="tel:+250785569165" class="footer-contact-item__value">+250 785 569 165</a>
+              </div>
+            </div>
+            <div class="footer-contact-item">
+              <div class="footer-contact-item__icon"><i class="fas fa-envelope"></i></div>
+              <div>
+                <span class="footer-contact-item__label">Email</span>
+                <a href="mailto:info@mifotra.gov.rw" class="footer-contact-item__value">info@mifotra.gov.rw</a>
+              </div>
+            </div>
+            <div class="footer-contact-item">
+              <div class="footer-contact-item__icon"><i class="fas fa-map-marker-alt"></i></div>
+              <div>
+                <span class="footer-contact-item__label">Address</span>
+                <span class="footer-contact-item__value">KG 7 Ave, Kigali, Rwanda</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Partners -->
+          <div>
+            <h4 class="footer-col__title">Our Partners</h4>
+            <div class="footer-partners-grid">
+              <a href="https://www.worldbank.org/en/home" target="_blank" rel="noopener noreferrer"
+                 class="footer-partner-logo" aria-label="World Bank">
+                <img src="/static/partners/worldbank.png" alt="The World Bank">
+              </a>
+              <a href="https://www.unicef.org/" target="_blank" rel="noopener noreferrer"
+                 class="footer-partner-logo" aria-label="UNICEF">
+                <img src="/static/partners/unicef.svg" alt="UNICEF">
+              </a>
+              <a href="https://mastercardfdn.org/" target="_blank" rel="noopener noreferrer"
+                 class="footer-partner-logo" aria-label="Mastercard Foundation">
+                <img src="/static/partners/mcf.png" alt="Mastercard Foundation">
+              </a>
+              <a href="https://www.ilo.org/global/lang--en/index.htm" target="_blank" rel="noopener noreferrer"
+                 class="footer-partner-logo" aria-label="ILO">
+                <img src="/static/partners/ILO2021.png" alt="International Labour Organization">
+              </a>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer bottom bar -->
+    <div class="footer-bottom">
+      <div class="container">
+        <div class="footer-bottom__inner">
+          <p class="footer-bottom__copy">
+            &copy; <script>document.write(new Date().getFullYear())</script>
+            <a href="https://www.mifotra.gov.rw/">Rwanda Labour Market Information System</a>.
+            All rights reserved &mdash;
+            <a href="https://www.mifotra.gov.rw/">Ministry of Public Service and Labour (MIFOTRA)</a>
+          </p>
+          <div class="footer-bottom__right">
+            <ul class="footer-bottom__links">
+              <li><a href="/terms/">Terms</a></li>
+              <li><a href="/privacy-policy/">Privacy</a></li>
+              <li><a href="/faqs/">FAQs</a></li>
+              <li><a href="/our-contacts/">Contact</a></li>
+            </ul>
+            <button class="scroll-top-btn" id="scrollTopBtn" aria-label="Scroll to top">
+              <i class="fas fa-arrow-up"></i> Top
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </footer>
+
+</div><!-- page-wrapper end -->
+
+<!-- ══ JS ══ -->
+<script src="/static/new/js/jquery.min.js"></script>
+<script src="/static/new/js/bootstrap.bundle.min.js"></script>
+<script src="/static/new/js/form-validator.min.js"></script>
+<script src="/static/new/js/contact-form-script.js"></script>
+<script src="/static/new/js/aos.min.js"></script>
+<script src="/static/new/js/swiper-min.js"></script>
+<script src="/static/new/js/magnific-popup.min.js"></script>
+<script src="/static/new/js/fancybox.min.js"></script>
+<script src="/static/new/js/progressbar.min.js"></script>
+<script src="/static/new/js/main.js"></script>
+<script src="/static/datatables/jquery.dataTables.min.js"></script>
+<script src="/static/datatables/dataTables.bootstrap4.min.js"></script>
+<script src="/static/datatables/dataTables.buttons.min.js"></script>
+<script src="/static/datatables/buttons.bootstrap4.min.js"></script>
+<script src="/static/datatables/jszip.min.js"></script>
+<script src="/static/datatables/pdfmake.min.js"></script>
+<script src="/static/datatables/vfs_fonts.js"></script>
+<script src="/static/datatables/buttons.html5.min.js"></script>
+<script src="/static/datatables/buttons.print.min.js"></script>
+<script src="/static/datatables/buttons.colVis.min.js"></script>
+<script src="/static/extrajs/counties.js"></script>
+<script src="https://code.highcharts.com/highcharts.js"></script>
+<script src="https://code.highcharts.com/highcharts-3d.js"></script>
+<script src="https://code.highcharts.com/modules/no-data-to-display.js"></script>
+<script src="https://code.highcharts.com/modules/series-label.js"></script>
+<script src="https://code.highcharts.com/modules/export-data.js"></script>
+<script src="https://code.highcharts.com/modules/accessibility.js"></script>
+<script src="https://code.jquery.com/ui/1.12.1/jquery-ui.js"></script>
+<script src="https://code.highcharts.com/modules/data.js"></script>
+<script src="https://code.highcharts.com/modules/variable-pie.js"></script>
+<script src="/static/data/mapdata.js"></script>
+<script src="/static/data/countrymap.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@splidejs/splide@3.6.12/dist/js/splide.min.js"></script>
+<script src="//cdn.conveythis.com/javascript/conveythis-initializer.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/js/select2.min.js" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/i18next/dist/umd/i18next.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@2.8.2/dist/alpine.min.js" defer></script>
+
+<script>
+/* ─────────────────────────────────────────────────────────────
+   STICKY HEADER — OVERFLOW FIX AT RUNTIME
+   The original theme's CSS may set overflow on .page-wrapper
+   or body AFTER our styles load. This JS override runs once
+   DOM is ready and ensures nothing re-breaks the sticky.
+───────────────────────────────────────────────────────────── */
+(function fixStickyOverflow() {
+  var targets = [document.documentElement, document.body, document.querySelector('.page-wrapper')];
+  targets.forEach(function(el) {
+    if (!el) return;
+    var style = window.getComputedStyle(el);
+    var oy = style.overflowY;
+    var ox = style.overflowX;
+    // Only fix if a value that would trap the scroll context is found
+    if (oy === 'hidden' || oy === 'auto' || oy === 'scroll') {
+      if (el === document.documentElement) return; // html must scroll
+      el.style.setProperty('overflow-y', 'visible', 'important');
+    }
+    if (ox === 'hidden') {
+      if (el === document.documentElement) return;
+      el.style.setProperty('overflow-x', 'clip', 'important');
+    }
+  });
+})();
+
+/* ─────────────────────────────────────────────────────────────
+   SCROLL ENHANCEMENT — deepens nav shadow once user scrolls
+───────────────────────────────────────────────────────────── */
+(function () {
+  var nav     = document.getElementById('mainNav');
+  var utilBar = document.querySelector('.util-bar');
+  if (!nav || !utilBar) return;
+
+  function onScroll() {
+    if (window.scrollY > utilBar.offsetHeight) {
+      nav.classList.add('scrolled');
+    } else {
+      nav.classList.remove('scrolled');
+    }
+  }
+
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+})();
+
+/* ─────────────────────────────────────────────────────────────
+   MOBILE NAV TOGGLE
+   Uses a dedicated panel (#mobileMenuPanel) rendered outside
+   the <nav> so it can be position:fixed without breaking sticky.
+───────────────────────────────────────────────────────────── */
+(function () {
+  var btn   = document.getElementById('mobileToggle');
+  var icon  = document.getElementById('mobileToggleIcon');
+  var panel = document.getElementById('mobileMenuPanel');
+  if (!btn || !panel) return;
+
+  var open = false;
+
+  btn.addEventListener('click', function () {
+    open = !open;
+    panel.classList.toggle('open', open);
+    btn.setAttribute('aria-expanded', open);
+    icon.className = open ? 'fas fa-times' : 'fas fa-bars';
+  });
+
+  // Close when any link inside panel is clicked
+  panel.querySelectorAll('a').forEach(function (link) {
+    link.addEventListener('click', function () {
+      open = false;
+      panel.classList.remove('open');
+      btn.setAttribute('aria-expanded', 'false');
+      icon.className = 'fas fa-bars';
+    });
+  });
+
+  // Close on outside click
+  document.addEventListener('click', function (e) {
+    if (open && !btn.contains(e.target) && !panel.contains(e.target)) {
+      open = false;
+      panel.classList.remove('open');
+      btn.setAttribute('aria-expanded', 'false');
+      icon.className = 'fas fa-bars';
+    }
+  });
+})();
+
+/* ─────────────────────────────────────────────────────────────
+   i18n
+───────────────────────────────────────────────────────────── */
+function updateContent() {
+  var els = document.getElementsByClassName("i18nelement");
+  for (var i = 0; i < els.length; i++)
+    els[i].innerHTML = i18next.t(els[i].getAttribute("data-i18n"));
+}
+async function i18Loader() {
+  try {
+    var base  = window.location.origin;
+    var langs = ["en", "ru"];
+    var jsons = await Promise.all(
+      langs.map(function(l) { return fetch(base + "/static/i18/" + l + ".json").then(function(r){ return r.json(); }); })
+    );
+    var res = langs.reduce(function(acc, l, idx) {
+      acc[l] = { translation: jsons[idx] }; return acc;
+    }, {});
+    await i18next.init({ lng: "en", debug: false, resources: res });
+    updateContent();
+    i18next.on("languageChanged", updateContent);
+    var sel = document.getElementById("langSelector");
+    if (sel) {
+      sel.removeAttribute("disabled");
+      sel.addEventListener("change", function(e) { i18next.changeLanguage(e.target.value); });
+    }
+  } catch(e) { console.warn("i18n load skipped:", e); }
+}
+i18Loader();
+
+/* ─────────────────────────────────────────────────────────────
+   SCROLL TO TOP
+───────────────────────────────────────────────────────────── */
+document.getElementById('scrollTopBtn').addEventListener('click', function () {
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+
+/* ─────────────────────────────────────────────────────────────
+   jQuery: Select2 + DataTable + AJAX menu
+───────────────────────────────────────────────────────────── */
+$(document).ready(function () {
+  $('.select2').select2({ maximumSelectionLength: 3 });
+
+  if ($('.example16').length) {
+    $('.example16').DataTable({
+      dom: 'Bfrtip', order: [[2, 'desc']],
+      buttons: [
+        { extend: 'colvis',    postfixButtons: ['colvisRestore'] },
+        { extend: 'excelHtml5', exportOptions: { columns: ':visible' } },
+        { extend: 'pdfHtml5',   exportOptions: { columns: ':visible' } },
+        { extend: 'print',      exportOptions: { columns: ':visible' } }
+      ],
+      columnDefs: [{ visible: false, targets: [] }]
+    });
+  }
+
+  var csrf = 'REDACTED';
+  $(".MenuBtns").click(function () {
+    var title  = $(this).attr('name');
+    var title2 = $(this).attr('id');
+    var url    = $(this).attr('role');
+    $.get(url, { csrfmiddlewaretoken: csrf }, function (data) {
+      $(".page-content").html(data);
+      $('#pageTitle').html(title);
+      $('#pageTitle2').html(title2);
+    });
+  });
+});
+</script>
+
+
+
+
+<!-- ═══════════════════════════════════════════════════════
+     AI ASSISTANT WIDGET — appears on every page
+     ═══════════════════════════════════════════════════════ -->
+<style>
+  #ai-widget-toggle {
+    position: fixed; right: 24px; bottom: 24px; z-index: 9999;
+    width: 60px; height: 60px; border-radius: 50%;
+    background: #0574B9; color: #fff; border: none;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 24px; cursor: pointer;
+    box-shadow: 0 6px 22px rgba(5,116,185,.40);
+    transition: transform .2s, box-shadow .2s;
+  }
+  #ai-widget-toggle:hover { transform: translateY(-3px); box-shadow: 0 10px 28px rgba(5,116,185,.50); }
+  #ai-widget-toggle .ai-close-icon { display: none; }
+  #ai-widget-toggle.open .ai-chat-icon { display: none; }
+  #ai-widget-toggle.open .ai-close-icon { display: block; }
+
+  #ai-widget-panel {
+    position: fixed; right: 24px; bottom: 96px; z-index: 9999;
+    width: 380px; max-width: calc(100vw - 32px);
+    height: 560px; max-height: calc(100vh - 140px);
+    background: #fff; border-radius: 14px;
+    box-shadow: 0 16px 48px rgba(20,30,50,.24);
+    display: none; flex-direction: column; overflow: hidden;
+    font-family: 'DM Sans', Arial, sans-serif;
+  }
+  #ai-widget-panel.open { display: flex; }
+
+  .ai-w-header {
+    background: #0574B9; color: #fff; padding: 16px 18px;
+    display: flex; align-items: center; gap: 10px; flex-shrink: 0;
+  }
+  .ai-w-header i { font-size: 18px; }
+  .ai-w-header-text { flex: 1; }
+  .ai-w-header-text strong { display: block; font-size: 14px; }
+  .ai-w-header-text span { display: block; font-size: 12px; opacity: .85; }
+
+  .ai-w-body {
+    flex: 1; overflow-y: auto; padding: 16px;
+    display: flex; flex-direction: column; gap: 12px;
+    background: #f7f9fc;
+  }
+  .ai-w-msg { max-width: 88%; font-size: 13.5px; line-height: 1.55; }
+  .ai-w-msg.user {
+    align-self: flex-end; background: #0574B9; color: #fff;
+    padding: 9px 13px; border-radius: 12px 12px 2px 12px;
+  }
+  .ai-w-msg.bot {
+    align-self: flex-start; background: #fff; color: #23324a;
+    padding: 10px 14px; border-radius: 12px 12px 12px 2px;
+    border: 1px solid #e4eaf1;
+  }
+  .ai-w-msg.bot table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 12.5px; }
+  .ai-w-msg.bot th, .ai-w-msg.bot td { border: 1px solid #e4eaf1; padding: 5px 8px; text-align: left; }
+  .ai-w-msg.bot th { background: #f4f8fc; }
+  .ai-w-msg.bot a { color: #0574B9; font-weight: 600; }
+  .ai-w-msg.bot p { margin: 0 0 8px; }
+  .ai-w-msg.bot p:last-child { margin-bottom: 0; }
+
+  .ai-w-suggestions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .ai-w-suggestion {
+    background: #eaf3fa; color: #0574B9; border: 1px solid #cfe4f2;
+    border-radius: 16px; padding: 6px 12px; font-size: 12px; cursor: pointer;
+    transition: background .15s;
+  }
+  .ai-w-suggestion:hover { background: #d9ecf7; }
+
+  .ai-w-typing { align-self: flex-start; display: flex; gap: 4px; padding: 10px 14px; }
+  .ai-w-typing span {
+    width: 6px; height: 6px; border-radius: 50%; background: #9db3c9;
+    animation: ai-typing-bounce 1s infinite ease-in-out;
+  }
+  .ai-w-typing span:nth-child(2) { animation-delay: .15s; }
+  .ai-w-typing span:nth-child(3) { animation-delay: .30s; }
+  @keyframes ai-typing-bounce { 0%,60%,100% { transform: translateY(0); } 30% { transform: translateY(-5px); } }
+  .ai-w-thinking-text { font-size: 12.5px; color: #6b7f91; margin-right: 6px; }
+  .ai-w-cursor { display: inline-block; width: 2px; height: 1em; background: #0574B9; vertical-align: text-bottom; animation: ai-cursor-blink 0.9s step-start infinite; margin-left: 1px; }
+  @keyframes ai-cursor-blink { 50% { opacity: 0; } }
+
+  .ai-w-footer {
+    display: flex; align-items: center; gap: 8px;
+    padding: 12px; border-top: 1px solid #e4eaf1; flex-shrink: 0; background: #fff;
+  }
+  .ai-w-input {
+    flex: 1; border: 1px solid #d5dee8; border-radius: 20px;
+    padding: 9px 14px; font-size: 13px; outline: none; resize: none;
+    max-height: 80px; font-family: inherit;
+  }
+  .ai-w-input:focus { border-color: #0574B9; }
+  .ai-w-send {
+    width: 36px; height: 36px; border-radius: 50%; border: none;
+    background: #0574B9; color: #fff; flex-shrink: 0; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; font-size: 14px;
+  }
+  .ai-w-send:disabled { background: #b8cede; cursor: not-allowed; }
+
+  @media (max-width: 480px) {
+    #ai-widget-panel { right: 16px; left: 16px; width: auto; bottom: 88px; }
+    #ai-widget-toggle { right: 16px; bottom: 16px; }
+  }
+</style>
+
+<button id="ai-widget-toggle" aria-label="Open LMIS Assistant">
+  <i class="fas fa-comment-dots ai-chat-icon"></i>
+  <i class="fas fa-xmark ai-close-icon"></i>
+</button>
+
+<div id="ai-widget-panel">
+  <div class="ai-w-header">
+    <i class="fas fa-comment-dots"></i>
+    <div class="ai-w-header-text">
+      <strong>LMIS Assistant</strong>
+      <span>Ask about Rwanda's labour market data</span>
+    </div>
+  </div>
+  <div class="ai-w-body" id="ai-w-body"></div>
+  <div class="ai-w-footer">
+    <textarea class="ai-w-input" id="ai-w-input" rows="1" placeholder="Ask a question…"></textarea>
+    <button class="ai-w-send" id="ai-w-send" aria-label="Send"><i class="fas fa-paper-plane"></i></button>
+  </div>
+</div>
+
+<script>
+(function () {
+  var PAGE_CONTEXT_MAP = [
+    [/^\/key-indicators\/labour-force\/quarter-trend/, 'Labour Force Quarterly Trends'],
+    [/^\/key-indicators\/labour-force\/annual-trend/,  'Labour Force Annual Trends'],
+    [/^\/key-indicators\/labour-force\/district/,       'Labour Force Districts'],
+    [/^\/neet/,                                          'NEET Youth Analysis'],
+    [/^\/industry-establishments-profiles/,              'Enterprises overview'],
+    [/^\/key-indicators\/enterprises\/quarter-trend/,   'Enterprises Quarterly Trends'],
+    [/^\/key-indicators\/enterprises\/annual-trend/,    'Enterprises Annual Trends'],
+    [/^\/key-indicators\/enterprises\/district/,         'Enterprises Districts'],
+    [/^\/occupations/,                                   'Occupations'],
+    [/^\/education\/secondary-schools/,                  'Secondary Graduates'],
+    [/^\/education\/graduates/,                          'Higher Education Graduates'],
+    [/^\/education\/ongoing-graduates/,                  'Higher Education Students'],
+    [/^\/education\/short-term-training/,                'Skills Training Graduate'],
+    [/^\/education\/$/,                                  'Explore Institutions'],
+    [/^\/education/,                                     'Education & Training'],
+    [/^\/job-access/,                                    'Job Vacancies'],
+    [/^\/labour-market-intelligence\/public-workforce/,  'Public Sector Workforce'],
+    [/^\/labour-market-intelligence\/private-workforce/, 'Private Sector Workforce'],
+    [/^\/labour-market-intelligence\/public-job-market/, 'Public Sector Job Market'],
+    [/^\/labour-market-intelligence\/private-job-market/,'Private Sector Job Market'],
+    [/^\/publications/,                                  'Publications'],
+    [/^\/$/,                                              'Home page'],
+  ];
+  function currentPageContext() {
+    var path = window.location.pathname;
+    for (var i = 0; i < PAGE_CONTEXT_MAP.length; i++) {
+      if (PAGE_CONTEXT_MAP[i][0].test(path)) return PAGE_CONTEXT_MAP[i][1];
+    }
+    return 'the LMIS website';
+  }
+
+  var SUGGESTIONS = [
+    "What's the current employment rate?",
+    "How many job vacancies are posted?",
+    "How many secondary school graduates were there?",
+  ];
+
+  var history = [];
+  var $body, $input, $send, $panel, $toggle;
+
+  function escapeHtml(s) {
+    return s.replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  // Small, deliberately limited markdown renderer — just enough for how
+  // Claude formats these answers (bold, links, simple tables, paragraphs).
+  function renderMarkdown(text) {
+    var escaped = escapeHtml(text);
+    var lines = escaped.split('\n');
+    var html = '', i = 0;
+    while (i < lines.length) {
+      var line = lines[i];
+      if (/^\s*\|.+\|\s*$/.test(line)) {
+        var tableLines = [];
+        while (i < lines.length && /^\s*\|.+\|\s*$/.test(lines[i])) { tableLines.push(lines[i]); i++; }
+        var rows = tableLines
+          .filter(function (l) { return !/^\s*\|[\s:|-]+\|\s*$/.test(l); })
+          .map(function (l) { return l.replace(/^\s*\||\|\s*$/g, '').split('|').map(function (c) { return c.trim(); }); });
+        if (rows.length) {
+          html += '<table><thead><tr>' + rows[0].map(function (c) { return '<th>' + c + '</th>'; }).join('') + '</tr></thead><tbody>';
+          for (var r = 1; r < rows.length; r++) {
+            html += '<tr>' + rows[r].map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>';
+          }
+          html += '</tbody></table>';
+        }
+        continue;
+      }
+      var para = [];
+      while (i < lines.length && lines[i].trim() !== '' && !/^\s*\|.+\|\s*$/.test(lines[i])) { para.push(lines[i]); i++; }
+      while (i < lines.length && lines[i].trim() === '') i++;
+      if (para.length) {
+        var p = para.join(' ')
+          .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+          .replace(/(?<!["'>])(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>')
+          .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+          .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+          .replace(/^#{1,3}\s+(.+)$/, '<strong>$1</strong>');
+        html += '<p>' + p + '</p>';
+      }
+    }
+    return html || '<p>' + escaped + '</p>';
+  }
+
+  function addMessage(role, text) {
+    var $m = $('<div class="ai-w-msg ' + (role === 'user' ? 'user' : 'bot') + '"></div>');
+    if (role === 'user') { $m.text(text); } else { $m.html(renderMarkdown(text)); }
+    $body.append($m);
+    $body.scrollTop($body[0].scrollHeight);
+    return $m;
+  }
+
+  function addSuggestions() {
+    var $s = $('<div class="ai-w-suggestions"></div>');
+    SUGGESTIONS.forEach(function (q) {
+      var $chip = $('<span class="ai-w-suggestion"></span>').text(q);
+      $chip.on('click', function () { $input.val(q); sendMessage(); });
+      $s.append($chip);
+    });
+    $body.append($s);
+  }
+
+  var THINKING_PHRASES = [
+    'Thinking…', 'Checking the database…', 'Looking up the figures…',
+    'Putting the answer together…',
+  ];
+  var _thinkingTimer = null;
+
+  function showTyping() {
+    var $t = $(
+      '<div class="ai-w-typing" id="ai-w-typing-indicator">' +
+        '<div class="ai-w-thinking-text">' + THINKING_PHRASES[0] + '</div>' +
+        '<span></span><span></span><span></span>' +
+      '</div>'
+    );
+    $body.append($t);
+    $body.scrollTop($body[0].scrollHeight);
+    var idx = 0;
+    _thinkingTimer = setInterval(function () {
+      idx = (idx + 1) % THINKING_PHRASES.length;
+      $('#ai-w-typing-indicator .ai-w-thinking-text').text(THINKING_PHRASES[idx]);
+    }, 1400);
+  }
+  function hideTyping() {
+    if (_thinkingTimer) { clearInterval(_thinkingTimer); _thinkingTimer = null; }
+    $('#ai-w-typing-indicator').remove();
+  }
+
+  // Simulated word-by-word reveal of an already-fetched, complete answer —
+  // the whole response is computed server-side before this runs, so this is
+  // purely a visual typing effect, not real token streaming.
+  function revealAnswer($el, fullText, onDone) {
+    var tokens = fullText.split(/(\s+)/); // keep whitespace so spacing is preserved
+    var i = 0;
+    // ~1 word per tick. Scale the tick rate so a long answer still finishes
+    // in a reasonable time while a short one is still visibly "typed" rather
+    // than popping in — a fixed fast interval looked instant on short replies.
+    var wordCount = Math.ceil(tokens.length / 2);
+    var TICK_MS = wordCount > 120 ? 18 : (wordCount > 50 ? 28 : 45);
+    var PER_TICK = 2;
+    var timer = setInterval(function () {
+      i += PER_TICK;
+      var partial = tokens.slice(0, i).join('');
+      $el.text(partial);
+      $el.append('<span class="ai-w-cursor"></span>');
+      $body.scrollTop($body[0].scrollHeight);
+      if (i >= tokens.length) {
+        clearInterval(timer);
+        $el.html(renderMarkdown(fullText));
+        $body.scrollTop($body[0].scrollHeight);
+        if (onDone) onDone();
+      }
+    }, TICK_MS);
+  }
+
+  function sendMessage() {
+    var question = $input.val().trim();
+    if (!question) return;
+    $input.val('');
+    $send.prop('disabled', true);
+    addMessage('user', question);
+    showTyping();
+
+    $.ajax({
+      url: '/ai-assistant-query/',
+      method: 'POST',
+      contentType: 'application/json',
+      data: JSON.stringify({
+        question: question,
+        page_context: currentPageContext(),
+        history: history.slice(-10),
+      }),
+    }).done(function (data) {
+      hideTyping();
+      var answer = (data && data.response) || "Sorry, I couldn't get a response. Please try again.";
+      var $m = $('<div class="ai-w-msg bot"></div>');
+      $body.append($m);
+      revealAnswer($m, answer, function () {
+        $send.prop('disabled', false);
+      });
+      history.push({ role: 'user', content: question });
+      history.push({ role: 'assistant', content: answer });
+    }).fail(function () {
+      hideTyping();
+      addMessage('bot', "Sorry, something went wrong reaching the assistant. Please try again shortly.");
+      $send.prop('disabled', false);
+    });
+  }
+
+  $(function () {
+    $toggle = $('#ai-widget-toggle');
+    $panel  = $('#ai-widget-panel');
+    $body   = $('#ai-w-body');
+    $input  = $('#ai-w-input');
+    $send   = $('#ai-w-send');
+
+    $toggle.on('click', function () {
+      var opening = !$panel.hasClass('open');
+      $panel.toggleClass('open');
+      $toggle.toggleClass('open');
+      if (opening && $body.children().length === 0) {
+        addMessage('bot', "Hi! I'm the LMIS Assistant. Ask me about Rwanda's labour force, enterprises, education, or job vacancy statistics.");
+        addSuggestions();
+      }
+      if (opening) $input.focus();
+    });
+
+    $send.on('click', sendMessage);
+    $input.on('keydown', function (e) {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+    });
+    $input.on('input', function () {
+      this.style.height = 'auto';
+      this.style.height = Math.min(this.scrollHeight, 80) + 'px';
+    });
+  });
+})();
+</script>
+</body>
