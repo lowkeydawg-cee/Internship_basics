@@ -21,10 +21,13 @@ from opportunity_atlas.domain.models import (
     ReviewStatus,
     Source,
     SourceKind,
+    SourceRole,
 )
 from opportunity_atlas.domain.profile import CandidateProfile
 from opportunity_atlas.matching.eligibility import check as check_eligibility
-from opportunity_atlas.net.http import FetchError, FetchResult
+from opportunity_atlas.matching.rwanda import classify as classify_relevance
+from opportunity_atlas.net.http import FetchError, FetchResult, SecurityPolicyError
+from opportunity_atlas.net.urls import path_allowed
 from opportunity_atlas.normalize.deadline import normalize_deadline
 from opportunity_atlas.normalize.dedup import canonical_apply_url, fingerprint
 from opportunity_atlas.observability import get_logger
@@ -71,6 +74,7 @@ def build_opportunity(
     decision = evaluate(c, source.official_domains, dl.value, today, fetch)
     for s in decision.signals:
         uncertainties.append(f"{s.code}: {s.detail}")
+    relevance = classify_relevance(c, source)
     status = decision.status
     if status is ReviewStatus.NEEDS_REVIEW and (dl.uncertainty or url is None):
         # Uncertainty is preserved, never smoothed into a confident record.
@@ -90,6 +94,8 @@ def build_opportunity(
         first_seen_run_id=run_id,
         last_seen_run_id=run_id,
         eligibility_json=check_eligibility(c, profile).model_dump_json() if profile else None,
+        relevance_category=relevance.category.value,
+        relevance_json=relevance.model_dump_json(),
     )
 
 
@@ -99,6 +105,7 @@ def run_discovery(
     repo: Repository,
     today: date | None = None,
     profile: CandidateProfile | None = None,
+    registry_domains: tuple[str, ...] = (),
 ) -> CrawlRun:
     today = today or datetime.now(UTC).date()
     run = repo.start_run(source.id)
@@ -111,12 +118,18 @@ def run_discovery(
         return run
     try:
         result = fetcher.get(str(source.url), source.min_interval_seconds)
+        if not path_allowed(result.final_url, source.allowed_paths):
+            raise SecurityPolicyError(
+                f"final URL {result.final_url} is outside allowed_paths {source.allowed_paths}"
+            )
         candidates = parse(source, result)
         run.fetched = len(candidates)
         ctx = FetchContext(
             result.cross_domain_redirect,
             result.final_url,
             source.board_verified if source.kind in ATS_KINDS else None,
+            source.role is SourceRole.DISCOVERY_LEAD,
+            registry_domains,
         )
         for c in candidates:
             opp = build_opportunity(c, source, run.id, today, ctx, profile)
