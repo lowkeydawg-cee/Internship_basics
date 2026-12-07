@@ -96,14 +96,17 @@ def test_malformed_feed_fails_run_not_process(rss_source: Source, repo: SQLiteRe
 
 def test_migrations_reversible() -> None:
     conn = sqlite3.connect(":memory:")
-    both = ["0001_init", "0002_eligibility_and_closing"]
+    both = ["0001_init", "0002_eligibility_and_closing", "0003_rwanda_trust_review"]
     assert migrate.upgrade(conn) == both
     assert migrate.upgrade(conn) == []
 
     def cols() -> set[str]:
         return {r[1] for r in conn.execute("PRAGMA table_info(opportunities)")}
 
-    assert {"eligibility_json", "missing_runs", "closed_at"} <= cols()
+    assert {"eligibility_json", "missing_runs", "closed_at", "relevance_category"} <= cols()
+    assert migrate.downgrade(conn) == ["0003_rwanda_trust_review"]
+    assert "relevance_category" not in cols()
+    assert "closed_at" in cols()
     assert migrate.downgrade(conn) == ["0002_eligibility_and_closing"]
     assert "closed_at" not in cols()
     assert "title" in cols()
@@ -119,8 +122,10 @@ def test_cli_offline_demo(
     root = Path(__file__).parents[1]
     monkeypatch.chdir(root)
     monkeypatch.setenv("ATLAS_DATABASE_PATH", str(tmp_path / "a.db"))
+    monkeypatch.setenv("ATLAS_SOURCES_FILE", "tests/fixtures/legacy_sources.toml")
+    monkeypatch.setenv("ATLAS_PROFILE_FILE", str(tmp_path / "none.toml"))
     assert main(["discover", "--offline"]) == 0
     assert main(["discover", "--offline"]) == 0  # idempotent re-run
     capsys.readouterr()
-    assert main(["list"]) == 0
+    assert main(["list", "--include-international"]) == 0
     assert len(capsys.readouterr().out.strip().splitlines()) == 17

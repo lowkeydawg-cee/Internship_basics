@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+import posixpath
+from functools import lru_cache
+from urllib.parse import parse_qsl, unquote, urlencode, urlsplit, urlunsplit
+
+import tldextract
 
 # Query parameters that only track the visitor and never change the listing.
 _TRACKING_PREFIXES = ("utm_", "mc_", "_hs")
@@ -52,18 +56,29 @@ def hostname(url: str) -> str:
     return (urlsplit(url).hostname or "").lower().rstrip(".")
 
 
-def registrable_domain(host: str) -> str:
-    """Approximate eTLD+1 without a public-suffix download.
+@lru_cache(maxsize=1)
+def _psl() -> tldextract.TLDExtract:
+    # Bundled Public Suffix List snapshot only: no network fetch, works offline.
+    # Private suffixes (github.io, ...) are included so each tenant is its own owner.
+    return tldextract.TLDExtract(
+        suffix_list_urls=(), cache_dir=None, include_psl_private_domains=True
+    )
 
-    Handles common two-level suffixes (co.uk, ac.uk, com.au, ...). Good enough for
-    comparing against curated ``official_domains``; not a security boundary on its own.
+
+def public_suffix(host: str) -> str:
+    return str(_psl()(host.lower().rstrip(".")).suffix)
+
+
+def registrable_domain(host: str) -> str:
+    """eTLD+1 from the Public Suffix List (atlas.ac.rw, minict.gov.rw, x.co.uk).
+
+    IP literals and hosts with no known suffix fall back to the last two labels.
     """
-    labels = host.lower().rstrip(".").split(".")
-    if len(labels) <= 2:
-        return ".".join(labels)
-    two_level = {"co", "ac", "gov", "edu", "org", "com", "net"}
-    if labels[-2] in two_level and len(labels[-1]) == 2:
-        return ".".join(labels[-3:])
+    h = host.lower().rstrip(".")
+    ext = _psl()(h)
+    if ext.suffix and ext.domain:
+        return f"{ext.domain}.{ext.suffix}"
+    labels = h.split(".")
     return ".".join(labels[-2:])
 
 
@@ -74,3 +89,22 @@ def host_matches(host: str, allowed: tuple[str, ...] | list[str]) -> bool:
         if host == d or host.endswith("." + d):
             return True
     return False
+
+
+def path_allowed(url: str, allowed_paths: tuple[str, ...] | list[str]) -> bool:
+    """True if the URL path starts with one of ``allowed_paths`` (empty = any path)."""
+    if not allowed_paths:
+        return True
+    raw = urlsplit(url).path or "/"
+    # Resolve dot segments (also percent-encoded ones) before matching, so
+    # "/opportunities/../admin" cannot escape the allowlist.
+    decoded = unquote(raw)
+    if "\\" in decoded:
+        return False
+    path = posixpath.normpath(decoded)
+    if raw.endswith("/") and path != "/":
+        path += "/"
+    return any(
+        path == p.rstrip("/") or path.startswith(p.rstrip("/") + "/") or p == "/"
+        for p in allowed_paths
+    )

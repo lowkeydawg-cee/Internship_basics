@@ -30,10 +30,20 @@ def canonical_apply_url(c: ListingCandidate) -> str | None:
 def fingerprint(c: ListingCandidate) -> str:
     """Same listing => same fingerprint, across runs and across tracking-param noise.
 
+    Scoped to the source, so a discovery lead can never overwrite an official row.
     Prefer the canonical apply URL. Without one, fall back to organization + title,
     which is weaker and is recorded as such by the caller.
     """
     url = canonical_apply_url(c)
     if url:
-        return "u:" + sha256_hex(url)[:32]
-    return "t:" + sha256_hex(_norm(c.organization.value), _norm(c.title.value))[:32]
+        return "u:" + sha256_hex(c.source_id, url)[:32]
+    return "t:" + sha256_hex(c.source_id, _norm(c.organization.value), _norm(c.title.value))[:32]
+
+
+def match_key(title: str | None) -> str:
+    """Cross-source key: the same opportunity listed by two sources.
+
+    Scoped per source by ``fingerprint``; cross-source matching uses this normalized title
+    or an identical canonical apply URL.
+    """
+    return _norm(title)

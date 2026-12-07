@@ -1,14 +1,30 @@
 # Opportunity Atlas
 
-Finds internships and scholarships from a short list of curated public sources, keeps
-evidence for every claim, flags scams and uncertainty, and leaves every decision to a
-human. It never applies, emails, or contacts anyone.
+Finds **Rwanda-related** internships and scholarships from a short list of curated
+official sources, keeps evidence for every claim, cross-checks facts between official
+sources, flags scams and uncertainty, and leaves every decision to a human. It never
+applies, emails, messages, uploads or posts anything.
 
-**Status: milestones 1–4, parts of 6–7, and roadmap Phase 1.** Discovery from RSS, HTML,
-Greenhouse and Lever → scam policy → eligibility filters against your profile →
-persistence with closed-listing detection → human review works end to end from saved
-fixtures. Model-based extraction, official-page verification, scoring, drafting, digest,
-API and scheduling are not built yet. See [docs/architecture.md](docs/architecture.md).
+**Status: milestones 1–4, roadmap Phase 1, and the Rwanda-first level-up.** Discovery
+from RSS, HTML, Greenhouse and Lever → scam and security policy → Rwanda relevance →
+eligibility → cross-check → verification → explainable score → checklist with provenance
+→ offline review page at `/review`. Model-based extraction, drafting, digest and
+scheduling are not built yet. See [docs/architecture.md](docs/architecture.md).
+
+## Rwanda-first scope
+
+Every listing gets exactly one Rwanda relevance decision, with the rule and quote behind it:
+
+| Category | Meaning | Default feed |
+|---|---|---|
+| Rwanda-based | Takes place in Rwanda | yes |
+| Rwanda-linked international | Based elsewhere, tied to Rwanda (fieldwork, office, Rwandan organization) | yes |
+| Rwandan-eligible abroad | Based elsewhere; eligibility names Rwanda or a group it belongs to (EAC, Commonwealth, Africa…) | yes |
+| General international | None of the above, including "open to all nationalities" | only with `--include-international` or "Include general international" |
+
+Aggregators, search results, social posts and third-party boards are registered with
+`role = "discovery_lead"`. A lead is never verified and never treated as the place to
+apply; the review page points to the official listing when one matches.
 
 ## Quick start (Ubuntu 24.04)
 
@@ -19,51 +35,58 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 # 2. Install Python 3.12 and dependencies
 uv sync
 
-# 3. Run the offline demo: no network, saved fixtures, a fictional profile
-export ATLAS_PROFILE_FILE=tests/fixtures/profile_demo.toml
-uv run atlas migrate up
-uv run atlas discover --offline
-uv run atlas list
-uv run atlas list --status needs_review --open-only --hide-blocked
+# 3. Seed the offline Rwanda demo: saved fixtures, 3 crawl runs, no network
+uv run atlas seed-demo
+uv run atlas list                          # Rwanda feed (first three categories)
+uv run atlas list --include-international  # everything
 
-# 4. Record a human decision (the only way a listing becomes "approved")
+# 4. Open the review page (binds to 127.0.0.1 only; works with no internet)
+uv run atlas serve        # then open http://127.0.0.1:8765/review
+
+# 5. Or record a decision from the shell (the only way a listing becomes "approved")
 uv run atlas review <opportunity-id> approve --actor you --note "checked the official page"
 
-# 5. Run every quality gate
+# 6. Run every quality gate
 ./scripts/check.sh
 ```
 
-Running `atlas discover --offline` twice gives the same 17 listings: re-runs update,
-they never duplicate.
+"Approve" means only that you consider the listing ready for you to act on by hand. The
+approval, who made it, and a SHA-256-hashed snapshot of everything the page showed are
+logged. Rejected, expired and closed listings cannot be approved; uncertain or
+cross-check-required ones need an explicit "I checked the official page" tick.
 
 ## What the demo shows
 
-| Listing (fixture) | Result | Why |
-|---|---|---|
-| Climate Data research internship | `needs_review` | Official domain, dated deadline, evidence for each field |
-| Same listing via `?utm_source=` link | merged | Same canonical URL fingerprint |
-| First-Gen Scholarship 2026 | `expired` | Deadline 1 March 2026 has passed |
-| "Guaranteed" scholarship | `rejected` | Asks for a fee paid by gift card, urgency pressure |
-| Engineering Bursary | `uncertain` | `03/04/2027` is ambiguous (March 4 or April 3) |
-| Data Science Fellowship | `uncertain` | Hidden text tries to instruct an AI |
-| Community Leadership Award | `uncertain` | No apply link |
-| Robotics Software Intern | `needs_review` | Official domain |
-| Hardware Test Intern | `uncertain` | Greenhouse ATS link (allowed), no deadline |
-| Remote Data Entry Intern | `rejected` | Asks for SSN and bank details, WhatsApp, lookalike domain |
-| Mechanical Design Intern | `rejected` | `acme-robotlcs` lookalike domain |
+All organizations and domains are fictional (`atlas-demo-*`). `as_of` is 2026-12-07.
 
-Job-board listings (fictional Greenhouse and Lever boards, demo profile):
-
-| Listing | Policy | Eligibility | Why |
+| Listing (source) | State | Rwanda relevance | Why |
 |---|---|---|---|
-| Software Engineering Intern (Summer 2027) | `uncertain` | no blocker found | Board not yet verified as the employer's |
-| Data Science Intern | `uncertain` | blocked | "unable to provide visa sponsorship", US work authorization |
-| Hardware Intern - Defense Programs | `uncertain` | blocked | "Must be a U.S. citizen" |
-| Research Intern, Perception (PhD) | `uncertain` | blocked | "PhD students only" |
-| Product Design Intern | `uncertain` | no blocker found | Open to Rwanda, Kenya and Uganda |
-| Software Engineering Intern (Lever) | `uncertain` | blocked | Canada work authorization |
-| Marketing Intern | `rejected` | n/a | Fee via Cash App |
-| Senior Staff Engineer | not stored | n/a | Not an internship title |
+| ICT Support Internship 2027 (polytechnic) | verified | Rwanda-based | Official domain; ministry page agrees on deadline and apply link |
+| Government Digital Fellowship 2027 (ministry) | verified | Rwanda-based | Official gov.rw source, manually verified registry entry |
+| Mechatronics Scholarship 2027 (both) | uncertain, cross-check required | Rwanda-based | Polytechnic says 1 March / RWF 600,000, ministry says 15 March / RWF 800,000 |
+| Network Lab Assistant Internship | uncertain | Rwanda-based | Deadline "31/02/2027" does not exist |
+| Renewable Energy Field Internship | expired | Rwanda-based | Deadline 15 March 2026 passed |
+| Data Fellowship 2027 | closed | Rwanda-based | Gone from the official page for 2 runs |
+| Masters Scholarship for East African Students | verified | Rwandan-eligible abroad | "Open to citizens of … East African Community" |
+| Health Research Placement 2027 | verified | Rwanda-linked international | UK-based, fieldwork in Kigali |
+| Global Graduate Fellowship 2027 | verified, hidden by default | General international | "Open to all nationalities" |
+| ICT Support Internship (aggregator) | uncertain | Rwanda-based | Discovery lead; links to the official row |
+| Rwanda Youth Internship Programme (aggregator) | rejected | Rwanda-based | Asks for a 20,000 RWF "registration fee", urgency |
+| Ministry ICT Internship - Apply Here (aggregator) | rejected | Rwanda-based | `atlas-demo-minict-gov-rw.example.net` imitates the ministry |
+| Kigali Startup Internship (aggregator) | uncertain | Rwanda-based | Hidden text tries to instruct an AI |
+
+The Phase 1 demo (RSS/HTML/Greenhouse/Lever, general international) still runs with
+`ATLAS_SOURCES_FILE=tests/fixtures/legacy_sources.toml uv run atlas discover --offline`.
+
+## The review page
+
+`/review` lists the Rwanda feed by default, with duplicates from other sources folded
+under the primary official row. Each listing page shows: listing facts with evidence
+quotes, the Rwanda relevance decision, verification checks, the cross-check table,
+security findings, eligibility decisions, the score breakdown, generated documents with
+their input/output hashes and citations, and the decision form with its log. The page
+uses no JavaScript, a strict Content-Security-Policy, a per-process CSRF token, and
+escapes all page text; non-http(s) links are shown as plain text.
 
 ## Your profile and eligibility
 
@@ -86,12 +109,23 @@ A listing missing from 2 consecutive successful runs of its source gets `closed_
 It is never deleted, and it reopens if it comes back. Runs that fail or parse nothing
 never close anything.
 
+## Adding a Rwanda source
+
+Add entries to `config/sources.toml` only after reading the site's robots.txt and terms
+and checking by hand that the site really belongs to the organization. Authoritative
+sources must record `organization_identity`, `rwanda_relevance_evidence` and
+`last_manual_verification` (older than 365 days fails a verification check). Use
+`allowed_paths` to limit what may be fetched and `cross_check_with` to name a second
+official source for the same opportunities. Mark aggregators `role = "discovery_lead"`.
+
 ## Crawling real sources
 
-Add entries to `config/sources.toml` only after reading the site's robots.txt and terms.
 Set `ATLAS_USER_AGENT` to something that identifies you. Then `uv run atlas discover`.
-The client obeys robots.txt (fails closed), waits at least `min_interval_seconds` per host,
-retries at most 5 times, and stops on 401/403 rather than trying to get around them.
+The live client only contacts hosts in the registry (SSRF guard: no private, loopback,
+link-local or metadata addresses, no IP literals, ports 80/443 only, checked on every
+redirect hop and on robots.txt), obeys robots.txt (fails closed), waits at least
+`min_interval_seconds` per host, retries at most 5 times, and stops on 401/403 rather
+than trying to get around them.
 
 ## Docs
 
@@ -105,5 +139,10 @@ retries at most 5 times, and stops on 401/403 rather than trying to get around t
 * Scam detection is rule-based and will miss well-crafted scams. Review is mandatory.
 * Board ownership is verified by a human, once per board; there is no automatic check yet.
 * Eligibility rules are English regexes; unusual phrasing comes out `no_blocker_found`.
-* Only static HTML is parsed; JavaScript-rendered pages return no listings.
+* Only static HTML is parsed; JavaScript-rendered pages return no listings. Playwright is
+  not used yet, so its safety limits are designed (see threat model) but not built.
+* Verification compares stored listings from registered official sources; it does not
+  yet fetch a separate official confirmation page per listing.
+* Rwanda relevance uses English keyword rules; Kinyarwanda and French listings may fall
+  to "General international" and need a human look.
 * SQLite only; the Postgres/Supabase repository is not written yet.
