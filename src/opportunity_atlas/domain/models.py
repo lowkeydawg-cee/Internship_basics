@@ -127,6 +127,13 @@ class Source(Frozen):
     allowed_paths: tuple[str, ...] = ()  # path prefixes this source may be fetched from
     last_manual_verification: date | None = None
     cross_check_with: tuple[str, ...] = ()  # ids of other official sources to compare
+    # HTML adapter: element whose text names the organization (e.g. a copyright line),
+    # used when the page has no og:site_name.
+    organization_selector: str | None = None
+    # Rwanda relevance to use when a listing states no location and the text decides
+    # nothing (e.g. HEC: scholarships for Rwandan citizens, usually abroad). Must be one of
+    # the four category values; validated in sources.py.
+    relevance_hint: str | None = None
 
     @model_validator(mode="after")
     def _verified_board_needs_evidence(self) -> Self:
