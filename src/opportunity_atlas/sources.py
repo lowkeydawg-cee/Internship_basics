@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import tomllib
+from datetime import date
 from pathlib import Path
 
 from pydantic import HttpUrl
 
-from opportunity_atlas.domain.models import ATS_KINDS, Source, SourceKind
-from opportunity_atlas.net.urls import host_matches, hostname
+from opportunity_atlas.domain.models import ATS_KINDS, Source, SourceKind, SourceRole
+from opportunity_atlas.net.urls import host_matches, hostname, path_allowed
 
 ATS_API_HOSTS = {
     SourceKind.GREENHOUSE: "boards-api.greenhouse.io",
@@ -20,7 +21,9 @@ class RegistryError(ValueError):
     pass
 
 
-def load_registry(path: Path) -> dict[str, Source]:
+def load_registry(path: Path, strict: bool = True) -> dict[str, Source]:
+    """Load and validate the registry. ``strict`` requires full provenance on
+    authoritative sources (organization identity, Rwanda evidence, verification date)."""
     with path.open("rb") as fh:
         data = tomllib.load(fh)
     sources: dict[str, Source] = {}
@@ -38,6 +41,13 @@ def load_registry(path: Path) -> dict[str, Source]:
             title_pattern=raw.get("title_pattern"),
             board_verified=bool(raw.get("board_verified", False)),
             board_verified_evidence=raw.get("board_verified_evidence"),
+            role=SourceRole(raw.get("role", "authoritative")),
+            organization_identity=raw.get("organization_identity"),
+            country=raw.get("country"),
+            rwanda_relevance_evidence=raw.get("rwanda_relevance_evidence"),
+            allowed_paths=tuple(raw.get("allowed_paths", ())),
+            last_manual_verification=_date(raw.get("last_manual_verification")),
+            cross_check_with=tuple(raw.get("cross_check_with", ())),
         )
         if src.id in sources:
             raise RegistryError(f"duplicate source id {src.id!r}")
@@ -49,5 +59,29 @@ def load_registry(path: Path) -> dict[str, Source]:
                 )
         elif not host_matches(host, src.official_domains):
             raise RegistryError(f"source {src.id!r} url is not on one of its official_domains")
+        if not path_allowed(str(src.url), src.allowed_paths):
+            raise RegistryError(f"source {src.id!r} url is outside its allowed_paths")
+        if src.role is SourceRole.AUTHORITATIVE and strict:
+            missing = [
+                name
+                for name in (
+                    "organization_identity",
+                    "rwanda_relevance_evidence",
+                    "last_manual_verification",
+                )
+                if getattr(src, name) in (None, "")
+            ]
+            if missing:
+                raise RegistryError(f"authoritative source {src.id!r} is missing {missing}")
         sources[src.id] = src
+    for src in sources.values():
+        unknown = [x for x in src.cross_check_with if x not in sources]
+        if unknown:
+            raise RegistryError(f"source {src.id!r} cross-checks unknown sources {unknown}")
     return sources
+
+
+def _date(v: object) -> date | None:
+    if v is None or isinstance(v, date):
+        return v
+    return date.fromisoformat(str(v))

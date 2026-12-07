@@ -79,6 +79,10 @@ class FetchContext:
     final_url: str | None = None
     # None = not an ATS board. False = an ATS board nobody has tied to the employer yet.
     ats_board_verified: bool | None = None
+    discovery_lead: bool = False
+    # Official domains of every source in the registry. Lets a lead that links to a
+    # registered official site pass, and catches lookalikes of ANY registered org.
+    registry_domains: tuple[str, ...] = ()
 
 
 def _levenshtein(a: str, b: str) -> int:
@@ -223,6 +227,14 @@ def evaluate(
                 "insecure_apply_url", Severity.WARN, "apply link is not HTTPS", c.apply_url.evidence
             )
         verdict = classify_domain(host, official_domains)
+        registry = fetch.registry_domains if fetch else ()
+        if verdict and verdict[0] == "off_domain_apply" and registry:
+            if host_matches(host, registry):
+                verdict = ("apply_on_registered_official_domain", Severity.INFO)
+            else:
+                again = classify_domain(host, registry)
+                if again and again[1] is Severity.REJECT:
+                    verdict = (again[0], again[1])
         if verdict:
             code, sev = verdict
             add(
@@ -239,6 +251,14 @@ def evaluate(
             "suspicious_redirect",
             Severity.WARN,
             f"source redirected to another domain: {fetch.final_url}",
+            Evidence.absent(page),
+        )
+    if fetch and fetch.discovery_lead:
+        add(
+            "discovery_lead_only",
+            Severity.WARN,
+            "found via an aggregator or third-party board; apply only through the "
+            "organization's own official page",
             Evidence.absent(page),
         )
     if fetch and fetch.ats_board_verified is False:
