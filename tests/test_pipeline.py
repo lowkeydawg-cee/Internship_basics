@@ -124,8 +124,14 @@ def test_cli_offline_demo(
     monkeypatch.setenv("ATLAS_DATABASE_PATH", str(tmp_path / "a.db"))
     monkeypatch.setenv("ATLAS_SOURCES_FILE", "tests/fixtures/legacy_sources.toml")
     monkeypatch.setenv("ATLAS_PROFILE_FILE", str(tmp_path / "none.toml"))
-    assert main(["discover", "--offline"]) == 0
-    assert main(["discover", "--offline"]) == 0  # idempotent re-run
+    assert (
+        main(["discover", "--offline", "--fixtures", "tests/fixtures/legacy_demo_fixtures.toml"])
+        == 0
+    )
+    assert (
+        main(["discover", "--offline", "--fixtures", "tests/fixtures/legacy_demo_fixtures.toml"])
+        == 0
+    )  # idempotent re-run
     capsys.readouterr()
     assert main(["list", "--include-international"]) == 0
     assert len(capsys.readouterr().out.strip().splitlines()) == 17
