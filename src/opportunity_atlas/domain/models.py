@@ -1,0 +1,175 @@
+"""Typed domain models.
+
+Every claim about an opportunity carries an :class:`Evidence` record. A claim either
+points at a quote/selector on a specific source URL, or is explicitly marked as
+missing evidence. There is no third state.
+"""
+
+from __future__ import annotations
+
+import hashlib
+from datetime import date, datetime
+from enum import StrEnum
+from typing import Annotated, Self
+
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, StringConstraints, model_validator
+
+NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
+class Frozen(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+class SourceKind(StrEnum):
+    RSS = "rss"
+    HTML = "html"
+
+
+class OpportunityKind(StrEnum):
+    INTERNSHIP = "internship"
+    SCHOLARSHIP = "scholarship"
+    UNKNOWN = "unknown"
+
+
+class ReviewStatus(StrEnum):
+    """Lifecycle of a listing. Nothing is ever auto-promoted past NEEDS_REVIEW."""
+
+    NEEDS_REVIEW = "needs_review"
+    UNCERTAIN = "uncertain"
+    REJECTED = "rejected"
+    EXPIRED = "expired"
+    APPROVED = "approved"  # only set by an explicit human action
+
+
+class Severity(StrEnum):
+    INFO = "info"
+    WARN = "warn"
+    REJECT = "reject"
+
+
+class Evidence(Frozen):
+    """Where a claim came from. Either a quote/selector, or explicitly missing."""
+
+    source_url: HttpUrl
+    quote: str | None = None
+    selector: str | None = None
+    missing: bool = False
+
+    @model_validator(mode="after")
+    def _quote_or_missing(self) -> Self:
+        has_pointer = bool(self.quote) or bool(self.selector)
+        if has_pointer and self.missing:
+            raise ValueError("evidence cannot both point at content and be marked missing")
+        if not has_pointer and not self.missing:
+            raise ValueError("evidence needs a quote or selector, or missing=True")
+        return self
+
+    @classmethod
+    def absent(cls, source_url: str) -> Evidence:
+        return cls(source_url=HttpUrl(source_url), missing=True)
+
+
+class Claim(Frozen):
+    """A single extracted field value plus its evidence."""
+
+    value: str | None
+    evidence: Evidence
+
+    @model_validator(mode="after")
+    def _value_requires_evidence(self) -> Self:
+        if self.value is not None and self.evidence.missing:
+            raise ValueError("a claim with a value must cite evidence; set value=None")
+        return self
+
+
+class Source(Frozen):
+    """A curated public source from the registry."""
+
+    id: NonEmptyStr
+    name: NonEmptyStr
+    kind: SourceKind
+    url: HttpUrl
+    organization: NonEmptyStr
+    official_domains: tuple[NonEmptyStr, ...] = Field(min_length=1)
+    min_interval_seconds: float = Field(default=10.0, ge=1.0)
+    enabled: bool = True
+    list_selector: str | None = None  # HTML adapter: CSS selector for one listing
+
+
+class PolicySignal(Frozen):
+    code: NonEmptyStr
+    severity: Severity
+    detail: str
+    evidence: Evidence
+
+
+class PolicyDecision(Frozen):
+    status: ReviewStatus
+    signals: tuple[PolicySignal, ...] = ()
+
+    @property
+    def rejected(self) -> bool:
+        return self.status is ReviewStatus.REJECTED
+
+
+class ListingCandidate(Frozen):
+    """Output of a deterministic adapter, before policy and persistence."""
+
+    source_id: str
+    source_url: HttpUrl  # the page the listing was read from
+    title: Claim
+    organization: Claim
+    apply_url: Claim
+    deadline_text: Claim
+    location: Claim
+    description: Claim
+    kind: OpportunityKind = OpportunityKind.UNKNOWN
+
+
+class Opportunity(Frozen):
+    """A persisted, normalized listing."""
+
+    id: str
+    fingerprint: str
+    canonical_url: str
+    source_id: str
+    title: str
+    organization: str | None
+    deadline: date | None
+    status: ReviewStatus
+    candidate: ListingCandidate
+    decision: PolicyDecision
+    uncertainties: tuple[str, ...] = ()
+    first_seen_run_id: str
+    last_seen_run_id: str
+
+
+class CrawlRunStatus(StrEnum):
+    RUNNING = "running"
+    SUCCEEDED = "succeeded"
+    FAILED = "failed"
+    SKIPPED = "skipped"
+
+
+class CrawlRun(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    source_id: str
+    started_at: datetime
+    finished_at: datetime | None = None
+    status: CrawlRunStatus = CrawlRunStatus.RUNNING
+    fetched: int = 0
+    created: int = 0
+    updated: int = 0
+    rejected: int = 0
+    error: str | None = None
+
+
+def sha256_hex(*parts: str) -> str:
+    h = hashlib.sha256()
+    for p in parts:
+        h.update(p.encode("utf-8"))
+        h.update(b"\x1f")
+    return h.hexdigest()
