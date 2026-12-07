@@ -1,0 +1,23 @@
+# Curated public sources. Each source must list the domains that are authoritative for it.
+# Add a source only after checking its robots.txt and terms by hand.
+# The entries below point at the local demo fixtures' fake domains (example.org/.edu),
+# so a fresh checkout never crawls a real site by accident.
+
+[[source]]
+id = "demo-univ-rss"
+name = "Demo University Scholarships feed"
+kind = "rss"
+url = "https://scholarships.example.edu/feed.xml"
+organization = "Example University"
+official_domains = ["example.edu"]
+min_interval_seconds = 10
+
+[[source]]
+id = "demo-acme-careers"
+name = "Acme Robotics careers page"
+kind = "html"
+url = "https://careers.acme-robotics.example.org/internships"
+organization = "Acme Robotics"
+official_domains = ["acme-robotics.example.org"]
+min_interval_seconds = 10
+list_selector = "article.job"
