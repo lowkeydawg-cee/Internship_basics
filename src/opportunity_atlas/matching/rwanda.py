@@ -120,6 +120,8 @@ _LINK_CONTEXT = re.compile(
     r"in collaboration|deployment|placement in|project in|programme in|program in|"
     r"travel to|work in|research in|hosted in|campus in)\b"
 )
+# Government study loans ("inguzanyo yo kwiga" in Kinyarwanda) fund study in Rwanda.
+_DOMESTIC_LOAN = re.compile(r"(?i)\b(study loans?|inguzanyo)\b")
 _ALL_NATIONALITIES = re.compile(
     r"(?i)\b(all nationalities|any nationality|worldwide|international applicants|"
     r"applicants from all countries|open to everyone)\b"
@@ -174,6 +176,23 @@ def classify(c: ListingCandidate, source: Source | None = None) -> RelevanceDeci
                     quote=sent[:240],
                     note=f"text places the opportunity in {pm.group(1)}",
                 )
+        loan = _DOMESTIC_LOAN.search(body)
+        if loan and source is not None and source.country == "RW":
+            return RelevanceDecision(
+                category=RwandaRelevance.RWANDA_BASED,
+                rule="domestic_study_loan",
+                field="title",
+                quote=_quote(body, loan),
+                note="a Rwandan government study loan is for study in Rwanda",
+            )
+        if source is not None and source.relevance_hint:
+            return RelevanceDecision(
+                category=RwandaRelevance(source.relevance_hint),
+                rule="source_relevance_hint",
+                field="source",
+                quote=source.rwanda_relevance_evidence,
+                note="no location stated; the registry records what this source publishes",
+            )
         if source is not None and source.country == "RW":
             return RelevanceDecision(
                 category=RwandaRelevance.RWANDA_BASED,

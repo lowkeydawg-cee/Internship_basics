@@ -79,7 +79,8 @@ def refresh_derived(
         if ver.state is VerificationState.VERIFIED:
             stats.verified += 1
             blocked = elig is not None and elig.outcome is Eligibility.BLOCKED
-            if not blocked and o.status is not ReviewStatus.REJECTED and o.closed_at is None:
+            usable = o.status not in (ReviewStatus.REJECTED, ReviewStatus.EXPIRED)
+            if not blocked and usable and o.closed_at is None:
                 stats.documents += int(repo.save_document(build_checklist(o, profile, elig)))
         log.info(
             "opportunity.derived",

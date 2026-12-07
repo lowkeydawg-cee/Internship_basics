@@ -1,5 +1,6 @@
 # Offline demo: three crawl runs over saved Rwanda fixtures, so the review page shows
 # verified, uncertain, rejected, expired and closed listings. No network is used.
+# Each run also replays the real-source snapshots in demo/real/ (fetched 2026-12-07).
 as_of = 2026-12-07
 
 [[run]]
@@ -7,15 +8,24 @@ as_of = 2026-12-07
 "https://www.atlas-demo-minict.gov.rw/careers/internships" = "demo/rwanda/minict.html"
 "https://www.atlas-demo-scholars.org.uk/feeds/scholarships.xml" = "demo/rwanda/scholars.xml"
 "https://feeds.atlas-demo-jobs.example.com/rwanda.xml" = "demo/rwanda/aggregator.xml"
+"https://www.hec.gov.rw/updates/scholarships" = "demo/real/hec_scholarships.html"
+"https://mcfsprecruitment.ur.ac.rw/" = "demo/real/mcfsprec_home.html"
+"https://lmis.ippis.rw/programme/national-professional-internship-programme/ab5a3667-ef97-4e8f-a19a-bbf05a77b1c0/" = "demo/real/lmis_internship_programme.html"
 
 [[run]]
 "https://www.atlas-demo-poly.ac.rw/opportunities" = "demo/rwanda/poly_run2.html"
 "https://www.atlas-demo-minict.gov.rw/careers/internships" = "demo/rwanda/minict.html"
 "https://www.atlas-demo-scholars.org.uk/feeds/scholarships.xml" = "demo/rwanda/scholars.xml"
 "https://feeds.atlas-demo-jobs.example.com/rwanda.xml" = "demo/rwanda/aggregator.xml"
+"https://www.hec.gov.rw/updates/scholarships" = "demo/real/hec_scholarships.html"
+"https://mcfsprecruitment.ur.ac.rw/" = "demo/real/mcfsprec_home.html"
+"https://lmis.ippis.rw/programme/national-professional-internship-programme/ab5a3667-ef97-4e8f-a19a-bbf05a77b1c0/" = "demo/real/lmis_internship_programme.html"
 
 [[run]]
 "https://www.atlas-demo-poly.ac.rw/opportunities" = "demo/rwanda/poly_run2.html"
 "https://www.atlas-demo-minict.gov.rw/careers/internships" = "demo/rwanda/minict.html"
 "https://www.atlas-demo-scholars.org.uk/feeds/scholarships.xml" = "demo/rwanda/scholars.xml"
 "https://feeds.atlas-demo-jobs.example.com/rwanda.xml" = "demo/rwanda/aggregator.xml"
+"https://www.hec.gov.rw/updates/scholarships" = "demo/real/hec_scholarships.html"
+"https://mcfsprecruitment.ur.ac.rw/" = "demo/real/mcfsprec_home.html"
+"https://lmis.ippis.rw/programme/national-professional-internship-programme/ab5a3667-ef97-4e8f-a19a-bbf05a77b1c0/" = "demo/real/lmis_internship_programme.html"

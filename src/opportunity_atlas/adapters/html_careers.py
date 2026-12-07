@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from urllib.parse import urljoin
 
 from bs4 import BeautifulSoup, Tag
@@ -18,6 +19,30 @@ def _first(el: Tag, *selectors: str) -> tuple[Tag, str] | None:
     return None
 
 
+_BADGES = ".pill, .badge, .label, .tag, .sr-only, .visually-hidden"
+_COPYRIGHT = re.compile(r"(?i)^\s*(?:copyright\s*)?(?:\u00a9|\(c\))?\s*(?:\d{4}\s*)?")
+_RIGHTS = re.compile(r"(?i)[.\s\u2014-]*all rights reserved.*$")
+
+
+def _title_text(el: Tag) -> str:
+    """Heading text without status pills ("Closed", "New") styled inside it."""
+    copy = BeautifulSoup(str(el), "html.parser")
+    for badge in copy.select(_BADGES):
+        badge.decompose()
+    return clean_text(copy.get_text(" "))
+
+
+def _organization_from(text: str | None) -> str | None:
+    """Organization name from a copyright line.
+
+    '\u00a9 2026 Higher Education Council. All rights reserved.' -> 'Higher Education Council'
+    """
+    if not text:
+        return None
+    name = _RIGHTS.sub("", _COPYRIGHT.sub("", text)).strip(" .,-\u2014")
+    return name or None
+
+
 def parse_career_page(source: Source, html: str, page_url: str) -> list[ListingCandidate]:
     soup = BeautifulSoup(html, "html.parser")
     for tag in soup(["script", "style", "noscript", "template"]):
@@ -25,6 +50,13 @@ def parse_career_page(source: Source, html: str, page_url: str) -> list[ListingC
     selector = source.list_selector or "article"
     org_el = soup.select_one("meta[property='og:site_name']")
     org = clean_text(str(org_el.get("content", ""))) if isinstance(org_el, Tag) else None
+    org_quote, org_sel = org, "meta[property='og:site_name']"
+    if not org and source.organization_selector:
+        found = soup.select_one(source.organization_selector)
+        if isinstance(found, Tag):
+            org_quote = clean_text(found.get_text(" "))
+            org = _organization_from(org_quote)
+            org_sel = source.organization_selector
 
     out: list[ListingCandidate] = []
     for i, el in enumerate(soup.select(selector), start=1):
@@ -32,7 +64,7 @@ def parse_career_page(source: Source, html: str, page_url: str) -> list[ListingC
         title_hit = _first(el, "[data-field=title]", "h1", "h2", "h3")
         link_hit = _first(el, "a[data-field=apply]", "a[href]")
         text = clean_text(el.get_text("\n"), keep_lines=True)
-        title = clean_text(title_hit[0].get_text(" ")) if title_hit else None
+        title = _title_text(title_hit[0]) if title_hit else None
         href = link_hit[0].get("href") if link_hit else None
         apply_url = urljoin(page_url, str(href)) if href else None
 
@@ -69,9 +101,7 @@ def parse_career_page(source: Source, html: str, page_url: str) -> list[ListingC
                     quote=title,
                     selector=f"{base} {title_hit[1]}" if title_hit else None,
                 ),
-                organization=claim(
-                    page_url, org, quote=org, selector="meta[property='og:site_name']"
-                ),
+                organization=claim(page_url, org, quote=org_quote, selector=org_sel),
                 apply_url=claim(
                     page_url, apply_url, selector=f"{base} {link_hit[1]}" if link_hit else None
                 ),
