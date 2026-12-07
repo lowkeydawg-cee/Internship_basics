@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Scholars Online Recruitment — Mastercard Foundation Scholars Program at UR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy:#0e3a5c; --blue:#1b5a8a; --gold:#f2a51f; --ink:#1d2b36;
+    --muted:#5d6b77; --line:#dfe5ea; --paper:#f5f7f9; --white:#fff; --red:#c62828; --green:#1f7a4d;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{font-family:"Jost",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--paper);line-height:1.5}
+  a{color:inherit}
+  .wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+
+  header.brand{background:var(--white);border-bottom:1px solid var(--line)}
+  header.brand .wrap{display:flex;align-items:center;justify-content:space-between;padding-top:16px;padding-bottom:16px;gap:16px}
+  .brand img{height:64px;width:auto;display:block}
+  .brand .partner{display:flex;align-items:center;gap:10px;font-size:.8rem;color:var(--muted)}
+  .brand .fallback{font-weight:600;color:var(--navy)}
+
+  .intro{padding:40px 0 24px}
+  .intro h1{font-size:clamp(1.8rem,4vw,2.6rem);line-height:1.15;margin:0 0 10px;color:var(--navy);font-weight:700;letter-spacing:-.01em}
+  .intro p{margin:0;color:var(--muted);max-width:60ch;font-size:1.05rem}
+
+  .intakes{display:grid;gap:20px;padding-bottom:56px}
+
+  /* Open intake: the feature block */
+  .intake.open{background:var(--navy);color:var(--white);border-radius:14px;overflow:hidden;
+    display:grid;grid-template-columns:1.4fr 1fr}
+  .intake.open .body{padding:36px 36px 32px}
+  .intake.open .cohort{display:inline-flex;align-items:center;gap:8px;font-size:.85rem;color:var(--gold);
+    border:1px solid rgba(242,165,31,.45);border-radius:999px;padding:4px 12px;margin-bottom:16px}
+  .intake.open .cohort::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--gold)}
+  .intake.open h2{font-size:clamp(1.7rem,3.6vw,2.4rem);line-height:1.1;margin:0 0 10px;font-weight:700}
+  .intake.open p{margin:0 0 24px;color:#cfdce7;max-width:44ch}
+  .actions{display:flex;flex-wrap:wrap;gap:10px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 20px;border-radius:8px;
+    font:600 1rem/1 "Jost",sans-serif;text-decoration:none;border:2px solid transparent}
+  .btn-primary{background:var(--gold);color:#1a1a1a}
+  .btn-primary:hover{background:#ffb93a}
+  .btn-ghost{border-color:rgba(255,255,255,.4);color:var(--white)}
+  .btn-ghost:hover{border-color:var(--white)}
+  .btn:focus-visible,.link:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+
+  .deadline{background:var(--blue);padding:36px 32px;display:flex;flex-direction:column;justify-content:center;gap:6px}
+  .deadline .lbl{font-size:.9rem;color:#cfdce7}
+  .deadline .date{font-size:1.25rem;font-weight:600}
+  .count{display:flex;gap:14px;margin-top:14px}
+  .count div{text-align:left}
+  .count b{display:block;font-size:2.4rem;line-height:1;font-weight:700;font-variant-numeric:tabular-nums}
+  .count span{font-size:.8rem;color:#cfdce7}
+
+  /* Closed / upcoming intake: quiet row */
+  .intake.closed,.intake.upcoming{background:var(--white);border:1px solid var(--line);border-radius:12px;
+    padding:24px 28px;display:grid;grid-template-columns:1fr auto;gap:12px 24px;align-items:center}
+  .intake.closed h2,.intake.upcoming h2{margin:0;font-size:1.35rem;color:var(--navy);font-weight:600}
+  .intake.closed .meta,.intake.upcoming .meta{margin:4px 0 0;color:var(--muted);font-size:.95rem}
+  .pill{display:inline-block;font-size:.85rem;font-weight:600;padding:3px 10px;border-radius:999px;margin-left:8px;vertical-align:middle}
+  .pill.closed{background:#fdecea;color:var(--red)}
+  .pill.upcoming{background:#e8f4ee;color:var(--green)}
+  .link{color:var(--blue);font-weight:600;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+
+  /* Footer */
+  body{min-height:100vh;display:flex;flex-direction:column}
+  main{flex:1 0 auto;width:100%}
+  .site-footer{background:var(--navy);color:#b9cad8;font-size:.95rem;border-top:4px solid var(--gold)}
+  .site-footer p{margin:0}
+  .site-footer a{color:var(--white);text-decoration:none}
+  .site-footer a:hover{color:var(--gold);text-decoration:underline;text-underline-offset:3px}
+  .site-footer a:focus-visible{outline:3px solid var(--gold);outline-offset:3px;border-radius:3px}
+  .f-grid{display:grid;grid-template-columns:1.5fr 1fr 1.1fr;gap:40px;padding-top:48px;padding-bottom:40px}
+  .f-brand .name{color:var(--white);font-size:1.2rem;font-weight:600;line-height:1.3;margin-bottom:10px;max-width:24ch}
+  .f-brand .desc{max-width:40ch}
+  .f-brand .partner{margin-top:18px;font-size:.88rem}
+  .f-brand .partner strong{color:var(--white);font-weight:500}
+  .site-footer h3{color:var(--white);font-size:1rem;font-weight:600;margin:0 0 16px;padding-bottom:10px;
+    border-bottom:1px solid rgba(255,255,255,.14)}
+  .f-list{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+  .f-list li{display:flex;align-items:flex-start;gap:12px}
+  .f-list .sub{display:block;font-size:.85rem;margin-top:2px}
+  .dot{flex:none;width:9px;height:9px;border-radius:50%;margin-top:8px;background:#6f8aa0}
+  .dot.open{background:var(--gold);box-shadow:0 0 0 4px rgba(242,165,31,.2)}
+  .dot.upcoming{background:#7fd1a6}
+  .ico{flex:none;width:36px;height:36px;border-radius:8px;background:rgba(255,255,255,.08);
+    display:grid;place-items:center;color:var(--gold)}
+  .ico svg{width:18px;height:18px}
+  .f-bottom{background:#0a2c47;font-size:.88rem}
+  .f-bottom .wrap{display:flex;justify-content:space-between;align-items:center;gap:8px 24px;flex-wrap:wrap;
+    padding-top:18px;padding-bottom:calc(18px + env(safe-area-inset-bottom,0px))}
+
+  @media (max-width:760px){
+    .intake.open{grid-template-columns:1fr}
+    .intake.open .body,.deadline{padding:28px 22px}
+    .intake.closed,.intake.upcoming{grid-template-columns:1fr}
+    .brand img{height:48px}
+    .f-grid{grid-template-columns:1fr;gap:32px;padding-top:40px;padding-bottom:32px}
+    .f-bottom .wrap{flex-direction:column;align-items:flex-start}
+  }
+  @media (prefers-reduced-motion:no-preference){
+    .intake.open{animation:rise .5s ease-out both}
+    @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  }
+</style>
+</head>
+<body id="top">
+
+<header class="brand">
+  <div class="wrap">
+    <a href="./" aria-label="Mastercard Foundation Scholars Program home">
+      <img src="ug-recruitment/assets/img/mcf-logo.png" alt="Mastercard Foundation Scholars Program"
+           onerror="this.outerHTML='<span class=&quot;fallback&quot;>Mastercard Foundation Scholars Program</span>'">
+    </a>
+    <div class="partner">
+      <span>In partnership with</span>
+      <img src="ug-recruitment/assets/img/ur-logo.png" alt="University of Rwanda"
+           onerror="this.outerHTML='<span class=&quot;fallback&quot;>University of Rwanda</span>'">
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="intro">
+    <h1>Scholars Online Recruitment</h1>
+    <p>Mastercard Foundation Scholars Program at the University of Rwanda. Choose the programme you are applying for.</p>
+  </section>
+
+  <section class="intakes">
+            <article class="intake closed" aria-labelledby="t-pg">
+        <div>
+          <h2 id="t-pg">Postgraduate Scholarships            <span class="pill closed">Closed</span>
+          </h2>
+          <p class="meta">
+            2026/2027 intake.
+                          Applications ran 23 Jul to 25 Aug 2026.
+                      </p>
+        </div>
+        <a class="link" href="https://mcfsprecruitment.ur.ac.rw/indexpg.php">
+          Log in to view your application        </a>
+      </article>
+                <article class="intake closed" aria-labelledby="t-ug">
+        <div>
+          <h2 id="t-ug">Undergraduate Scholarships            <span class="pill closed">Closed</span>
+          </h2>
+          <p class="meta">
+            2026/2027 · Cohort 5.
+                          Applications ran until 12 Oct 2026.
+                      </p>
+        </div>
+        <a class="link" href="https://mcfsprecruitment.ur.ac.rw/ug-recruitment">
+          Log in to view your application        </a>
+      </article>
+        </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap f-grid">
+    <div class="f-brand">
+      <p class="name">Mastercard Foundation Scholars Program at the University of Rwanda</p>
+      <p class="desc">Full scholarships for talented young people from economically disadvantaged backgrounds.</p>
+      <p class="partner">In partnership with <strong>University of Rwanda</strong></p>
+    </div>
+
+    <nav aria-label="Applications">
+      <h3>Applications</h3>
+      <ul class="f-list">
+              <li>
+          <span class="dot closed" aria-hidden="true"></span>
+          <span><a href="https://mcfsprecruitment.ur.ac.rw/indexpg.php">Postgraduate Scholarships</a>
+            <span class="sub">Closed</span></span>
+        </li>
+              <li>
+          <span class="dot closed" aria-hidden="true"></span>
+          <span><a href="https://mcfsprecruitment.ur.ac.rw/ug-recruitment">Undergraduate Scholarships</a>
+            <span class="sub">Closed</span></span>
+        </li>
+            </ul>
+    </nav>
+
+    <div>
+      <h3>Contact us</h3>
+      <ul class="f-list">
+        <li>
+          <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span>
+          <span><a href="mailto:mcfsp@ur.ac.rw">mcfsp@ur.ac.rw</a>
+            <span class="sub">Include your full name and application number.</span></span>
+        </li>
+        <li>
+          <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span>
+          <span><a href="https://mcfsp.ur.ac.rw">mcfsp.ur.ac.rw</a>
+            <span class="sub">Program website</span></span>
+        </li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="f-bottom">
+    <div class="wrap">
+      <p>&copy; 2026 Mastercard Foundation Scholars Program at the University of Rwanda. All rights reserved.</p>
+      <p><a href="#top">Back to top</a></p>
+    </div>
+  </div>
+</footer>
+
+<script>
+  document.querySelectorAll('.count[data-end]').forEach(function (el) {
+    var end = +el.dataset.end;
+    function tick() {
+      var ms = Math.max(0, end - Date.now());
+      var d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), m = Math.floor(ms % 36e5 / 6e4);
+      el.querySelector('[data-u="d"]').textContent = d;
+      el.querySelector('[data-u="h"]').textContent = String(h).padStart(2, '0');
+      el.querySelector('[data-u="m"]').textContent = String(m).padStart(2, '0');
+      if (ms === 0) location.reload();
+    }
+    tick(); setInterval(tick, 30000);
+  });
+</script>
+</body>
+</html>

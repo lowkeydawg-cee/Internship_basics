@@ -78,6 +78,22 @@ All organizations and domains are fictional (`atlas-demo-*`). `as_of` is 2026-12
 The Phase 1 demo (RSS/HTML/Greenhouse/Lever, general international) still runs with
 `ATLAS_SOURCES_FILE=tests/fixtures/legacy_sources.toml uv run atlas discover --offline --fixtures tests/fixtures/legacy_demo_fixtures.toml`.
 
+## Real Rwandan sources
+
+Three real official sources are registered (chosen from the
+[shortlist](https://claude.ai/artifact/64xEji7MM6EuZU1Hk4NYKW)). `seed-demo` replays page
+snapshots saved on 2026-12-07 in `demo/real/` (see `demo/real/FETCHED.md`), so they also
+work offline:
+
+| Source | What you get | Rwanda relevance | Notes |
+|---|---|---|---|
+| HEC scholarships (hec.gov.rw) | 10 announcements, each linking to an official PDF | Rwandan-eligible abroad; study loans are Rwanda-based | Deadlines are inside the PDFs, so listings stay `uncertain` until PDF reading is built |
+| UR Mastercard Foundation Scholars (mcfsprecruitment.ur.ac.rw) | Postgraduate and undergraduate intakes | Rwanda-based | Both 2026/27 windows ended (25 Aug, 12 Oct), so both show `expired` |
+| National Professional Internship Programme (lmis.ippis.rw) | The programme: Rwandan graduates within 1 year, 6 months, Frw 50,000/month | Rwanda-based | The page links to `http://www.rdb.rw/` without HTTPS, flagged; internship.rw needs a browser and is not crawled yet |
+
+To fetch them live instead: `uv run atlas discover --source rw-hec-scholarships` (one
+request per 30 s per host, robots.txt enforced including `*` and `$` wildcards).
+
 ## Troubleshooting
 
 * **Update first.** `git pull` then `uv sync`. Commands from older versions of this README

@@ -44,8 +44,20 @@ _LABELS: dict[str, tuple[str, ...]] = {
 }
 
 
+# "Applications ran 23 Jul to 25 Aug 2026", "Applications open until 12 Oct 2026":
+# the closing date is the last date in the phrase.
+_APPLICATION_WINDOW = re.compile(
+    r"(?i)\bapplications?\s+(?:ran|run|runs|are open|open|opened|close|closes|closed)\b"
+    r"[^.;\n]{0,40}?\b(?:until|till|to|on|by)\s+(\d{1,2}\s+[A-Za-z]{3,9}\.?\s+\d{4})"
+)
+
+
 def find_labeled(text: str, field: str) -> tuple[str, str] | None:
     """Find ``Label: value`` in ``text``. Returns (value, quote) or None."""
+    if field == "deadline":
+        w = _APPLICATION_WINDOW.search(text)
+        if w:
+            return w.group(1).strip(), clean_text(w.group(0))
     labels = "|".join(re.escape(lbl) for lbl in _LABELS[field])
     m = re.search(rf"(?i)\b({labels})\s*[:\-\u2013]\s*([^.;|\n]{{2,60}}(?:\.\s?\d{{4}})?)", text)
     if not m:

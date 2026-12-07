@@ -48,6 +48,8 @@ Method: assets, trust boundaries, threats (STRIDE-ish), mitigations, and residua
 | T25 | Prompt injection reaching a future model call | `wrap_untrusted` fences page text with a random nonce the text cannot close and flags instruction-like text | `test_untrusted_text_cannot_close_its_fence` |
 | T26 | Stored XSS through listing text, `javascript:` apply links, clickjacking, CSRF on the review page | Jinja2 autoescape, no JavaScript, CSP `default-src 'none'`, `X-Frame-Options: DENY`, CSRF token, non-http(s) links rendered as text, localhost bind unless `--allow-remote` | `test_review_web.py` |
 | T27 | Approval later disputed or record changed after approval | Each decision stores the full snapshot the human saw and its SHA-256 | `test_approval_logs_snapshot_hash` |
+| T28 | Crawling paths a site forbids with wildcard robots rules | `RobotsRules` (RFC 9309 wildcards and `$`), replacing the standard-library parser that ignored them | `test_net_policy.py::test_robots_*`, `test_real_sources.py::test_robots_files_allow_our_paths` |
+| T29 | Secrets inside saved page snapshots | Live tokens (e.g. a CSRF token in the LMIS page) are replaced with `REDACTED` before committing | `test_snapshots_carry_no_live_tokens` |
 
 ## Residual risks (honest list)
 * Regex policy has false negatives: a well-written scam with no fee language on an

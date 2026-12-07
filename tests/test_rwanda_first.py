@@ -275,7 +275,8 @@ def test_documents_only_for_verified_with_provenance(demo_db: Path) -> None:
                 assert len(str(d["output_sha256"])) == 64
                 assert d["generator_version"]
                 assert d["model"] is None  # deterministic template, no model call
-                assert "atlas-demo" in str(d["citations_json"])
+                assert o.status is not ReviewStatus.EXPIRED
+                assert str(o.candidate.source_url) in str(d["citations_json"])
     finally:
         repo.close()
 

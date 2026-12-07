@@ -59,3 +59,48 @@ def test_robots_cached_per_origin() -> None:
     rp.allowed("https://x.edu/a")
     rp.allowed("https://x.edu/b")
     assert calls == ["https://x.edu/robots.txt"]
+
+
+def _rules(body: str, ua: str = "OpportunityAtlasBot/0.1 (+https://x)") -> RobotsPolicy:
+    return RobotsPolicy(ua, lambda url: (200, body))
+
+
+def test_robots_wildcards_rfc9309() -> None:
+    rp = _rules(
+        "User-agent: *\nDisallow: /*?id=*\nDisallow: /*.pdf$\nDisallow: /typo3temp/*\n"
+        "Allow: /typo3temp/*.css\n"
+    )
+    assert not rp.allowed("https://x.rw/news?id=5")
+    assert rp.allowed("https://x.rw/news?page=2")
+    assert not rp.allowed("https://x.rw/files/a.pdf")
+    assert rp.allowed("https://x.rw/files/a.pdf?download=1")  # $ anchors the end
+    assert not rp.allowed("https://x.rw/typo3temp/x.js")
+    assert rp.allowed("https://x.rw/typo3temp/site.css")  # longer Allow wins
+
+
+def test_robots_specific_agent_group_wins_and_groups_merge() -> None:
+    body = (
+        "User-agent: *\nDisallow: /\n\n"
+        "User-agent: OpportunityAtlasBot\nDisallow: /private\n\n"
+        "User-agent: opportunityatlasbot\nDisallow: /drafts\n"
+    )
+    rp = _rules(body)
+    assert rp.allowed("https://x.rw/jobs")
+    assert not rp.allowed("https://x.rw/private/a")
+    assert not rp.allowed("https://x.rw/drafts/a")
+    assert not _rules(body, "OtherBot/1").allowed("https://x.rw/jobs")
+
+
+def test_robots_named_bad_bots_do_not_affect_us() -> None:
+    rp = _rules("User-agent: *\nDisallow: /wp-admin/\nUser-agent: 360Spider\nDisallow:/\n")
+    assert rp.allowed("https://x.rw/updates/scholarships")
+    assert not rp.allowed("https://x.rw/wp-admin/x")
+
+
+def test_robots_allow_wins_tie_and_empty_disallow_allows() -> None:
+    assert _rules("User-agent: *\nDisallow: /a\nAllow: /a\n").allowed("https://x.rw/a")
+    assert _rules("User-agent: *\nDisallow:\n").allowed("https://x.rw/anything")
+
+
+def test_robots_html_body_has_no_rules() -> None:
+    assert _rules("<!doctype html><div id=root></div>").allowed("https://x.rw/")

@@ -84,3 +84,14 @@ path to apply, email, message, upload or post.
 "what to prepare" checklist built only from quoted listing text and the profile, with
 input/output hashes, generator version and citations. Model-written drafts come later
 and will use the same provenance record.
+
+**D-021 (2026-12-07) First real sources: HEC, UR Mastercard Scholars, National Internship
+Programme.** Picked by Saint from the shortlist. Page snapshots were fetched once from
+Saint's laptop (robots.txt first, 10 s apart) and committed as fixtures, so tests and the
+demo never hit these sites. A source can carry `relevance_hint` (with
+`rwanda_relevance_evidence`) for pages that state no location, e.g. HEC scholarships are for
+Rwandan citizens and usually abroad; study loans override it as Rwanda-based.
+
+**D-022 Our own robots.txt matcher.** Python's `urllib.robotparser` ignores `*` and `$`
+wildcards, so rules such as HEC's `Disallow: /*?id=*` were silently not applied.
+`RobotsRules` implements RFC 9309 matching (longest match, Allow wins ties, merged groups).

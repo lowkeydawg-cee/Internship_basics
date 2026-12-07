@@ -9,7 +9,10 @@ from pathlib import Path
 from pydantic import HttpUrl
 
 from opportunity_atlas.domain.models import ATS_KINDS, Source, SourceKind, SourceRole
+from opportunity_atlas.matching.rwanda import RwandaRelevance
 from opportunity_atlas.net.urls import host_matches, hostname, path_allowed
+
+RELEVANCE_VALUES = frozenset(c.value for c in RwandaRelevance)
 
 ATS_API_HOSTS = {
     SourceKind.GREENHOUSE: "boards-api.greenhouse.io",
@@ -48,7 +51,15 @@ def load_registry(path: Path, strict: bool = True) -> dict[str, Source]:
             allowed_paths=tuple(raw.get("allowed_paths", ())),
             last_manual_verification=_date(raw.get("last_manual_verification")),
             cross_check_with=tuple(raw.get("cross_check_with", ())),
+            organization_selector=raw.get("organization_selector"),
+            relevance_hint=raw.get("relevance_hint"),
         )
+        if src.relevance_hint is not None and src.relevance_hint not in RELEVANCE_VALUES:
+            raise RegistryError(
+                f"source {src.id!r} relevance_hint must be one of {sorted(RELEVANCE_VALUES)}"
+            )
+        if src.relevance_hint is not None and not src.rwanda_relevance_evidence:
+            raise RegistryError(f"source {src.id!r} relevance_hint needs rwanda_relevance_evidence")
         if src.id in sources:
             raise RegistryError(f"duplicate source id {src.id!r}")
         host = hostname(str(src.url))
