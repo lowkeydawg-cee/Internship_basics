@@ -1,6 +1,7 @@
 # Threat model
 
-Scope: the discovery slice (fetch, parse, normalize, policy, persist, human review).
+Scope: discovery (fetch, parse, normalize, policy, persist), Rwanda relevance,
+cross-check, verification, scoring, documents, and the offline review page.
 Method: assets, trust boundaries, threats (STRIDE-ish), mitigations, and residual risk.
 
 ## Assets
@@ -39,11 +40,30 @@ Method: assets, trust boundaries, threats (STRIDE-ish), mitigations, and residua
 | T17 | Candidate profile leaking | `config/profile.toml` gitignored; profile never sent to sources; only a fictional profile is committed | `.gitignore`, `tests/fixtures/profile_demo.toml` |
 | T18 | Layout change closes every listing | Closing skipped when a run parses 0 listings or fails | `test_empty_page_never_closes_everything`, `test_failed_run_never_closes` |
 | T19 | Hostile ATS payloads (HTML instead of JSON, wrong shapes, double-encoded HTML) | Shape checks, `BoardParseError` fails the run cleanly, entity decoding capped at 3 passes, 2000-posting cap | `test_ats.py` |
+| T20 | SSRF: a source or redirect points the crawler at internal services or cloud metadata | `SsrfGuard` on every hop and on robots.txt: http(s) only, ports 80/443, no IP literals, no `localhost`/`.local`/`.internal`, host must be on the registry allowlist, every resolved IP must be public | `test_security_net.py::test_ssrf_*`, `test_redirect_to_internal_address_is_blocked_before_request` |
+| T21 | Path escape inside an allowed domain (`/opportunities/../admin`, `%2e%2e`) | `path_allowed` decodes and normalizes dot segments, refuses backslashes; checked on the final URL after redirects | `test_path_allowlist*` |
+| T22 | Lookalike of another registered organization (`minict-gov-rw.example.net`) | Lookalike check runs against every official domain in the registry, not only the source's own | `test_malicious_aggregator_items` |
+| T23 | Aggregator or search result treated as the official source | `role = "discovery_lead"`: WARN `discovery_lead_only`, never verified, page links to the official row | `test_lead_is_never_verified_and_points_to_official` |
+| T24 | Official sources contradict each other | Cross-check on deadline, eligibility, funding, fee, visa/work authorization and apply URL; disagreement sets `cross_check_required`, status UNCERTAIN, recommendation capped at "needs review", approval needs an explicit acknowledgement | `test_contradictory_official_sources_require_cross_check`, `test_uncertain_approval_needs_acknowledgement` |
+| T25 | Prompt injection reaching a future model call | `wrap_untrusted` fences page text with a random nonce the text cannot close and flags instruction-like text | `test_untrusted_text_cannot_close_its_fence` |
+| T26 | Stored XSS through listing text, `javascript:` apply links, clickjacking, CSRF on the review page | Jinja2 autoescape, no JavaScript, CSP `default-src 'none'`, `X-Frame-Options: DENY`, CSRF token, non-http(s) links rendered as text, localhost bind unless `--allow-remote` | `test_review_web.py` |
+| T27 | Approval later disputed or record changed after approval | Each decision stores the full snapshot the human saw and its SHA-256 | `test_approval_logs_snapshot_hash` |
 
 ## Residual risks (honest list)
 * Regex policy has false negatives: a well-written scam with no fee language on an
   official-looking domain will reach NEEDS_REVIEW. Human review remains mandatory.
-* `registrable_domain` is a heuristic, not the Public Suffix List.
+* DNS rebinding: the SSRF guard resolves a host and checks the addresses, but httpx
+  resolves again when it connects. A hostile DNS server with a very short TTL could
+  answer differently the second time. Fix before any hosted deployment: pin the checked
+  IP in a custom transport, or run the crawler in a network namespace with no route to
+  private ranges.
+* Playwright is not used. When it is added it must run with: the same SSRF guard on every
+  request via route interception, no downloads, no permissions, JavaScript dialogs
+  dismissed, a page timeout, a request count cap, a fresh context per page, and no
+  stored cookies or logins.
+* The Public Suffix List is the snapshot bundled with `tldextract`; it is not refreshed
+  automatically (an online refresh would be an unaudited network call).
+* Registry `last_manual_verification` dates are only as honest as the person who sets them.
 * ATS board ownership is a one-time human check; it is not re-verified automatically.
 * Eligibility regexes miss unusual phrasing and non-English listings.
 * A compromised curated source would be trusted for organization name.
