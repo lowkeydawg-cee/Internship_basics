@@ -12,6 +12,7 @@ from urllib.parse import urljoin
 import httpx
 
 from opportunity_atlas.net.policy import RateLimiter, RobotsPolicy, Sleeper
+from opportunity_atlas.net.ssrf import SsrfBlockedError, SsrfGuard
 from opportunity_atlas.net.urls import (
     UnsafeUrlError,
     canonicalize_url,
@@ -38,6 +39,10 @@ class AccessControlledError(FetchError):
     pass
 
 
+class SecurityPolicyError(FetchError):
+    """SSRF guard, host allowlist or path allowlist refused the request."""
+
+
 @dataclass(frozen=True)
 class FetchResult:
     requested_url: str
@@ -59,6 +64,8 @@ class PoliteHttpClient:
     max_attempts: int = 3
     rate_limiter: RateLimiter = field(default_factory=RateLimiter)
     sleep: Sleeper = time.sleep
+    # When set, every request (robots.txt and each redirect hop included) must pass it.
+    guard: SsrfGuard | None = None
     _client: httpx.Client = field(init=False, repr=False)
     robots: RobotsPolicy = field(init=False, repr=False)
 
@@ -75,7 +82,16 @@ class PoliteHttpClient:
     def close(self) -> None:
         self._client.close()
 
+    def _check(self, url: str) -> None:
+        if self.guard is None:
+            return
+        try:
+            self.guard.check(url)
+        except SsrfBlockedError as exc:
+            raise SecurityPolicyError(str(exc)) from exc
+
     def _raw_get_text(self, url: str) -> tuple[int, str]:
+        self._check(url)
         resp = self._client.get(url)
         return resp.status_code, resp.text[:MAX_BODY_BYTES]
 
@@ -89,6 +105,7 @@ class PoliteHttpClient:
         started = time.monotonic()
         attempts = 0
         while True:
+            self._check(current)
             if not self.robots.allowed(current):
                 raise RobotsDisallowedError(current)
             delay = max(min_interval, self.robots.crawl_delay(current) or 0.0)

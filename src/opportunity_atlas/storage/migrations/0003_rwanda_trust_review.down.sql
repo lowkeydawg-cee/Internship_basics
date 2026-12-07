@@ -1,0 +1,11 @@
+DROP TABLE generated_documents;
+ALTER TABLE review_actions DROP COLUMN snapshot_sha256;
+ALTER TABLE review_actions DROP COLUMN snapshot_json;
+DROP INDEX idx_opportunities_relevance;
+ALTER TABLE opportunities DROP COLUMN derived_as_of;
+ALTER TABLE opportunities DROP COLUMN score_json;
+ALTER TABLE opportunities DROP COLUMN cross_check_required;
+ALTER TABLE opportunities DROP COLUMN cross_check_json;
+ALTER TABLE opportunities DROP COLUMN verification_json;
+ALTER TABLE opportunities DROP COLUMN relevance_json;
+ALTER TABLE opportunities DROP COLUMN relevance_category;

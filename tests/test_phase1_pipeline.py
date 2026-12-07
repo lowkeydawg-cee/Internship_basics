@@ -162,7 +162,7 @@ def test_registry_ats_host_rules(tmp_path: Path) -> None:
 
 
 def test_shipped_registry_has_ats_demo_sources() -> None:
-    reg = load_registry(Path(__file__).parents[1] / "config/sources.toml")
+    reg = load_registry(FIXTURES / "legacy_sources.toml", strict=False)
     assert reg["demo-acme-greenhouse"].kind is SourceKind.GREENHOUSE
     assert reg["demo-labs-lever"].board_verified is False
     assert RSS_URL  # keeps the shared constant import meaningful

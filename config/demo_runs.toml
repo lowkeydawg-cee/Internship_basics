@@ -1,0 +1,21 @@
+# Offline demo: three crawl runs over saved Rwanda fixtures, so the review page shows
+# verified, uncertain, rejected, expired and closed listings. No network is used.
+as_of = 2026-12-07
+
+[[run]]
+"https://www.atlas-demo-poly.ac.rw/opportunities" = "demo/rwanda/poly_run1.html"
+"https://www.atlas-demo-minict.gov.rw/careers/internships" = "demo/rwanda/minict.html"
+"https://www.atlas-demo-scholars.org.uk/feeds/scholarships.xml" = "demo/rwanda/scholars.xml"
+"https://feeds.atlas-demo-jobs.example.com/rwanda.xml" = "demo/rwanda/aggregator.xml"
+
+[[run]]
+"https://www.atlas-demo-poly.ac.rw/opportunities" = "demo/rwanda/poly_run2.html"
+"https://www.atlas-demo-minict.gov.rw/careers/internships" = "demo/rwanda/minict.html"
+"https://www.atlas-demo-scholars.org.uk/feeds/scholarships.xml" = "demo/rwanda/scholars.xml"
+"https://feeds.atlas-demo-jobs.example.com/rwanda.xml" = "demo/rwanda/aggregator.xml"
+
+[[run]]
+"https://www.atlas-demo-poly.ac.rw/opportunities" = "demo/rwanda/poly_run2.html"
+"https://www.atlas-demo-minict.gov.rw/careers/internships" = "demo/rwanda/minict.html"
+"https://www.atlas-demo-scholars.org.uk/feeds/scholarships.xml" = "demo/rwanda/scholars.xml"
+"https://feeds.atlas-demo-jobs.example.com/rwanda.xml" = "demo/rwanda/aggregator.xml"

@@ -34,6 +34,17 @@ DEFAULT_ATS_TITLE_PATTERN = (
 )
 
 
+class SourceRole(StrEnum):
+    """Authoritative = the organization's own official site or board.
+
+    A discovery lead (search result, social post, aggregator, third-party board) can
+    point at an opportunity but is never trusted as the place to apply.
+    """
+
+    AUTHORITATIVE = "authoritative"
+    DISCOVERY_LEAD = "discovery_lead"
+
+
 class OpportunityKind(StrEnum):
     INTERNSHIP = "internship"
     SCHOLARSHIP = "scholarship"
@@ -109,6 +120,13 @@ class Source(Frozen):
     # links to this board. Until then every listing from it is held as uncertain.
     board_verified: bool = False
     board_verified_evidence: str | None = None  # URL of the page that links to the board
+    role: SourceRole = SourceRole.AUTHORITATIVE
+    organization_identity: str | None = None  # e.g. "Public university, Kigali, Rwanda"
+    country: str | None = Field(default=None, pattern=r"^[A-Z]{2}$")
+    rwanda_relevance_evidence: str | None = None  # why this source matters for Rwanda
+    allowed_paths: tuple[str, ...] = ()  # path prefixes this source may be fetched from
+    last_manual_verification: date | None = None
+    cross_check_with: tuple[str, ...] = ()  # ids of other official sources to compare
 
     @model_validator(mode="after")
     def _verified_board_needs_evidence(self) -> Self:
@@ -167,6 +185,15 @@ class Opportunity(Frozen):
     eligibility_json: str | None = None
     missing_runs: int = 0
     closed_at: datetime | None = None
+    # Rwanda relevance is decided for every listing at build time.
+    relevance_category: str | None = None
+    relevance_json: str | None = None
+    # Derived after all sources run (verification, cross-check, score).
+    verification_json: str | None = None
+    cross_check_json: str | None = None
+    cross_check_required: bool = False
+    score_json: str | None = None
+    derived_as_of: date | None = None
 
 
 class CrawlRunStatus(StrEnum):
