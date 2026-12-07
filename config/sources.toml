@@ -1,44 +1,73 @@
-# Curated public sources. Each source must list the domains that are authoritative for it.
-# Add a source only after checking its robots.txt and terms by hand.
-# The entries below point at the local demo fixtures' fake domains (example.org/.edu),
-# so a fresh checkout never crawls a real site by accident.
+# Curated source registry. Rwanda-first: every source records why it matters for Rwanda.
+#
+# role = "authoritative"  -> the organization's own official site or board.
+# role = "discovery_lead" -> search results, social posts, aggregators, third-party boards.
+#                            Leads can point at opportunities but are never trusted as the
+#                            place to apply.
+#
+# Required for authoritative sources: organization_identity, rwanda_relevance_evidence,
+# last_manual_verification (date a human last checked the source is genuine).
+# allowed_paths limits what may be fetched; official_domains lists the domains this source
+# may legitimately send applicants to.
+#
+# Every entry below is FICTIONAL (atlas-demo-*), used only with `atlas seed-demo`.
 
 [[source]]
-id = "demo-univ-rss"
-name = "Demo University Scholarships feed"
-kind = "rss"
-url = "https://scholarships.example.edu/feed.xml"
-organization = "Example University"
-official_domains = ["example.edu"]
-min_interval_seconds = 10
-
-[[source]]
-id = "demo-acme-careers"
-name = "Acme Robotics careers page"
+id = "demo-rw-poly"
+name = "Atlas Demo Rwanda Polytechnic opportunities"
 kind = "html"
-url = "https://careers.acme-robotics.example.org/internships"
-organization = "Acme Robotics"
-official_domains = ["acme-robotics.example.org"]
+url = "https://www.atlas-demo-poly.ac.rw/opportunities"
+organization = "Atlas Demo Rwanda Polytechnic"
+organization_identity = "Fictional public polytechnic, Kigali, Rwanda (demo fixture)"
+country = "RW"
+rwanda_relevance_evidence = "Campus in Kigali, Rwanda (fictional, demo registry entry)"
+official_domains = ["atlas-demo-poly.ac.rw"]
+allowed_paths = ["/opportunities"]
+list_selector = "article.opportunity"
 min_interval_seconds = 10
-list_selector = "article.job"
-
-# ATS boards. The slugs below are fictional, so live runs simply get a 404.
-# board_verified stays false until a human confirms the employer's own careers page
-# links to the board; set board_verified_evidence to that page's URL when you do.
-[[source]]
-id = "demo-acme-greenhouse"
-name = "Acme Robotics on Greenhouse"
-kind = "greenhouse"
-url = "https://boards-api.greenhouse.io/v1/boards/atlasdemoacme/jobs?content=true"
-organization = "Acme Robotics"
-official_domains = ["acme-robotics.example.org"]
-min_interval_seconds = 10
+last_manual_verification = 2026-11-30
+cross_check_with = ["demo-rw-minict"]
 
 [[source]]
-id = "demo-labs-lever"
-name = "Example Labs on Lever"
-kind = "lever"
-url = "https://api.lever.co/v0/postings/atlasdemolabs?mode=json"
-organization = "Example Labs"
-official_domains = ["examplelabs.example.org"]
+id = "demo-rw-minict"
+name = "Atlas Demo Ministry of ICT internships"
+kind = "html"
+url = "https://www.atlas-demo-minict.gov.rw/careers/internships"
+organization = "Atlas Demo Ministry of ICT"
+organization_identity = "Fictional Rwandan government ministry (demo fixture)"
+country = "RW"
+rwanda_relevance_evidence = "Rwandan government domain under gov.rw (fictional, demo)"
+# The ministry links applicants to partner institutions' official pages.
+official_domains = ["atlas-demo-minict.gov.rw", "atlas-demo-poly.ac.rw"]
+allowed_paths = ["/careers"]
+list_selector = "article.listing"
+min_interval_seconds = 10
+last_manual_verification = 2026-11-15
+cross_check_with = ["demo-rw-poly"]
+
+[[source]]
+id = "demo-intl-scholars"
+name = "Atlas Demo Global Scholars Fund feed"
+kind = "rss"
+url = "https://www.atlas-demo-scholars.org.uk/feeds/scholarships.xml"
+organization = "Atlas Demo Global Scholars Fund"
+organization_identity = "Fictional UK scholarship charity (demo fixture)"
+country = "GB"
+rwanda_relevance_evidence = "Funds students from East Africa, including Rwanda (fictional)"
+official_domains = ["atlas-demo-scholars.org.uk"]
+allowed_paths = ["/feeds"]
+min_interval_seconds = 10
+last_manual_verification = 2026-10-01
+
+[[source]]
+id = "demo-lead-aggregator"
+name = "Atlas Demo Jobs Aggregator (Rwanda feed)"
+kind = "rss"
+role = "discovery_lead"
+url = "https://feeds.atlas-demo-jobs.example.com/rwanda.xml"
+organization = "Atlas Demo Jobs Aggregator"
+organization_identity = "Fictional third-party job aggregator (demo fixture)"
+rwanda_relevance_evidence = "Publishes a Rwanda-specific feed (fictional)"
+official_domains = ["atlas-demo-jobs.example.com"]
+allowed_paths = ["/rwanda.xml"]
 min_interval_seconds = 10

@@ -1,6 +1,7 @@
-"""Command-line entry point: `atlas migrate|discover|list|review`.
+"""Command-line entry point: `atlas migrate|discover|seed-demo|list|review|serve`.
 
-Nothing here submits applications, sends mail or notifies anyone.
+Nothing here submits applications, sends mail, uploads documents or notifies anyone.
+An approval only records that a human considers a listing ready for manual action.
 """
 
 from __future__ import annotations
@@ -11,18 +12,26 @@ import sqlite3
 import sys
 import tomllib
 from dataclasses import dataclass
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 from opportunity_atlas.config import Settings
-from opportunity_atlas.domain.models import ReviewStatus
+from opportunity_atlas.domain.models import ATS_KINDS, ReviewStatus, Source
 from opportunity_atlas.domain.profile import CandidateProfile, load_profile
 from opportunity_atlas.matching.eligibility import Eligibility, EligibilityResult
+from opportunity_atlas.matching.rwanda import DEFAULT_FEED, RwandaRelevance
 from opportunity_atlas.net.http import FetchError, FetchResult, PoliteHttpClient
+from opportunity_atlas.net.ssrf import SsrfGuard, allowlist_from
+from opportunity_atlas.net.urls import registrable_domain
 from opportunity_atlas.observability import configure
+from opportunity_atlas.pipeline.derive import refresh_derived
 from opportunity_atlas.pipeline.discover import Fetcher, run_discovery
 from opportunity_atlas.sources import load_registry
 from opportunity_atlas.storage import migrate
 from opportunity_atlas.storage.repository import SQLiteRepository
+
+DEMO_RUNS = Path("config/demo_runs.toml")
+DEMO_PROFILE = Path("tests/fixtures/profile_demo.toml")
 
 
 @dataclass
@@ -32,15 +41,59 @@ class FixtureFetcher:
     mapping: dict[str, Path]
 
     @classmethod
+    def from_mapping(cls, raw: dict[str, object], root: Path) -> FixtureFetcher:
+        return cls({url: root / rel for url, rel in raw.items() if isinstance(rel, str)})
+
+    @classmethod
     def from_toml(cls, path: Path, root: Path) -> FixtureFetcher:
         with path.open("rb") as fh:
-            raw = tomllib.load(fh)
-        return cls({url: root / str(rel) for url, rel in raw.items()})
+            return cls.from_mapping(tomllib.load(fh), root)
 
     def get(self, url: str, min_interval: float = 0.0) -> FetchResult:
         if url not in self.mapping:
             raise FetchError(f"no fixture for {url}")
         return FetchResult(url, url, 200, self.mapping[url].read_text("utf-8"), "text/plain")
+
+
+def registry_domains(sources: dict[str, Source]) -> tuple[str, ...]:
+    """Official domains of every authoritative source, for lookalike checks."""
+    out: set[str] = set()
+    for s in sources.values():
+        if s.role.value == "authoritative":
+            out.update(registrable_domain(d) for d in s.official_domains)
+    return tuple(sorted(out))
+
+
+def crawl_allowlist(sources: dict[str, Source]) -> tuple[str, ...]:
+    """Hosts the live crawler may contact: each source's own host and official domains."""
+    hosts: list[str] = []
+    for s in sources.values():
+        if s.url.host:
+            hosts.append(s.url.host)
+        if s.kind not in ATS_KINDS:
+            hosts.extend(s.official_domains)
+    return allowlist_from(hosts)
+
+
+def _crawl(
+    sources: dict[str, Source],
+    selected: list[Source],
+    fetcher: Fetcher,
+    repo: SQLiteRepository,
+    profile: CandidateProfile | None,
+    as_of: date,
+) -> int:
+    failed = 0
+    domains = registry_domains(sources)
+    for src in selected:
+        run = run_discovery(
+            src, fetcher, repo, today=as_of, profile=profile, registry_domains=domains
+        )
+        failed += int(run.status.value == "failed")
+        print(run.model_dump_json())
+    stats = refresh_derived(repo, sources, profile, as_of)
+    print(json.dumps({"derived": stats.__dict__}))
+    return failed
 
 
 def _cmd_migrate(args: argparse.Namespace, s: Settings) -> int:
@@ -51,16 +104,16 @@ def _cmd_migrate(args: argparse.Namespace, s: Settings) -> int:
     return 0
 
 
-def _profile(s: Settings) -> CandidateProfile | None:
-    if s.profile_file.exists():
-        return load_profile(s.profile_file)
-    print(f"note: no profile at {s.profile_file}; eligibility filters skipped", file=sys.stderr)
+def _profile(path: Path) -> CandidateProfile | None:
+    if path.exists():
+        return load_profile(path)
+    print(f"note: no profile at {path}; eligibility filters skipped", file=sys.stderr)
     return None
 
 
 def _cmd_discover(args: argparse.Namespace, s: Settings) -> int:
     sources = load_registry(s.sources_file)
-    profile = _profile(s)
+    profile = _profile(s.profile_file)
     repo = SQLiteRepository(s.database_path)
     fetcher: Fetcher
     client: PoliteHttpClient | None = None
@@ -68,16 +121,15 @@ def _cmd_discover(args: argparse.Namespace, s: Settings) -> int:
         fetcher = FixtureFetcher.from_toml(Path(args.fixtures), Path.cwd())
     else:
         client = PoliteHttpClient(
-            s.user_agent, timeout=s.http_timeout_seconds, max_attempts=s.http_max_attempts
+            s.user_agent,
+            timeout=s.http_timeout_seconds,
+            max_attempts=s.http_max_attempts,
+            guard=SsrfGuard(crawl_allowlist(sources)),
         )
         fetcher = client
     selected = [sources[args.source]] if args.source else list(sources.values())
-    failed = 0
     try:
-        for src in selected:
-            run = run_discovery(src, fetcher, repo, profile=profile)
-            failed += int(run.status.value == "failed")
-            print(run.model_dump_json())
+        failed = _crawl(sources, selected, fetcher, repo, profile, datetime.now(UTC).date())
     finally:
         if client:
             client.close()
@@ -85,10 +137,36 @@ def _cmd_discover(args: argparse.Namespace, s: Settings) -> int:
     return 1 if failed else 0
 
 
+def _cmd_seed_demo(args: argparse.Namespace, s: Settings) -> int:
+    """Offline demo: replay saved Rwanda fixtures over several crawl runs. No network."""
+    with Path(args.runs).open("rb") as fh:
+        plan = tomllib.load(fh)
+    as_of = plan.get("as_of")
+    if not isinstance(as_of, date):
+        print("error: demo runs file needs a date `as_of`", file=sys.stderr)
+        return 2
+    sources = load_registry(s.sources_file)
+    profile = _profile(s.profile_file if s.profile_file.exists() else Path(args.profile))
+    s.database_path.parent.mkdir(parents=True, exist_ok=True)
+    repo = SQLiteRepository(s.database_path)
+    failed = 0
+    try:
+        for mapping in plan.get("run", []):
+            fetcher = FixtureFetcher.from_mapping(mapping, Path.cwd())
+            selected = [sources[sid] for sid in sources if str(sources[sid].url) in mapping]
+            failed += _crawl(sources, selected, fetcher, repo, profile, as_of)
+    finally:
+        repo.close()
+    return 1 if failed else 0
+
+
 def _cmd_list(args: argparse.Namespace, s: Settings) -> int:
     repo = SQLiteRepository(s.database_path)
     status = ReviewStatus(args.status) if args.status else None
+    feed = {c.value for c in DEFAULT_FEED}
     for o in repo.list_opportunities(status, include_closed=not args.open_only):
+        if not args.include_international and o.relevance_category not in feed:
+            continue
         elig = (
             EligibilityResult.model_validate_json(o.eligibility_json)
             if o.eligibility_json
@@ -101,6 +179,8 @@ def _cmd_list(args: argparse.Namespace, s: Settings) -> int:
             "status": o.status.value,
             "title": o.title,
             "organization": o.organization,
+            "source_id": o.source_id,
+            "rwanda_relevance": o.relevance_category,
             "deadline": o.deadline.isoformat() if o.deadline else None,
             "url": o.canonical_url,
             "signals": [f"{x.severity.value}:{x.code}" for x in o.decision.signals],
@@ -109,6 +189,7 @@ def _cmd_list(args: argparse.Namespace, s: Settings) -> int:
             "eligibility_findings": (
                 [f"{f.outcome.value}:{f.rule}: {f.detail}" for f in elig.findings] if elig else []
             ),
+            "cross_check_required": o.cross_check_required,
             "closed": o.closed_at is not None,
         }
         print(json.dumps(row))
@@ -117,15 +198,48 @@ def _cmd_list(args: argparse.Namespace, s: Settings) -> int:
 
 
 def _cmd_review(args: argparse.Namespace, s: Settings) -> int:
+    from opportunity_atlas.web.app import _snapshot
+
     repo = SQLiteRepository(s.database_path)
     try:
-        repo.record_review(args.opportunity_id, args.action, args.actor, args.note)
+        o = repo.get(args.opportunity_id)
+        if o is None:
+            raise KeyError(args.opportunity_id)
+        snap = _snapshot(o, repo.list_documents(o.id))
+        digest = repo.record_review(
+            args.opportunity_id, args.action, args.actor, args.note, snapshot_json=snap
+        )
     except (KeyError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     finally:
         repo.close()
-    print(json.dumps({"id": args.opportunity_id, "action": args.action, "actor": args.actor}))
+    print(
+        json.dumps(
+            {
+                "id": args.opportunity_id,
+                "action": args.action,
+                "actor": args.actor,
+                "snapshot_sha256": digest,
+            }
+        )
+    )
+    return 0
+
+
+def _cmd_serve(args: argparse.Namespace, s: Settings) -> int:
+    import uvicorn
+
+    from opportunity_atlas.web.app import create_app
+
+    host = args.host
+    if host not in {"127.0.0.1", "localhost", "::1"} and not args.allow_remote:
+        print(
+            "error: the review page binds to localhost only; pass --allow-remote to override",
+            file=sys.stderr,
+        )
+        return 2
+    uvicorn.run(create_app(s.database_path), host=host, port=args.port, log_level="warning")
     return 0
 
 
@@ -138,18 +252,30 @@ def build_parser() -> argparse.ArgumentParser:
     d = sub.add_parser("discover")
     d.add_argument("--source")
     d.add_argument("--offline", action="store_true", help="read saved fixtures, no network")
-    d.add_argument("--fixtures", default="config/demo_fixtures.toml")
+    d.add_argument("--fixtures", default="tests/fixtures/legacy_demo_fixtures.toml")
+    sd = sub.add_parser("seed-demo", help="offline Rwanda demo over saved fixtures")
+    sd.add_argument("--runs", default=str(DEMO_RUNS))
+    sd.add_argument("--profile", default=str(DEMO_PROFILE))
     ls = sub.add_parser("list")
     ls.add_argument("--status", choices=[x.value for x in ReviewStatus])
     ls.add_argument("--open-only", action="store_true", help="hide listings marked closed")
     ls.add_argument(
         "--hide-blocked", action="store_true", help="hide listings your profile is blocked from"
     )
+    ls.add_argument(
+        "--include-international",
+        action="store_true",
+        help=f"also show '{RwandaRelevance.GENERAL_INTERNATIONAL.value}' listings",
+    )
     r = sub.add_parser("review", help="record an explicit human decision")
     r.add_argument("opportunity_id")
     r.add_argument("action", choices=["approve", "reject", "mark_uncertain"])
     r.add_argument("--actor", required=True)
     r.add_argument("--note")
+    sv = sub.add_parser("serve", help="offline review page at /review (localhost)")
+    sv.add_argument("--host", default="127.0.0.1")
+    sv.add_argument("--port", type=int, default=8765)
+    sv.add_argument("--allow-remote", action="store_true")
     return p
 
 
@@ -160,8 +286,10 @@ def main(argv: list[str] | None = None) -> int:
     handler = {
         "migrate": _cmd_migrate,
         "discover": _cmd_discover,
+        "seed-demo": _cmd_seed_demo,
         "list": _cmd_list,
         "review": _cmd_review,
+        "serve": _cmd_serve,
     }[args.cmd]
     return handler(args, s)
 

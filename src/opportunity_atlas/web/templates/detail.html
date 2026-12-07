@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}{{ v.o.title }} · Opportunity Atlas{% endblock %}
+{% macro evidence(claim) -%}
+  {%- if claim.evidence.missing -%}<span class="warn">missing evidence</span>
+  {%- else -%}
+    {%- if claim.evidence.quote %}<span class="quote">“{{ claim.evidence.quote }}”</span>{% endif %}
+    {%- if claim.evidence.selector %} <span class="muted">at</span> <span class="quote">{{ claim.evidence.selector }}</span>{% endif %}
+    <br><span class="muted">{{ claim.evidence.source_url }}</span>
+  {%- endif -%}
+{%- endmacro %}
+{% block content %}
+<p><a href="/review">← all listings</a></p>
+<h2>{{ v.o.title }} <span class="badge b-{{ v.badge }}">{{ v.badge|replace("_", " ") }}</span></h2>
+{% if error %}<div class="banner">{{ errors[error] }}</div>{% endif %}
+{% if v.o.cross_check_required %}<div class="banner"><strong>Cross-check required.</strong> Official sources disagree. No confident recommendation is made until you check the official pages yourself.</div>{% endif %}
+{% if v.cross and v.cross.official_match_for_lead %}<div class="banner notice">This came from a discovery lead. Use the <a href="/review/{{ v.cross.official_match_for_lead|urlencode }}">official listing</a> instead.</div>{% endif %}
+
+<section class="card" id="facts"><h2>Listing facts and evidence</h2>
+<table><thead><tr><th>Field</th><th>Value</th><th>Evidence</th></tr></thead><tbody>
+{% for label, claim in [("Title", v.c.title), ("Organization", v.c.organization), ("Apply link", v.c.apply_url), ("Deadline", v.c.deadline_text), ("Location", v.c.location)] %}
+<tr><td>{{ label }}</td><td>
+  {% if label == "Apply link" and v.apply_link %}<a href="{{ v.apply_link }}" rel="noopener noreferrer nofollow">{{ v.apply_link }}</a>
+  {% else %}{{ claim.value if claim.value is not none else "not stated" }}{% endif %}
+  {% if label == "Deadline" and v.o.deadline %}<br><span class="muted">normalized: {{ v.o.deadline }}</span>{% endif %}
+</td><td>{{ evidence(claim) }}</td></tr>
+{% endfor %}
+</tbody></table>
+{% if v.c.description.value %}<details><summary>Description as captured (untrusted page text)</summary><pre>{{ v.c.description.value }}</pre></details>{% endif %}
+{% if v.o.uncertainties %}<p class="muted">Recorded uncertainties:</p><ul>{% for u in v.o.uncertainties %}<li>{{ u }}</li>{% endfor %}</ul>{% endif %}
+</section>
+
+<section class="card" id="relevance"><h2>Rwanda relevance</h2>
+{% if v.relevance %}
+<dl class="facts"><dt>Decision</dt><dd><strong>{{ v.relevance_label }}</strong>{% if v.relevance.category.value == "general_international" %} <span class="muted">(outside the default feed)</span>{% endif %}</dd>
+<dt>Rule</dt><dd>{{ v.relevance.rule }}</dd><dt>Why</dt><dd>{{ v.relevance.note }}</dd>
+<dt>Evidence</dt><dd>{% if v.relevance.quote %}<span class="quote">“{{ v.relevance.quote }}”</span> <span class="muted">({{ v.relevance.field }})</span>{% else %}<span class="muted">none quoted</span>{% endif %}</dd></dl>
+{% else %}<p class="fail">No relevance decision recorded.</p>{% endif %}
+</section>
+
+<section class="card" id="verification"><h2>Verification checks</h2>
+{% if v.ver %}<p>Overall: <strong>{{ v.ver.state.value|replace("_", " ") }}</strong></p>
+<table><thead><tr><th>Check</th><th>Result</th><th>Detail</th></tr></thead><tbody>
+{% for ch in v.ver.checks %}<tr><td>{{ ch.label }}</td><td>{% if ch.passed is true %}<span class="pass">pass</span>{% elif ch.passed is false %}<span class="fail">fail</span>{% else %}<span class="na">not available</span>{% endif %}</td><td>{{ ch.detail }}</td></tr>{% endfor %}
+</tbody></table>{% else %}<p class="muted">Not derived yet.</p>{% endif %}
+</section>
+
+<section class="card" id="crosscheck"><h2>Cross-check against a second official source</h2>
+{% if v.cross %}<p>{{ v.cross.status.value|replace("_", " ") }}: {{ v.cross.note }}</p>
+{% if v.cross.comparisons %}<table><thead><tr><th>Field</th><th>This listing</th><th>Other source</th><th>Result</th></tr></thead><tbody>
+{% for cmp in v.cross.comparisons %}<tr><td>{{ cmp.field|replace("_", " ") }}</td><td>{{ cmp.this_value or "not stated" }}</td><td>{{ cmp.other_value or "not stated" }} <span class="muted">({{ cmp.other_source_id }})</span></td>
+<td>{% if cmp.agrees is true %}<span class="pass">agree</span>{% elif cmp.agrees is false %}<span class="fail">disagree</span>{% else %}<span class="na">only one states it</span>{% endif %}</td></tr>{% endfor %}
+</tbody></table>{% endif %}
+{% for r in related %}<p class="muted">Compared with <a href="/review/{{ r.o.id|urlencode }}">{{ r.o.title }}</a> from {{ r.o.source_id }}.</p>{% endfor %}
+{% else %}<p class="muted">Not derived yet.</p>{% endif %}
+</section>
+
+<section class="card" id="security"><h2>Security findings</h2>
+{% if v.o.decision.signals %}<table><thead><tr><th>Severity</th><th>Finding</th><th>Detail</th><th>Evidence</th></tr></thead><tbody>
+{% for s in v.o.decision.signals %}<tr><td><span class="{{ s.severity.value }}">{{ s.severity.value }}</span></td><td>{{ s.code|replace("_", " ") }}</td><td>{{ s.detail }}</td>
+<td>{% if s.evidence.quote %}<span class="quote">“{{ s.evidence.quote }}”</span>{% elif s.evidence.selector %}<span class="quote">{{ s.evidence.selector }}</span>{% else %}<span class="muted">{{ s.evidence.source_url }}</span>{% endif %}</td></tr>{% endfor %}
+</tbody></table>{% else %}<p class="pass">No findings. Checked: fee requests, credential requests, lookalike and punycode domains, cross-domain redirects, urgency pressure, off-channel contact, prompt injection, insecure links.</p>{% endif %}
+</section>
+
+<section class="card" id="eligibility"><h2>Eligibility decisions</h2>
+{% if v.elig %}<p>Outcome: <strong>{{ v.elig.outcome.value|replace("_", " ") }}</strong> <span class="muted">(profile v{{ v.elig.profile_version }}; "no blocker found" is not a promise)</span></p>
+{% if v.elig.findings %}<table><thead><tr><th>Rule</th><th>Outcome</th><th>Detail</th><th>Evidence</th></tr></thead><tbody>
+{% for f in v.elig.findings %}<tr><td>{{ f.rule }}</td><td class="{{ 'fail' if f.outcome.value == 'blocked' else 'warn' }}">{{ f.outcome.value }}</td><td>{{ f.detail }}</td><td>{% if f.quote %}<span class="quote">“{{ f.quote }}”</span>{% endif %}</td></tr>{% endfor %}
+</tbody></table>{% endif %}
+{% else %}<p class="muted">No profile configured, so eligibility was not checked.</p>{% endif %}
+</section>
+
+<section class="card" id="score"><h2>Score explanation</h2>
+{% if v.score %}<p><strong>{{ v.score.total }} / 100</strong> · {{ v.score.recommendation.value|replace("_", " ") }}: {{ v.score.recommendation_reason }} <span class="muted">({{ v.score.version }})</span></p>
+<table><thead><tr><th>Component</th><th>Points</th><th>Reason</th></tr></thead><tbody>
+{% for comp in v.score.components %}<tr><td>{{ comp.name|replace("_", " ") }}</td><td>{{ comp.points }} / {{ comp.max_points }}</td><td>{{ comp.reason }}</td></tr>{% endfor %}
+</tbody></table>{% else %}<p class="muted">Not derived yet.</p>{% endif %}
+</section>
+
+<section class="card" id="documents"><h2>Generated documents and provenance</h2>
+{% for d in docs %}
+<dl class="facts"><dt>Document</dt><dd>{{ d.kind|replace("_", " ") }}</dd><dt>Generator</dt><dd>{{ d.generator }} {{ d.generator_version }}{% if d.model %} · model {{ d.model }}{% else %} · no AI model used{% endif %}</dd>
+<dt>Input SHA-256</dt><dd class="quote">{{ d.input_sha256 }}</dd><dt>Output SHA-256</dt><dd class="quote">{{ d.output_sha256 }}</dd>
+<dt>Profile version</dt><dd>{{ d.profile_version or "none" }}</dd><dt>Created</dt><dd>{{ d.created_at }}</dd></dl>
+<pre>{{ d.content }}</pre>
+<details><summary>Citations ({{ d.citations|length }})</summary><table><thead><tr><th>Line</th><th>Kind</th><th>Field</th><th>Source</th></tr></thead><tbody>
+{% for ct in d.citations %}<tr><td>{{ ct.line }}</td><td>{{ ct.kind }}</td><td>{{ ct.field or "" }}</td><td>{% if ct.quote %}<span class="quote">“{{ ct.quote }}”</span>{% endif %}{% if ct.selector %} <span class="quote">{{ ct.selector }}</span>{% endif %}{% if ct.profile_version %}profile v{{ ct.profile_version }}{% endif %}</td></tr>{% endfor %}
+</tbody></table></details>
+{% else %}<p class="muted">No documents generated. Documents are only generated for verified listings that are not blocked, rejected or closed.</p>{% endfor %}
+</section>
+
+<section class="card" id="decision"><h2>Your decision</h2>
+<p class="muted">"Ready for manual action" records that you consider this ready for you to act on yourself, outside Atlas. The full record is saved as an evidence snapshot with its SHA-256.</p>
+<form class="decision" method="post" action="/review/{{ v.o.id|urlencode }}/decision">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>Your name <input type="text" name="actor" required maxlength="80"></label>
+  <label>Note <textarea name="note" rows="2" maxlength="2000"></textarea></label>
+  {% if v.o.cross_check_required or v.o.status.value == "uncertain" %}<label><input type="checkbox" name="acknowledge" value="yes"> I checked the official page myself and accept the open uncertainty.</label>{% endif %}
+  <div><button class="primary" name="action" value="approve">Ready for manual action</button>
+  <button name="action" value="mark_uncertain">Mark uncertain</button>
+  <button name="action" value="reject">Reject</button></div>
+</form>
+{% if reviews %}<h3>Decision log</h3><table><thead><tr><th>When (UTC)</th><th>Who</th><th>Action</th><th>Note</th><th>Snapshot SHA-256</th></tr></thead><tbody>
+{% for r in reviews %}<tr><td>{{ r.created_at }}</td><td>{{ r.actor }}</td><td>{{ r.action }}</td><td>{{ r.note or "" }}</td><td class="quote">{{ r.snapshot_sha256 or "none" }}</td></tr>{% endfor %}
+</tbody></table>{% endif %}
+</section>
+{% endblock %}
