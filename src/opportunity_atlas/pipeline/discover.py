@@ -9,9 +9,11 @@ import time
 from datetime import UTC, date, datetime
 from typing import Protocol
 
+from opportunity_atlas.adapters.ats import parse_greenhouse, parse_lever
 from opportunity_atlas.adapters.html_careers import parse_career_page
 from opportunity_atlas.adapters.rss import parse_feed
 from opportunity_atlas.domain.models import (
+    ATS_KINDS,
     CrawlRun,
     CrawlRunStatus,
     ListingCandidate,
@@ -20,6 +22,8 @@ from opportunity_atlas.domain.models import (
     Source,
     SourceKind,
 )
+from opportunity_atlas.domain.profile import CandidateProfile
+from opportunity_atlas.matching.eligibility import check as check_eligibility
 from opportunity_atlas.net.http import FetchError, FetchResult
 from opportunity_atlas.normalize.deadline import normalize_deadline
 from opportunity_atlas.normalize.dedup import canonical_apply_url, fingerprint
@@ -33,13 +37,28 @@ class Fetcher(Protocol):
 
 
 def parse(source: Source, result: FetchResult) -> list[ListingCandidate]:
-    if source.kind is SourceKind.RSS:
-        return parse_feed(source, result.text, result.final_url)
-    return parse_career_page(source, result.text, result.final_url)
+    match source.kind:
+        case SourceKind.RSS:
+            return parse_feed(source, result.text, result.final_url)
+        case SourceKind.HTML:
+            return parse_career_page(source, result.text, result.final_url)
+        case SourceKind.GREENHOUSE:
+            return parse_greenhouse(source, result.text, result.final_url)
+        case SourceKind.LEVER:
+            return parse_lever(source, result.text, result.final_url)
+
+
+# A listing must be missing from this many consecutive successful runs to count as closed.
+CLOSE_AFTER_MISSES = 2
 
 
 def build_opportunity(
-    c: ListingCandidate, source: Source, run_id: str, today: date, fetch: FetchContext
+    c: ListingCandidate,
+    source: Source,
+    run_id: str,
+    today: date,
+    fetch: FetchContext,
+    profile: CandidateProfile | None = None,
 ) -> Opportunity:
     dl = normalize_deadline(c.deadline_text.value)
     uncertainties: list[str] = []
@@ -70,11 +89,16 @@ def build_opportunity(
         uncertainties=tuple(uncertainties),
         first_seen_run_id=run_id,
         last_seen_run_id=run_id,
+        eligibility_json=check_eligibility(c, profile).model_dump_json() if profile else None,
     )
 
 
 def run_discovery(
-    source: Source, fetcher: Fetcher, repo: Repository, today: date | None = None
+    source: Source,
+    fetcher: Fetcher,
+    repo: Repository,
+    today: date | None = None,
+    profile: CandidateProfile | None = None,
 ) -> CrawlRun:
     today = today or datetime.now(UTC).date()
     run = repo.start_run(source.id)
@@ -89,9 +113,13 @@ def run_discovery(
         result = fetcher.get(str(source.url), source.min_interval_seconds)
         candidates = parse(source, result)
         run.fetched = len(candidates)
-        ctx = FetchContext(result.cross_domain_redirect, result.final_url)
+        ctx = FetchContext(
+            result.cross_domain_redirect,
+            result.final_url,
+            source.board_verified if source.kind in ATS_KINDS else None,
+        )
         for c in candidates:
-            opp = build_opportunity(c, source, run.id, today, ctx)
+            opp = build_opportunity(c, source, run.id, today, ctx, profile)
             created = repo.upsert_opportunity(opp)
             run.created += int(created)
             run.updated += int(not created)
@@ -103,6 +131,12 @@ def run_discovery(
                 created=created,
                 signals=[s.code for s in opp.decision.signals],
             )
+        if candidates:
+            run.closed = repo.mark_unseen(source.id, run.id, CLOSE_AFTER_MISSES)
+        else:
+            # An empty result usually means the page changed shape, not that every
+            # listing closed at once. Keep everything open and say so.
+            log.warning("crawl.empty", reason="no listings parsed; closing skipped")
         run.status = CrawlRunStatus.SUCCEEDED
     except (FetchError, ValueError) as exc:
         run.status = CrawlRunStatus.FAILED

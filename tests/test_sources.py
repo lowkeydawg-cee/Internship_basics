@@ -9,7 +9,7 @@ ROOT = Path(__file__).parents[1]
 
 def test_shipped_registry_loads() -> None:
     reg = load_registry(ROOT / "config/sources.toml")
-    assert set(reg) == {"demo-univ-rss", "demo-acme-careers"}
+    assert {"demo-univ-rss", "demo-acme-careers"} <= set(reg)
 
 
 def test_source_off_its_official_domain_rejected(tmp_path: Path) -> None:
