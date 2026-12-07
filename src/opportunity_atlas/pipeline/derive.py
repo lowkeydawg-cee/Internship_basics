@@ -15,7 +15,7 @@ from opportunity_atlas.domain.models import ReviewStatus, Source
 from opportunity_atlas.domain.profile import CandidateProfile
 from opportunity_atlas.matching.crosscheck import cross_check_all
 from opportunity_atlas.matching.eligibility import Eligibility, EligibilityResult
-from opportunity_atlas.matching.rwanda import RelevanceDecision
+from opportunity_atlas.matching.rwanda import RelevanceDecision, classify
 from opportunity_atlas.matching.score import score
 from opportunity_atlas.matching.verification import VerificationState, verify
 from opportunity_atlas.observability import get_logger
@@ -46,6 +46,12 @@ def refresh_derived(
         ):
             repo.set_status(o.id, ReviewStatus.EXPIRED)
             stats.expired += 1
+    for o in repo.list_opportunities():
+        if not o.relevance_json:
+            # Rows saved by an older version have no Rwanda decision yet: classify now so
+            # every listing carries one, and so an old database keeps working.
+            d = classify(o.candidate, sources.get(o.source_id))
+            repo.update_relevance(o.id, d.category.value, d.model_dump_json())
     opps = repo.list_opportunities()
     cross = cross_check_all(opps, sources)
     for o in opps:

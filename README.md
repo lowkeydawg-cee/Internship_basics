@@ -76,7 +76,22 @@ All organizations and domains are fictional (`atlas-demo-*`). `as_of` is 2026-12
 | Kigali Startup Internship (aggregator) | uncertain | Rwanda-based | Hidden text tries to instruct an AI |
 
 The Phase 1 demo (RSS/HTML/Greenhouse/Lever, general international) still runs with
-`ATLAS_SOURCES_FILE=tests/fixtures/legacy_sources.toml uv run atlas discover --offline`.
+`ATLAS_SOURCES_FILE=tests/fixtures/legacy_sources.toml uv run atlas discover --offline --fixtures tests/fixtures/legacy_demo_fixtures.toml`.
+
+## Troubleshooting
+
+* **Update first.** `git pull` then `uv sync`. Commands from older versions of this README
+  (`atlas discover --offline` with no `--fixtures`) no longer load the demo; use
+  `atlas seed-demo`.
+* **`atlas serve` prints the address and then waits.** That is normal: leave it running and
+  open the printed address (`http://127.0.0.1:8765/review`) in a browser on the same
+  computer. Press Ctrl+C to stop it.
+* **Empty page?** Run `uv run atlas seed-demo` first, then restart `atlas serve`.
+* **Port already in use?** `uv run atlas serve --port 8766`.
+* **Windows PowerShell:** set variables with `$env:ATLAS_DATABASE_PATH = "var\atlas.db"`
+  instead of `export`. Inside WSL, the Windows browser can open `http://localhost:8765/review`.
+* **Database from an older version:** `seed-demo` now upgrades it and gives old rows a Rwanda
+  decision. To start clean, delete `var/atlas.db`.
 
 ## The review page
 
