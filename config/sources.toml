@@ -71,3 +71,58 @@ rwanda_relevance_evidence = "Publishes a Rwanda-specific feed (fictional)"
 official_domains = ["atlas-demo-jobs.example.com"]
 allowed_paths = ["/rwanda.xml"]
 min_interval_seconds = 10
+
+# ---------------------------------------------------------------------------
+# REAL sources, chosen by Saint on 2026-12-07 from the shortlist doc.
+# Snapshots fetched 2026-12-07 from Saint's laptop are in demo/real/ (see FETCHED.md);
+# robots.txt was checked first and allows these paths.
+# ---------------------------------------------------------------------------
+
+[[source]]
+id = "rw-hec-scholarships"
+name = "Higher Education Council (HEC) scholarship announcements"
+kind = "html"
+url = "https://www.hec.gov.rw/updates/scholarships"
+organization = "Higher Education Council (HEC), Rwanda"
+organization_identity = "Government of Rwanda agency under the Ministry of Education; gov.rw domain"
+country = "RW"
+rwanda_relevance_evidence = "HEC announces government and bilateral scholarships for Rwandan citizens, mostly for study abroad, and government study loans"
+relevance_hint = "rwandan_eligible_abroad"
+official_domains = ["hec.gov.rw"]
+allowed_paths = ["/updates/scholarships", "/fileadmin/user_upload/HEC/Scholarships"]
+list_selector = "div.articletype-1"
+organization_selector = "p.txt_info.txt_white"
+min_interval_seconds = 30
+last_manual_verification = 2026-12-07
+
+[[source]]
+id = "rw-ur-mcfsp"
+name = "Mastercard Foundation Scholars Program at the University of Rwanda (recruitment)"
+kind = "html"
+url = "https://mcfsprecruitment.ur.ac.rw/"
+organization = "University of Rwanda, Mastercard Foundation Scholars Program"
+organization_identity = "Public university (University of Rwanda) with the Mastercard Foundation; ur.ac.rw domain"
+country = "RW"
+rwanda_relevance_evidence = "Full scholarships to study at the University of Rwanda; open to Rwandans, other Africans, refugees and displaced youth"
+official_domains = ["ur.ac.rw"]
+allowed_paths = ["/"]
+list_selector = "article.intake"
+organization_selector = "div.wrap > p"
+min_interval_seconds = 30
+last_manual_verification = 2026-12-07
+
+[[source]]
+id = "rw-national-internship"
+name = "National Professional Internship Programme (Rwanda LMIS programme page)"
+kind = "html"
+url = "https://lmis.ippis.rw/programme/national-professional-internship-programme/ab5a3667-ef97-4e8f-a19a-bbf05a77b1c0/"
+organization = "Ministry of Public Service and Labour (MIFOTRA), Rwanda"
+organization_identity = "Rwanda Labour Market Information System run by MIFOTRA; applications via RDB e-services. internship.rw (the programme portal) is a JavaScript app and is not crawled yet"
+country = "RW"
+rwanda_relevance_evidence = "National internship scheme for Rwandan graduates, hosted by Rwandan public and private institutions"
+official_domains = ["ippis.rw", "rdb.rw", "internship.rw", "mifotra.gov.rw"]
+allowed_paths = ["/programme/national-professional-internship-programme"]
+list_selector = "div.col-lg-8.sidebar"
+organization_selector = "p.footer-bottom__copy"
+min_interval_seconds = 30
+last_manual_verification = 2026-12-07
