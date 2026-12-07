@@ -234,6 +234,14 @@ class SQLiteRepository:
                 ),
             )
 
+    def update_relevance(self, opportunity_id: str, category: str, relevance_json: str) -> None:
+        """Backfill a Rwanda relevance decision (rows stored before migration 0003)."""
+        with self.conn:
+            self.conn.execute(
+                "UPDATE opportunities SET relevance_category=?, relevance_json=? WHERE id=?",
+                (category, relevance_json, opportunity_id),
+            )
+
     def set_status(self, opportunity_id: str, status: ReviewStatus) -> None:
         """System status change (e.g. expiry by date). Never sets APPROVED."""
         if status is ReviewStatus.APPROVED:
