@@ -6,6 +6,7 @@ migrations is written to run on both.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sqlite3
 import uuid
@@ -33,8 +34,13 @@ class Repository(Protocol):
         self, status: ReviewStatus | None = None, include_closed: bool = True
     ) -> list[Opportunity]: ...
     def record_review(
-        self, opportunity_id: str, action: str, actor: str, note: str | None
-    ) -> None: ...
+        self,
+        opportunity_id: str,
+        action: str,
+        actor: str,
+        note: str | None,
+        snapshot_json: str | None = None,
+    ) -> str | None: ...
     def mark_unseen(self, source_id: str, run_id: str, threshold: int) -> int: ...
 
 
@@ -117,7 +123,8 @@ class SQLiteRepository:
                     """INSERT INTO opportunities (id, fingerprint, canonical_url, source_id, title,
                        organization, deadline, status, candidate_json, decision_json,
                        uncertainties_json, first_seen_run_id, last_seen_run_id, created_at,
-                       updated_at, eligibility_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                       updated_at, eligibility_json, relevance_category, relevance_json)
+                       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                     (
                         opp.id,
                         opp.fingerprint,
@@ -135,6 +142,8 @@ class SQLiteRepository:
                         now,
                         now,
                         opp.eligibility_json,
+                        opp.relevance_category,
+                        opp.relevance_json,
                     ),
                 )
             return True
@@ -146,7 +155,7 @@ class SQLiteRepository:
                 """UPDATE opportunities SET canonical_url=?, title=?, organization=?, deadline=?,
                    status=?, candidate_json=?, decision_json=?, uncertainties_json=?,
                    last_seen_run_id=?, updated_at=?, eligibility_json=?, missing_runs=0,
-                   closed_at=NULL WHERE fingerprint=?""",
+                   closed_at=NULL, relevance_category=?, relevance_json=? WHERE fingerprint=?""",
                 (
                     opp.canonical_url,
                     opp.title,
@@ -159,6 +168,8 @@ class SQLiteRepository:
                     opp.last_seen_run_id,
                     now,
                     opp.eligibility_json,
+                    opp.relevance_category,
+                    opp.relevance_json,
                     opp.fingerprint,
                 ),
             )
@@ -182,7 +193,95 @@ class SQLiteRepository:
             eligibility_json=row["eligibility_json"],
             missing_runs=row["missing_runs"],
             closed_at=datetime.fromisoformat(row["closed_at"]) if row["closed_at"] else None,
+            relevance_category=row["relevance_category"],
+            relevance_json=row["relevance_json"],
+            verification_json=row["verification_json"],
+            cross_check_json=row["cross_check_json"],
+            cross_check_required=bool(row["cross_check_required"]),
+            score_json=row["score_json"],
+            derived_as_of=date.fromisoformat(row["derived_as_of"])
+            if row["derived_as_of"]
+            else None,
         )
+
+    def get(self, opportunity_id: str) -> Opportunity | None:
+        row = self.conn.execute(
+            "SELECT * FROM opportunities WHERE id=?", (opportunity_id,)
+        ).fetchone()
+        return self._row_to_opp(row) if row else None
+
+    def update_derived(
+        self,
+        opportunity_id: str,
+        *,
+        verification_json: str,
+        cross_check_json: str,
+        cross_check_required: bool,
+        score_json: str,
+        as_of: date,
+    ) -> None:
+        with self.conn:
+            self.conn.execute(
+                """UPDATE opportunities SET verification_json=?, cross_check_json=?,
+                   cross_check_required=?, score_json=?, derived_as_of=? WHERE id=?""",
+                (
+                    verification_json,
+                    cross_check_json,
+                    int(cross_check_required),
+                    score_json,
+                    as_of.isoformat(),
+                    opportunity_id,
+                ),
+            )
+
+    def set_status(self, opportunity_id: str, status: ReviewStatus) -> None:
+        """System status change (e.g. expiry by date). Never sets APPROVED."""
+        if status is ReviewStatus.APPROVED:
+            raise ValueError("only record_review can approve")
+        with self.conn:
+            self.conn.execute(
+                "UPDATE opportunities SET status=?, updated_at=? WHERE id=? AND status<>?",
+                (status.value, _now(), opportunity_id, ReviewStatus.APPROVED.value),
+            )
+
+    # generated documents --------------------------------------------------
+    def save_document(self, doc: dict[str, object]) -> bool:
+        """Insert a generated document once per (opportunity, kind, input hash)."""
+        with self.conn:
+            cur = self.conn.execute(
+                """INSERT OR IGNORE INTO generated_documents (id, opportunity_id, kind, generator,
+                   generator_version, model, input_sha256, output_sha256, profile_version,
+                   citations_json, content, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (
+                    doc["id"],
+                    doc["opportunity_id"],
+                    doc["kind"],
+                    doc["generator"],
+                    doc["generator_version"],
+                    doc.get("model"),
+                    doc["input_sha256"],
+                    doc["output_sha256"],
+                    doc.get("profile_version"),
+                    doc["citations_json"],
+                    doc["content"],
+                    _now(),
+                ),
+            )
+        return cur.rowcount == 1
+
+    def list_documents(self, opportunity_id: str) -> list[dict[str, object]]:
+        rows = self.conn.execute(
+            "SELECT * FROM generated_documents WHERE opportunity_id=? ORDER BY created_at",
+            (opportunity_id,),
+        )
+        return [dict(r) for r in rows]
+
+    def list_reviews(self, opportunity_id: str) -> list[dict[str, object]]:
+        rows = self.conn.execute(
+            "SELECT * FROM review_actions WHERE opportunity_id=? ORDER BY created_at",
+            (opportunity_id,),
+        )
+        return [dict(r) for r in rows]
 
     def get_by_fingerprint(self, fingerprint: str) -> Opportunity | None:
         row = self.conn.execute(
@@ -225,27 +324,54 @@ class SQLiteRepository:
         return cur.rowcount
 
     # human review ---------------------------------------------------------
-    def record_review(self, opportunity_id: str, action: str, actor: str, note: str | None) -> None:
-        """The only path to APPROVED. Called from an explicit human action."""
+    def record_review(
+        self,
+        opportunity_id: str,
+        action: str,
+        actor: str,
+        note: str | None,
+        snapshot_json: str | None = None,
+    ) -> str | None:
+        """The only path to APPROVED. Called from an explicit human action.
+
+        Approval means "ready for manual external action": nothing is submitted. The
+        evidence snapshot (the full record as the human saw it) is stored with its
+        SHA-256, and the hash is returned.
+        """
         new_status = {
             "approve": ReviewStatus.APPROVED,
             "reject": ReviewStatus.REJECTED,
             "mark_uncertain": ReviewStatus.UNCERTAIN,
         }[action]
         row = self.conn.execute(
-            "SELECT status FROM opportunities WHERE id=?", (opportunity_id,)
+            "SELECT status, closed_at FROM opportunities WHERE id=?", (opportunity_id,)
         ).fetchone()
         if row is None:
             raise KeyError(opportunity_id)
         if action == "approve" and row["status"] == ReviewStatus.REJECTED.value:
             raise ValueError("a policy-rejected listing cannot be approved without re-review")
+        if action == "approve" and row["status"] == ReviewStatus.EXPIRED.value:
+            raise ValueError("an expired listing cannot be approved")
+        if action == "approve" and row["closed_at"]:
+            raise ValueError("a closed listing cannot be approved")
+        digest = hashlib.sha256(snapshot_json.encode()).hexdigest() if snapshot_json else None
         with self.conn:
             self.conn.execute(
-                "INSERT INTO review_actions (id, opportunity_id, action, actor, note, created_at)"
-                " VALUES (?,?,?,?,?,?)",
-                (str(uuid.uuid4()), opportunity_id, action, actor, note, _now()),
+                "INSERT INTO review_actions (id, opportunity_id, action, actor, note, created_at,"
+                " snapshot_json, snapshot_sha256) VALUES (?,?,?,?,?,?,?,?)",
+                (
+                    str(uuid.uuid4()),
+                    opportunity_id,
+                    action,
+                    actor,
+                    note,
+                    _now(),
+                    snapshot_json,
+                    digest,
+                ),
             )
             self.conn.execute(
                 "UPDATE opportunities SET status=?, updated_at=? WHERE id=?",
                 (new_status.value, _now(), opportunity_id),
             )
+        return digest

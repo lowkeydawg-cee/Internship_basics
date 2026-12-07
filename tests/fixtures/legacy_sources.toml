@@ -1,0 +1,56 @@
+# Curated public sources. Each source must list the domains that are authoritative for it.
+# Add a source only after checking its robots.txt and terms by hand.
+# The entries below point at the local demo fixtures' fake domains (example.org/.edu),
+# so a fresh checkout never crawls a real site by accident.
+
+[[source]]
+id = "demo-univ-rss"
+name = "Demo University Scholarships feed"
+kind = "rss"
+url = "https://scholarships.example.edu/feed.xml"
+organization = "Example University"
+organization_identity = "Fictional test organization (legacy Phase 1 fixture)"
+rwanda_relevance_evidence = "None: legacy general-international fixture"
+last_manual_verification = 2026-12-07
+official_domains = ["example.edu"]
+min_interval_seconds = 10
+
+[[source]]
+id = "demo-acme-careers"
+name = "Acme Robotics careers page"
+kind = "html"
+url = "https://careers.acme-robotics.example.org/internships"
+organization = "Acme Robotics"
+organization_identity = "Fictional test organization (legacy Phase 1 fixture)"
+rwanda_relevance_evidence = "None: legacy general-international fixture"
+last_manual_verification = 2026-12-07
+official_domains = ["acme-robotics.example.org"]
+min_interval_seconds = 10
+list_selector = "article.job"
+
+# ATS boards. The slugs below are fictional, so live runs simply get a 404.
+# board_verified stays false until a human confirms the employer's own careers page
+# links to the board; set board_verified_evidence to that page's URL when you do.
+[[source]]
+id = "demo-acme-greenhouse"
+name = "Acme Robotics on Greenhouse"
+kind = "greenhouse"
+url = "https://boards-api.greenhouse.io/v1/boards/atlasdemoacme/jobs?content=true"
+organization = "Acme Robotics"
+organization_identity = "Fictional test organization (legacy Phase 1 fixture)"
+rwanda_relevance_evidence = "None: legacy general-international fixture"
+last_manual_verification = 2026-12-07
+official_domains = ["acme-robotics.example.org"]
+min_interval_seconds = 10
+
+[[source]]
+id = "demo-labs-lever"
+name = "Example Labs on Lever"
+kind = "lever"
+url = "https://api.lever.co/v0/postings/atlasdemolabs?mode=json"
+organization = "Example Labs"
+organization_identity = "Fictional test organization (legacy Phase 1 fixture)"
+rwanda_relevance_evidence = "None: legacy general-international fixture"
+last_manual_verification = 2026-12-07
+official_domains = ["examplelabs.example.org"]
+min_interval_seconds = 10
