@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from xml.etree.ElementTree import Element  # nosec B405  (type import only; parsing uses defusedxml)
+# Type import only; all parsing goes through defusedxml.
+from xml.etree.ElementTree import Element  # nosec B405
 
 from defusedxml import ElementTree as SafeET
 
