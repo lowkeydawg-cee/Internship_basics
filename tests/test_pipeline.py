@@ -1,0 +1,117 @@
+import sqlite3
+from pathlib import Path
+
+import pytest
+from conftest import FIXTURES, HTML_URL, RSS_URL, TODAY
+
+from opportunity_atlas.cli import FixtureFetcher, main
+from opportunity_atlas.domain.models import CrawlRunStatus, ReviewStatus, Source
+from opportunity_atlas.net.http import FetchError, FetchResult
+from opportunity_atlas.pipeline.discover import run_discovery
+from opportunity_atlas.storage import migrate
+from opportunity_atlas.storage.repository import SQLiteRepository
+
+FETCHER = FixtureFetcher(
+    {RSS_URL: FIXTURES / "rss/example_univ_feed.xml", HTML_URL: FIXTURES / "html/acme_careers.html"}
+)
+
+
+def statuses(repo: SQLiteRepository) -> dict[str, ReviewStatus]:
+    return {o.title: o.status for o in repo.list_opportunities()}
+
+
+def test_rss_end_to_end(rss_source: Source, repo: SQLiteRepository) -> None:
+    run = run_discovery(rss_source, FETCHER, repo, TODAY)
+    assert run.status is CrawlRunStatus.SUCCEEDED
+    assert (run.fetched, run.created, run.updated) == (7, 6, 1)
+    s = statuses(repo)
+    assert (
+        s["Undergraduate Research Internship in Climate Data (Summer 2027)"]
+        is ReviewStatus.NEEDS_REVIEW
+    )
+    assert s["First-Generation Student Scholarship 2026"] is ReviewStatus.EXPIRED
+    assert s["Guaranteed Global Scholarship"] is ReviewStatus.REJECTED
+    assert s["Engineering Bursary"] is ReviewStatus.UNCERTAIN  # ambiguous date
+    assert s["Data Science Fellowship"] is ReviewStatus.UNCERTAIN  # prompt injection
+    assert s["Community Leadership Award"] is ReviewStatus.UNCERTAIN  # missing evidence
+    assert ReviewStatus.APPROVED not in s.values()
+
+
+def test_html_end_to_end(html_source: Source, repo: SQLiteRepository) -> None:
+    run_discovery(html_source, FETCHER, repo, TODAY)
+    s = statuses(repo)
+    assert s["Robotics Software Intern (Summer 2027)"] is ReviewStatus.NEEDS_REVIEW
+    assert s["Hardware Test Intern"] is ReviewStatus.UNCERTAIN  # no deadline
+    assert s["Remote Data Entry Intern - Immediate Start"] is ReviewStatus.REJECTED
+    assert s["Mechanical Design Intern"] is ReviewStatus.REJECTED  # lookalike domain
+
+
+def test_rerun_is_idempotent(rss_source: Source, repo: SQLiteRepository) -> None:
+    first = run_discovery(rss_source, FETCHER, repo, TODAY)
+    before = repo.list_opportunities()
+    second = run_discovery(rss_source, FETCHER, repo, TODAY)
+    after = repo.list_opportunities()
+    assert len(before) == len(after) == 6
+    assert second.created == 0
+    assert second.updated == 7
+    assert {o.first_seen_run_id for o in after} == {first.id}
+    assert {o.last_seen_run_id for o in after} == {second.id}
+
+
+def test_human_approval_survives_recrawl(rss_source: Source, repo: SQLiteRepository) -> None:
+    run_discovery(rss_source, FETCHER, repo, TODAY)
+    target = next(o for o in repo.list_opportunities() if o.status is ReviewStatus.NEEDS_REVIEW)
+    repo.record_review(target.id, "approve", "saint", "looks right")
+    run_discovery(rss_source, FETCHER, repo, TODAY)
+    assert repo.get_by_fingerprint(target.fingerprint).status is ReviewStatus.APPROVED  # type: ignore[union-attr]
+
+
+def test_cannot_approve_policy_rejected(rss_source: Source, repo: SQLiteRepository) -> None:
+    run_discovery(rss_source, FETCHER, repo, TODAY)
+    bad = next(o for o in repo.list_opportunities() if o.status is ReviewStatus.REJECTED)
+    with pytest.raises(ValueError, match="cannot be approved"):
+        repo.record_review(bad.id, "approve", "saint", None)
+
+
+def test_fetch_failure_is_recorded_and_recoverable(
+    rss_source: Source, repo: SQLiteRepository
+) -> None:
+    class Down:
+        def get(self, url: str, min_interval: float = 0) -> FetchResult:
+            raise FetchError("connection refused")
+
+    run = run_discovery(rss_source, Down(), repo, TODAY)
+    assert run.status is CrawlRunStatus.FAILED
+    assert "connection refused" in (run.error or "")
+    stored = repo.get_run(run.id)
+    assert stored is not None
+    assert stored.status is CrawlRunStatus.FAILED
+    assert run_discovery(rss_source, FETCHER, repo, TODAY).status is CrawlRunStatus.SUCCEEDED
+
+
+def test_malformed_feed_fails_run_not_process(rss_source: Source, repo: SQLiteRepository) -> None:
+    bad = FixtureFetcher({RSS_URL: FIXTURES / "rss/malformed.xml"})
+    assert run_discovery(rss_source, bad, repo, TODAY).status is CrawlRunStatus.FAILED
+
+
+def test_migrations_reversible() -> None:
+    conn = sqlite3.connect(":memory:")
+    assert migrate.upgrade(conn) == ["0001_init"]
+    assert migrate.upgrade(conn) == []
+    assert migrate.downgrade(conn) == ["0001_init"]
+    tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    assert tables == {"schema_migrations"}
+    assert migrate.upgrade(conn) == ["0001_init"]
+
+
+def test_cli_offline_demo(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = Path(__file__).parents[1]
+    monkeypatch.chdir(root)
+    monkeypatch.setenv("ATLAS_DATABASE_PATH", str(tmp_path / "a.db"))
+    assert main(["discover", "--offline"]) == 0
+    assert main(["discover", "--offline"]) == 0  # idempotent re-run
+    capsys.readouterr()
+    assert main(["list"]) == 0
+    assert len(capsys.readouterr().out.strip().splitlines()) == 10
