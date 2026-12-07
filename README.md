@@ -4,10 +4,11 @@ Finds internships and scholarships from a short list of curated public sources, 
 evidence for every claim, flags scams and uncertainty, and leaves every decision to a
 human. It never applies, emails, or contacts anyone.
 
-**Status: milestone 1–4 slice plus parts of 6–7.** Discovery → policy → persistence →
-human review works end to end from saved fixtures. LLM extraction, authoritative-page
-verification, matching, drafting, digest, API and scheduling are not built yet. See
-[docs/architecture.md](docs/architecture.md).
+**Status: milestones 1–4, parts of 6–7, and roadmap Phase 1.** Discovery from RSS, HTML,
+Greenhouse and Lever → scam policy → eligibility filters against your profile →
+persistence with closed-listing detection → human review works end to end from saved
+fixtures. Model-based extraction, official-page verification, scoring, drafting, digest,
+API and scheduling are not built yet. See [docs/architecture.md](docs/architecture.md).
 
 ## Quick start (Ubuntu 24.04)
 
@@ -18,11 +19,12 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 # 2. Install Python 3.12 and dependencies
 uv sync
 
-# 3. Run the offline demo: no network, saved fixtures only
+# 3. Run the offline demo: no network, saved fixtures, a fictional profile
+export ATLAS_PROFILE_FILE=tests/fixtures/profile_demo.toml
 uv run atlas migrate up
 uv run atlas discover --offline
 uv run atlas list
-uv run atlas list --status needs_review
+uv run atlas list --status needs_review --open-only --hide-blocked
 
 # 4. Record a human decision (the only way a listing becomes "approved")
 uv run atlas review <opportunity-id> approve --actor you --note "checked the official page"
@@ -31,7 +33,7 @@ uv run atlas review <opportunity-id> approve --actor you --note "checked the off
 ./scripts/check.sh
 ```
 
-Running `atlas discover --offline` twice gives the same 10 listings: re-runs update,
+Running `atlas discover --offline` twice gives the same 17 listings: re-runs update,
 they never duplicate.
 
 ## What the demo shows
@@ -50,6 +52,40 @@ they never duplicate.
 | Remote Data Entry Intern | `rejected` | Asks for SSN and bank details, WhatsApp, lookalike domain |
 | Mechanical Design Intern | `rejected` | `acme-robotlcs` lookalike domain |
 
+Job-board listings (fictional Greenhouse and Lever boards, demo profile):
+
+| Listing | Policy | Eligibility | Why |
+|---|---|---|---|
+| Software Engineering Intern (Summer 2027) | `uncertain` | no blocker found | Board not yet verified as the employer's |
+| Data Science Intern | `uncertain` | blocked | "unable to provide visa sponsorship", US work authorization |
+| Hardware Intern - Defense Programs | `uncertain` | blocked | "Must be a U.S. citizen" |
+| Research Intern, Perception (PhD) | `uncertain` | blocked | "PhD students only" |
+| Product Design Intern | `uncertain` | no blocker found | Open to Rwanda, Kenya and Uganda |
+| Software Engineering Intern (Lever) | `uncertain` | blocked | Canada work authorization |
+| Marketing Intern | `rejected` | n/a | Fee via Cash App |
+| Senior Staff Engineer | not stored | n/a | Not an internship title |
+
+## Your profile and eligibility
+
+Copy `config/profile.example.toml` to `config/profile.toml` (gitignored) and fill in only
+facts you are sure of. Eligibility has three honest outcomes: `blocked` (the listing
+states a requirement you don't meet, quoted), `unclear` (a requirement exists but your
+profile or the text isn't specific), and `no_blocker_found` (not a promise).
+
+## Adding Greenhouse and Lever boards
+
+Find the employer's board slug (`boards.greenhouse.io/<slug>` or `jobs.lever.co/<slug>`) and
+add a `greenhouse` or `lever` source. Listings stay `uncertain` until you open the
+employer's own careers page, confirm it links to that board, and set
+`board_verified = true` with `board_verified_evidence = "<that page's URL>"`. Anyone can
+open a job board under any company name, so this check matters.
+
+## Closed listings
+
+A listing missing from 2 consecutive successful runs of its source gets `closed_at` set.
+It is never deleted, and it reopens if it comes back. Runs that fail or parse nothing
+never close anything.
+
 ## Crawling real sources
 
 Add entries to `config/sources.toml` only after reading the site's robots.txt and terms.
@@ -67,6 +103,7 @@ retries at most 5 times, and stops on 401/403 rather than trying to get around t
 ## Limitations
 
 * Scam detection is rule-based and will miss well-crafted scams. Review is mandatory.
-* Organization ownership of ATS-hosted listings is not verified yet.
+* Board ownership is verified by a human, once per board; there is no automatic check yet.
+* Eligibility rules are English regexes; unusual phrasing comes out `no_blocker_found`.
 * Only static HTML is parsed; JavaScript-rendered pages return no listings.
 * SQLite only; the Postgres/Supabase repository is not written yet.

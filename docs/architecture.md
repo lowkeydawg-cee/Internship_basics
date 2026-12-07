@@ -24,6 +24,9 @@ config/sources.toml ──► Source registry (curated, official_domains per sou
          Human review (`atlas review ... approve`) ── the only path to APPROVED
 ```
 
+Eligibility runs after policy when a profile is configured and is stored per listing.
+Closed-listing detection runs at the end of each successful, non-empty crawl.
+
 Later stages, not built yet: evidence-first LLM extraction (5), authoritative-page
 verification (6), matching/scoring (8), CV and cover-note drafts (9), digest and review
 API (10), scheduling/CI/compose (11).
@@ -38,6 +41,9 @@ API (10), scheduling/CI/compose (11).
 | `net/policy.py` | `RobotsPolicy` (RFC 9309 semantics, cached per origin; errors = disallow) and `RateLimiter` (injectable clock). |
 | `net/http.py` | `PoliteHttpClient`: manual redirect following with audit, max 5 redirects, max 5 attempts, 2 MB body cap. Transport injectable. |
 | `adapters/` | Deterministic parsers. Page text is data; `<script>`, `<style>`, zero-width and bidi characters are stripped. |
+| `adapters/ats.py` | Greenhouse and Lever board JSON; keeps internship titles only (configurable `title_pattern`). |
+| `domain/profile.py` | Versioned candidate profile; every field supplied by the candidate, blanks allowed. |
+| `matching/eligibility.py` | Hard filters (sponsorship, work authorization, citizenship, country, graduation, degree, location, kind) with quoted evidence. |
 | `normalize/` | `normalize_deadline` never guesses a year or a day/month order. `fingerprint` prefers canonical apply URL. |
 | `policy/scam.py` | Rule-based signals with quoted evidence. |
 | `storage/` | Reversible SQL migrations (portable to Postgres) and `SQLiteRepository` implementing the `Repository` protocol. |
