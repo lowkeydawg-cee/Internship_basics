@@ -2,3 +2,5 @@
 # touches the network.
 "https://scholarships.example.edu/feed.xml" = "tests/fixtures/rss/example_univ_feed.xml"
 "https://careers.acme-robotics.example.org/internships" = "tests/fixtures/html/acme_careers.html"
+"https://boards-api.greenhouse.io/v1/boards/atlasdemoacme/jobs?content=true" = "tests/fixtures/ats/greenhouse_board.json"
+"https://api.lever.co/v0/postings/atlasdemolabs?mode=json" = "tests/fixtures/ats/lever_board.json"
