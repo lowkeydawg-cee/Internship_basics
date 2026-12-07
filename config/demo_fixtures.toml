@@ -1,0 +1,4 @@
+# Maps each demo source URL to a saved fixture, so `atlas discover --offline` never
+# touches the network.
+"https://scholarships.example.edu/feed.xml" = "tests/fixtures/rss/example_univ_feed.xml"
+"https://careers.acme-robotics.example.org/internships" = "tests/fixtures/html/acme_careers.html"
