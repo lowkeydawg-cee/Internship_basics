@@ -1,0 +1,20 @@
+# Copy to config/profile.toml (gitignored) and fill in YOUR facts only.
+# Leave anything you are unsure about out: missing fields make rules answer "unclear"
+# instead of guessing. Country codes are ISO 3166-1 alpha-2 (US, GB, CA, RW, KE, ...).
+
+profile_version = 1
+wanted_kinds = ["internship", "scholarship"]
+
+# degree_level = "bachelor"          # high_school | associate | bachelor | master | phd
+# fields_of_study = ["Computer Science"]
+# graduation_year = 2028
+
+# citizenships = ["XX"]
+# work_authorized_in = ["XX"]        # where you can work today without sponsorship
+# needs_sponsorship = true           # true if you'd need a visa for other countries
+# acceptable_countries = ["XX", "YY"]
+remote_ok = true
+
+# [[skills]]
+# name = "Python"
+# evidence = "CV: Projects > Opportunity Atlas"
