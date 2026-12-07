@@ -1,0 +1,15 @@
+# A FICTIONAL demo profile used only by tests and the offline demo.
+profile_version = 1
+wanted_kinds = ["internship", "scholarship"]
+degree_level = "bachelor"
+fields_of_study = ["Computer Science"]
+graduation_year = 2028
+citizenships = ["RW"]
+work_authorized_in = ["RW"]
+needs_sponsorship = true
+acceptable_countries = ["RW", "KE", "US", "CA", "GB"]
+remote_ok = true
+
+[[skills]]
+name = "Python"
+evidence = "Demo CV: Projects section"
