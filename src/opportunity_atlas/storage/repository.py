@@ -1,0 +1,216 @@
+"""Repository interface and the SQLite implementation.
+
+PostgreSQL/Supabase gets its own implementation of the same Protocol; the SQL in the
+migrations is written to run on both.
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+import uuid
+from datetime import UTC, date, datetime
+from pathlib import Path
+from typing import Protocol
+
+from opportunity_atlas.domain.models import (
+    CrawlRun,
+    CrawlRunStatus,
+    ListingCandidate,
+    Opportunity,
+    PolicyDecision,
+    ReviewStatus,
+)
+from opportunity_atlas.storage import migrate
+
+
+class Repository(Protocol):
+    def start_run(self, source_id: str) -> CrawlRun: ...
+    def finish_run(self, run: CrawlRun) -> None: ...
+    def upsert_opportunity(self, opp: Opportunity) -> bool: ...
+    def get_by_fingerprint(self, fingerprint: str) -> Opportunity | None: ...
+    def list_opportunities(self, status: ReviewStatus | None = None) -> list[Opportunity]: ...
+    def record_review(
+        self, opportunity_id: str, action: str, actor: str, note: str | None
+    ) -> None: ...
+
+
+def _now() -> str:
+    return datetime.now(UTC).isoformat()
+
+
+class SQLiteRepository:
+    def __init__(self, path: Path | str) -> None:
+        if str(path) != ":memory:":
+            Path(path).parent.mkdir(parents=True, exist_ok=True)
+        self.conn = sqlite3.connect(str(path))
+        self.conn.row_factory = sqlite3.Row
+        self.conn.execute("PRAGMA foreign_keys = ON")
+        migrate.upgrade(self.conn)
+
+    def close(self) -> None:
+        self.conn.close()
+
+    # crawl runs -----------------------------------------------------------
+    def start_run(self, source_id: str) -> CrawlRun:
+        run = CrawlRun(id=str(uuid.uuid4()), source_id=source_id, started_at=datetime.now(UTC))
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO crawl_runs (id, source_id, started_at, status) VALUES (?,?,?,?)",
+                (run.id, run.source_id, run.started_at.isoformat(), run.status.value),
+            )
+        return run
+
+    def finish_run(self, run: CrawlRun) -> None:
+        run.finished_at = run.finished_at or datetime.now(UTC)
+        with self.conn:
+            self.conn.execute(
+                """UPDATE crawl_runs SET finished_at=?, status=?, fetched=?, created=?, updated=?,
+                   rejected=?, error=? WHERE id=?""",
+                (
+                    run.finished_at.isoformat(),
+                    run.status.value,
+                    run.fetched,
+                    run.created,
+                    run.updated,
+                    run.rejected,
+                    run.error,
+                    run.id,
+                ),
+            )
+
+    def get_run(self, run_id: str) -> CrawlRun | None:
+        row = self.conn.execute("SELECT * FROM crawl_runs WHERE id=?", (run_id,)).fetchone()
+        if row is None:
+            return None
+        return CrawlRun(
+            id=row["id"],
+            source_id=row["source_id"],
+            started_at=datetime.fromisoformat(row["started_at"]),
+            finished_at=datetime.fromisoformat(row["finished_at"]) if row["finished_at"] else None,
+            status=CrawlRunStatus(row["status"]),
+            fetched=row["fetched"],
+            created=row["created"],
+            updated=row["updated"],
+            rejected=row["rejected"],
+            error=row["error"],
+        )
+
+    # opportunities --------------------------------------------------------
+    def upsert_opportunity(self, opp: Opportunity) -> bool:
+        """Insert or refresh by fingerprint. Returns True if a new row was created.
+
+        Idempotent: re-running the same crawl updates last_seen_run_id and content but
+        never duplicates. A human 'approved' status is never overwritten by a crawl,
+        except by a policy REJECT, which always wins.
+        """
+        existing = self.get_by_fingerprint(opp.fingerprint)
+        now = _now()
+        if existing is None:
+            with self.conn:
+                self.conn.execute(
+                    """INSERT INTO opportunities (id, fingerprint, canonical_url, source_id, title,
+                       organization, deadline, status, candidate_json, decision_json,
+                       uncertainties_json, first_seen_run_id, last_seen_run_id, created_at,
+                       updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                    (
+                        opp.id,
+                        opp.fingerprint,
+                        opp.canonical_url,
+                        opp.source_id,
+                        opp.title,
+                        opp.organization,
+                        opp.deadline.isoformat() if opp.deadline else None,
+                        opp.status.value,
+                        opp.candidate.model_dump_json(),
+                        opp.decision.model_dump_json(),
+                        json.dumps(list(opp.uncertainties)),
+                        opp.first_seen_run_id,
+                        opp.last_seen_run_id,
+                        now,
+                        now,
+                    ),
+                )
+            return True
+        status = opp.status
+        if existing.status is ReviewStatus.APPROVED and status is not ReviewStatus.REJECTED:
+            status = ReviewStatus.APPROVED
+        with self.conn:
+            self.conn.execute(
+                """UPDATE opportunities SET canonical_url=?, title=?, organization=?, deadline=?,
+                   status=?, candidate_json=?, decision_json=?, uncertainties_json=?,
+                   last_seen_run_id=?, updated_at=? WHERE fingerprint=?""",
+                (
+                    opp.canonical_url,
+                    opp.title,
+                    opp.organization,
+                    opp.deadline.isoformat() if opp.deadline else None,
+                    status.value,
+                    opp.candidate.model_dump_json(),
+                    opp.decision.model_dump_json(),
+                    json.dumps(list(opp.uncertainties)),
+                    opp.last_seen_run_id,
+                    now,
+                    opp.fingerprint,
+                ),
+            )
+        return False
+
+    def _row_to_opp(self, row: sqlite3.Row) -> Opportunity:
+        return Opportunity(
+            id=row["id"],
+            fingerprint=row["fingerprint"],
+            canonical_url=row["canonical_url"],
+            source_id=row["source_id"],
+            title=row["title"],
+            organization=row["organization"],
+            deadline=date.fromisoformat(row["deadline"]) if row["deadline"] else None,
+            status=ReviewStatus(row["status"]),
+            candidate=ListingCandidate.model_validate_json(row["candidate_json"]),
+            decision=PolicyDecision.model_validate_json(row["decision_json"]),
+            uncertainties=tuple(json.loads(row["uncertainties_json"])),
+            first_seen_run_id=row["first_seen_run_id"],
+            last_seen_run_id=row["last_seen_run_id"],
+        )
+
+    def get_by_fingerprint(self, fingerprint: str) -> Opportunity | None:
+        row = self.conn.execute(
+            "SELECT * FROM opportunities WHERE fingerprint=?", (fingerprint,)
+        ).fetchone()
+        return self._row_to_opp(row) if row else None
+
+    def list_opportunities(self, status: ReviewStatus | None = None) -> list[Opportunity]:
+        if status is None:
+            rows = self.conn.execute("SELECT * FROM opportunities ORDER BY deadline, title")
+        else:
+            rows = self.conn.execute(
+                "SELECT * FROM opportunities WHERE status=? ORDER BY deadline, title",
+                (status.value,),
+            )
+        return [self._row_to_opp(r) for r in rows]
+
+    # human review ---------------------------------------------------------
+    def record_review(self, opportunity_id: str, action: str, actor: str, note: str | None) -> None:
+        """The only path to APPROVED. Called from an explicit human action."""
+        new_status = {
+            "approve": ReviewStatus.APPROVED,
+            "reject": ReviewStatus.REJECTED,
+            "mark_uncertain": ReviewStatus.UNCERTAIN,
+        }[action]
+        row = self.conn.execute(
+            "SELECT status FROM opportunities WHERE id=?", (opportunity_id,)
+        ).fetchone()
+        if row is None:
+            raise KeyError(opportunity_id)
+        if action == "approve" and row["status"] == ReviewStatus.REJECTED.value:
+            raise ValueError("a policy-rejected listing cannot be approved without re-review")
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO review_actions (id, opportunity_id, action, actor, note, created_at)"
+                " VALUES (?,?,?,?,?,?)",
+                (str(uuid.uuid4()), opportunity_id, action, actor, note, _now()),
+            )
+            self.conn.execute(
+                "UPDATE opportunities SET status=?, updated_at=? WHERE id=?",
+                (new_status.value, _now(), opportunity_id),
+            )
