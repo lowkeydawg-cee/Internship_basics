@@ -35,3 +35,19 @@ canonicalized and checked so scheme downgrades and cross-domain hops are visible
 **D-009 Offline demo by default.** The shipped registry uses `example.edu`/`example.org`
 domains and `atlas discover --offline` reads saved fixtures, so a fresh checkout never
 crawls a real site by accident.
+
+**D-010 (2026-12-07) Reach and fit before model extraction.** Greenhouse and Lever publish
+public JSON for job boards, covering many employers with no HTML scraping and no model
+calls. They and the profile filters ship before brief step 5.
+
+**D-011 ATS boards are untrusted until a human ties them to the employer.** Anyone can
+create a board under any name. `board_verified` needs `board_verified_evidence`; without
+it every listing carries `ats_board_unverified` (WARN) and stays `uncertain`.
+
+**D-012 Eligibility says "no blocker found", never "eligible".** Hard filters only
+detect stated requirements. Absence of a match is not proof of eligibility, and a profile
+field left blank makes rules answer `unclear`.
+
+**D-013 Close, don't delete.** Two consecutive successful misses set `closed_at`.
+Empty or failed runs never close anything, because a changed page layout would otherwise
+close every listing at once.
