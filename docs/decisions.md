@@ -51,3 +51,36 @@ field left blank makes rules answer `unclear`.
 **D-013 Close, don't delete.** Two consecutive successful misses set `closed_at`.
 Empty or failed runs never close anything, because a changed page layout would otherwise
 close every listing at once.
+
+**D-014 (2026-12-07) Rwanda-first scope.** The default product is Rwanda-related
+opportunities, not a global scraper. Every listing gets exactly one of four relevance
+categories with the rule and quote behind it; the default feed is the first three.
+"Open to all nationalities" counts as general international, because counting it would
+let the default feed fill with global listings.
+
+**D-015 Leads are not sources.** Aggregators, search results, social posts and
+third-party boards are `discovery_lead` sources. Their rows are kept for discovery and
+linked to the matching official row, but they are never verified and never the place to
+apply.
+
+**D-016 Disagreement stops confident recommendations.** When two official sources state
+different deadlines, fees, funding, eligibility, visa/work terms or apply links, the
+listing becomes `uncertain` with `cross_check_required`, its recommendation is capped at
+"needs review", and approval needs an explicit acknowledgement.
+
+**D-017 Fingerprints are per source.** A lead and an official page describing the same
+listing stay separate rows linked by the cross-check, so a lead can never overwrite the
+official record.
+
+**D-018 Public Suffix List offline.** `tldextract` with its bundled snapshot, private
+suffixes included, and no network refresh. Without the PSL every `*.gov.rw` and
+`*.ac.rw` site looked like one organization.
+
+**D-019 The review page is a local tool.** FastAPI + Jinja2 with no JavaScript, strict
+CSP, CSRF token, bound to 127.0.0.1. It can only write review decisions; it has no code
+path to apply, email, message, upload or post.
+
+**D-020 Checklists before drafts.** The first generated document is a deterministic
+"what to prepare" checklist built only from quoted listing text and the profile, with
+input/output hashes, generator version and citations. Model-written drafts come later
+and will use the same provenance record.
