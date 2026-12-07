@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- FICTIONAL DEMO FIXTURE. Organization and domain are invented for offline testing. -->
+<rss version="2.0"><channel>
+<title>Atlas Demo Global Scholars Fund</title>
+<link>https://www.atlas-demo-scholars.org.uk/</link>
+<item>
+  <title>Masters Scholarship for East African Students 2027</title>
+  <link>https://www.atlas-demo-scholars.org.uk/scholarships/east-africa-masters-2027</link>
+  <description><![CDATA[<p>Location: London, United Kingdom</p><p>Open to applicants from Rwanda, Kenya, Uganda and Tanzania. Fully funded. No application fee.</p><p>Deadline: 15 February 2027</p>]]></description>
+</item>
+<item>
+  <title>Global Graduate Fellowship 2027</title>
+  <link>https://www.atlas-demo-scholars.org.uk/scholarships/global-graduate-2027</link>
+  <description><![CDATA[<p>Location: London, United Kingdom</p><p>Open to all nationalities. Deadline: 1 April 2027</p>]]></description>
+</item>
+<item>
+  <title>Health Research Placement 2027</title>
+  <link>https://www.atlas-demo-scholars.org.uk/scholarships/health-research-2027</link>
+  <description><![CDATA[<p>Location: London, United Kingdom</p><p>Includes eight weeks of fieldwork in Kigali with partner hospitals.</p><p>Deadline: 20 February 2027</p>]]></description>
+</item>
+</channel></rss>

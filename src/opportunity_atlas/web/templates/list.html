@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="filters">
+  <span>Scope:
+    {% if scope == "all" %}<a href="/review?show={{ show }}">Rwanda feed</a> · <strong>All, including general international</strong>
+    {% else %}<strong>Rwanda feed</strong> (Rwanda-based, Rwanda-linked international, Rwandan-eligible abroad) · <a href="/review?scope=all&amp;show={{ show }}">Include general international</a>{% endif %}
+  </span>
+  <span>
+    {% if show == "all" %}<a href="/review?scope={{ scope }}">Hide duplicate listings</a>
+    {% else %}{% if hidden_dupes %}<a href="/review?scope={{ scope }}&amp;show=all">Show {{ hidden_dupes }} duplicate listing{{ "s" if hidden_dupes != 1 }} from other sources</a>{% endif %}{% endif %}
+  </span>
+</div>
+<p class="counts">{% for k, n in counts|dictsort %}<span class="badge b-{{ k }}">{{ k|replace("_", " ") }}: {{ n }}</span> {% endfor %}</p>
+<div class="card">
+<table>
+  <thead><tr><th>Listing</th><th>Rwanda relevance</th><th>State</th><th>Eligibility</th><th>Score</th><th>Deadline</th><th>Findings</th></tr></thead>
+  <tbody>
+  {% for v in rows %}
+    <tr>
+      <td><a href="/review/{{ v.o.id|urlencode }}">{{ v.o.title }}</a><br><span class="muted">{{ v.o.organization or "organization not stated" }} · {{ v.o.source_id }}</span></td>
+      <td>{{ v.relevance_label }}</td>
+      <td><span class="badge b-{{ v.badge }}">{{ v.badge|replace("_", " ") }}</span>{% if v.o.cross_check_required %}<br><span class="fail">cross-check required</span>{% endif %}</td>
+      <td>{{ v.elig.outcome.value|replace("_", " ") if v.elig else "no profile" }}</td>
+      <td>{% if v.score %}{{ v.score.total }}<br><span class="muted">{{ v.score.recommendation.value|replace("_", " ") }}</span>{% endif %}</td>
+      <td>{{ v.o.deadline or "unknown" }}</td>
+      <td>{% for s in v.o.decision.signals %}<span class="{{ s.severity.value }}">{{ s.code|replace("_", " ") }}</span>{% if not loop.last %}, {% endif %}{% else %}<span class="muted">none</span>{% endfor %}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="7" class="muted">No listings in this view. Run <span class="quote">atlas seed-demo</span> to load the offline Rwanda fixtures.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}
