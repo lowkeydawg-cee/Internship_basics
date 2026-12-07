@@ -96,12 +96,21 @@ def test_malformed_feed_fails_run_not_process(rss_source: Source, repo: SQLiteRe
 
 def test_migrations_reversible() -> None:
     conn = sqlite3.connect(":memory:")
-    assert migrate.upgrade(conn) == ["0001_init"]
+    both = ["0001_init", "0002_eligibility_and_closing"]
+    assert migrate.upgrade(conn) == both
     assert migrate.upgrade(conn) == []
+
+    def cols() -> set[str]:
+        return {r[1] for r in conn.execute("PRAGMA table_info(opportunities)")}
+
+    assert {"eligibility_json", "missing_runs", "closed_at"} <= cols()
+    assert migrate.downgrade(conn) == ["0002_eligibility_and_closing"]
+    assert "closed_at" not in cols()
+    assert "title" in cols()
     assert migrate.downgrade(conn) == ["0001_init"]
     tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert tables == {"schema_migrations"}
-    assert migrate.upgrade(conn) == ["0001_init"]
+    assert migrate.upgrade(conn) == both
 
 
 def test_cli_offline_demo(
@@ -114,4 +123,4 @@ def test_cli_offline_demo(
     assert main(["discover", "--offline"]) == 0  # idempotent re-run
     capsys.readouterr()
     assert main(["list"]) == 0
-    assert len(capsys.readouterr().out.strip().splitlines()) == 10
+    assert len(capsys.readouterr().out.strip().splitlines()) == 17

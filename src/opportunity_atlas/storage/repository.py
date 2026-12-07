@@ -29,10 +29,13 @@ class Repository(Protocol):
     def finish_run(self, run: CrawlRun) -> None: ...
     def upsert_opportunity(self, opp: Opportunity) -> bool: ...
     def get_by_fingerprint(self, fingerprint: str) -> Opportunity | None: ...
-    def list_opportunities(self, status: ReviewStatus | None = None) -> list[Opportunity]: ...
+    def list_opportunities(
+        self, status: ReviewStatus | None = None, include_closed: bool = True
+    ) -> list[Opportunity]: ...
     def record_review(
         self, opportunity_id: str, action: str, actor: str, note: str | None
     ) -> None: ...
+    def mark_unseen(self, source_id: str, run_id: str, threshold: int) -> int: ...
 
 
 def _now() -> str:
@@ -66,7 +69,7 @@ class SQLiteRepository:
         with self.conn:
             self.conn.execute(
                 """UPDATE crawl_runs SET finished_at=?, status=?, fetched=?, created=?, updated=?,
-                   rejected=?, error=? WHERE id=?""",
+                   rejected=?, closed=?, error=? WHERE id=?""",
                 (
                     run.finished_at.isoformat(),
                     run.status.value,
@@ -74,6 +77,7 @@ class SQLiteRepository:
                     run.created,
                     run.updated,
                     run.rejected,
+                    run.closed,
                     run.error,
                     run.id,
                 ),
@@ -93,6 +97,7 @@ class SQLiteRepository:
             created=row["created"],
             updated=row["updated"],
             rejected=row["rejected"],
+            closed=row["closed"],
             error=row["error"],
         )
 
@@ -112,7 +117,7 @@ class SQLiteRepository:
                     """INSERT INTO opportunities (id, fingerprint, canonical_url, source_id, title,
                        organization, deadline, status, candidate_json, decision_json,
                        uncertainties_json, first_seen_run_id, last_seen_run_id, created_at,
-                       updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                       updated_at, eligibility_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                     (
                         opp.id,
                         opp.fingerprint,
@@ -129,6 +134,7 @@ class SQLiteRepository:
                         opp.last_seen_run_id,
                         now,
                         now,
+                        opp.eligibility_json,
                     ),
                 )
             return True
@@ -139,7 +145,8 @@ class SQLiteRepository:
             self.conn.execute(
                 """UPDATE opportunities SET canonical_url=?, title=?, organization=?, deadline=?,
                    status=?, candidate_json=?, decision_json=?, uncertainties_json=?,
-                   last_seen_run_id=?, updated_at=? WHERE fingerprint=?""",
+                   last_seen_run_id=?, updated_at=?, eligibility_json=?, missing_runs=0,
+                   closed_at=NULL WHERE fingerprint=?""",
                 (
                     opp.canonical_url,
                     opp.title,
@@ -151,6 +158,7 @@ class SQLiteRepository:
                     json.dumps(list(opp.uncertainties)),
                     opp.last_seen_run_id,
                     now,
+                    opp.eligibility_json,
                     opp.fingerprint,
                 ),
             )
@@ -171,6 +179,9 @@ class SQLiteRepository:
             uncertainties=tuple(json.loads(row["uncertainties_json"])),
             first_seen_run_id=row["first_seen_run_id"],
             last_seen_run_id=row["last_seen_run_id"],
+            eligibility_json=row["eligibility_json"],
+            missing_runs=row["missing_runs"],
+            closed_at=datetime.fromisoformat(row["closed_at"]) if row["closed_at"] else None,
         )
 
     def get_by_fingerprint(self, fingerprint: str) -> Opportunity | None:
@@ -179,15 +190,39 @@ class SQLiteRepository:
         ).fetchone()
         return self._row_to_opp(row) if row else None
 
-    def list_opportunities(self, status: ReviewStatus | None = None) -> list[Opportunity]:
-        if status is None:
-            rows = self.conn.execute("SELECT * FROM opportunities ORDER BY deadline, title")
-        else:
-            rows = self.conn.execute(
-                "SELECT * FROM opportunities WHERE status=? ORDER BY deadline, title",
-                (status.value,),
-            )
+    def list_opportunities(
+        self, status: ReviewStatus | None = None, include_closed: bool = True
+    ) -> list[Opportunity]:
+        sql = "SELECT * FROM opportunities WHERE 1=1"
+        args: list[str] = []
+        if status is not None:
+            sql += " AND status=?"
+            args.append(status.value)
+        if not include_closed:
+            sql += " AND closed_at IS NULL"
+        rows = self.conn.execute(sql + " ORDER BY deadline, title", args)
         return [self._row_to_opp(r) for r in rows]
+
+    def mark_unseen(self, source_id: str, run_id: str, threshold: int) -> int:
+        """Count a miss for each open listing of ``source_id`` not seen in ``run_id``.
+
+        A listing missing from ``threshold`` consecutive successful runs gets
+        ``closed_at`` set. Rows are never deleted, and a listing that reappears is
+        reopened by ``upsert_opportunity``. Returns how many listings closed now.
+        """
+        now = _now()
+        with self.conn:
+            self.conn.execute(
+                """UPDATE opportunities SET missing_runs = missing_runs + 1, updated_at=?
+                   WHERE source_id=? AND last_seen_run_id<>? AND closed_at IS NULL""",
+                (now, source_id, run_id),
+            )
+            cur = self.conn.execute(
+                """UPDATE opportunities SET closed_at=?
+                   WHERE source_id=? AND closed_at IS NULL AND missing_runs>=?""",
+                (now, source_id, threshold),
+            )
+        return cur.rowcount
 
     # human review ---------------------------------------------------------
     def record_review(self, opportunity_id: str, action: str, actor: str, note: str | None) -> None:
