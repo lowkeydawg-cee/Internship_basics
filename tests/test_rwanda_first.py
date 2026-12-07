@@ -330,3 +330,47 @@ def test_crawl_allowlist_and_registry_domains() -> None:
     assert "atlas-demo-minict.gov.rw" in registry_domains(reg)
     # Discovery leads are not official domains for lookalike checks.
     assert "atlas-demo-jobs.example.com" not in registry_domains(reg)
+
+
+def test_seed_demo_upgrades_a_phase1_database(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A laptop that ran the Phase 1 demo keeps its database; seed-demo must still work."""
+    db = tmp_path / "old.db"
+    monkeypatch.chdir(ROOT)
+    monkeypatch.setenv("ATLAS_DATABASE_PATH", str(db))
+    monkeypatch.setenv("ATLAS_PROFILE_FILE", str(tmp_path / "absent.toml"))
+    monkeypatch.setenv("ATLAS_SOURCES_FILE", "tests/fixtures/legacy_sources.toml")
+    assert (
+        main(["discover", "--offline", "--fixtures", "tests/fixtures/legacy_demo_fixtures.toml"])
+        == 0
+    )
+    repo = SQLiteRepository(db)
+    with repo.conn:  # simulate rows written before migration 0003 existed
+        repo.conn.execute("UPDATE opportunities SET relevance_category=NULL, relevance_json=NULL")
+    repo.close()
+    monkeypatch.setenv("ATLAS_SOURCES_FILE", "config/sources.toml")
+    assert main(["seed-demo"]) == 0
+    for o in _by_title(db).values():
+        assert o.relevance_category
+        assert o.score_json
+
+
+def test_discover_offline_without_fixtures_explains(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.chdir(ROOT)
+    monkeypatch.setenv("ATLAS_DATABASE_PATH", str(tmp_path / "x.db"))
+    assert main(["discover", "--offline"]) == 2
+    assert "seed-demo" in capsys.readouterr().err
+
+
+def test_runs_from_any_folder(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("ATLAS_DATABASE_PATH", str(tmp_path / "x.db"))
+    monkeypatch.setenv("ATLAS_PROFILE_FILE", str(tmp_path / "absent.toml"))
+    monkeypatch.delenv("ATLAS_SOURCES_FILE", raising=False)
+    assert main(["seed-demo"]) == 0
+    assert "using project folder" in capsys.readouterr().err

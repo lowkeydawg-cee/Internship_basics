@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sqlite3
 import sys
 import tomllib
@@ -31,6 +32,8 @@ from opportunity_atlas.storage import migrate
 from opportunity_atlas.storage.repository import SQLiteRepository
 
 DEMO_RUNS = Path("config/demo_runs.toml")
+# Repository root for a source checkout (src/opportunity_atlas/cli.py -> ../../..).
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEMO_PROFILE = Path("tests/fixtures/profile_demo.toml")
 
 
@@ -96,6 +99,19 @@ def _crawl(
     return failed
 
 
+def _use_project_root() -> None:
+    """Relative paths (config/, demo/, var/) are relative to the repository root.
+
+    Running `atlas` from another folder used to crash with FileNotFoundError, so move to
+    the checkout when the current folder is not one.
+    """
+    if Path("config/sources.toml").exists():
+        return
+    if (PROJECT_ROOT / "config/sources.toml").exists():
+        print(f"note: using project folder {PROJECT_ROOT}", file=sys.stderr)
+        os.chdir(PROJECT_ROOT)
+
+
 def _cmd_migrate(args: argparse.Namespace, s: Settings) -> int:
     s.database_path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(s.database_path)
@@ -117,8 +133,22 @@ def _cmd_discover(args: argparse.Namespace, s: Settings) -> int:
     repo = SQLiteRepository(s.database_path)
     fetcher: Fetcher
     client: PoliteHttpClient | None = None
+    selected = [sources[args.source]] if args.source else list(sources.values())
     if args.offline:
-        fetcher = FixtureFetcher.from_toml(Path(args.fixtures), Path.cwd())
+        if not args.fixtures:
+            print(
+                "error: `discover --offline` needs --fixtures FILE (a URL -> saved file map).\n"
+                "For the offline Rwanda demo run `atlas seed-demo` instead.",
+                file=sys.stderr,
+            )
+            repo.close()
+            return 2
+        offline = FixtureFetcher.from_toml(Path(args.fixtures), Path.cwd())
+        skipped = [x.id for x in selected if str(x.url) not in offline.mapping]
+        if skipped:
+            print(f"note: no saved fixture for {', '.join(skipped)}; skipped", file=sys.stderr)
+        selected = [x for x in selected if str(x.url) in offline.mapping]
+        fetcher = offline
     else:
         client = PoliteHttpClient(
             s.user_agent,
@@ -127,7 +157,6 @@ def _cmd_discover(args: argparse.Namespace, s: Settings) -> int:
             guard=SsrfGuard(crawl_allowlist(sources)),
         )
         fetcher = client
-    selected = [sources[args.source]] if args.source else list(sources.values())
     try:
         failed = _crawl(sources, selected, fetcher, repo, profile, datetime.now(UTC).date())
     finally:
@@ -239,6 +268,13 @@ def _cmd_serve(args: argparse.Namespace, s: Settings) -> int:
             file=sys.stderr,
         )
         return 2
+    if not s.database_path.exists():
+        print(
+            "note: no database yet; run `atlas seed-demo` first to see the demo listings",
+            file=sys.stderr,
+        )
+    shown = f"[{host}]" if ":" in host else host
+    print(f"Review page: http://{shown}:{args.port}/review  (press Ctrl+C to stop)", flush=True)
     uvicorn.run(create_app(s.database_path), host=host, port=args.port, log_level="warning")
     return 0
 
@@ -252,7 +288,12 @@ def build_parser() -> argparse.ArgumentParser:
     d = sub.add_parser("discover")
     d.add_argument("--source")
     d.add_argument("--offline", action="store_true", help="read saved fixtures, no network")
-    d.add_argument("--fixtures", default="tests/fixtures/legacy_demo_fixtures.toml")
+    d.add_argument(
+        "--fixtures",
+        help="offline only: TOML map of URL -> saved file, e.g. "
+        "tests/fixtures/legacy_demo_fixtures.toml with ATLAS_SOURCES_FILE="
+        "tests/fixtures/legacy_sources.toml",
+    )
     sd = sub.add_parser("seed-demo", help="offline Rwanda demo over saved fixtures")
     sd.add_argument("--runs", default=str(DEMO_RUNS))
     sd.add_argument("--profile", default=str(DEMO_PROFILE))
@@ -282,6 +323,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     configure()
     args = build_parser().parse_args(argv)
+    _use_project_root()
     s = Settings.from_env()
     handler = {
         "migrate": _cmd_migrate,
@@ -291,7 +333,15 @@ def main(argv: list[str] | None = None) -> int:
         "review": _cmd_review,
         "serve": _cmd_serve,
     }[args.cmd]
-    return handler(args, s)
+    try:
+        return handler(args, s)
+    except FileNotFoundError as exc:
+        print(
+            f"error: file not found: {exc.filename}. Run atlas from the project folder "
+            "(the one with pyproject.toml) after `git pull` and `uv sync`.",
+            file=sys.stderr,
+        )
+        return 2
 
 
 if __name__ == "__main__":
