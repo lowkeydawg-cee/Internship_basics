@@ -35,11 +35,16 @@ Method: assets, trust boundaries, threats (STRIDE-ish), mitigations, and residua
 | T14 | Approving a scam by mistake | Repository refuses `approve` on a policy-REJECTED row | `test_cannot_approve_policy_rejected` |
 | T15 | Duplicate notifications on retry | Fingerprint uniqueness now; notification idempotency key in milestone 10 | `test_rerun_is_idempotent` |
 
+| T16 | Fake job board using a real company's name | `ats_board_unverified` WARN until a human records the employer page that links to the board | `test_unverified_board_holds_listings_uncertain`, `test_verified_flag_requires_evidence` |
+| T17 | Candidate profile leaking | `config/profile.toml` gitignored; profile never sent to sources; only a fictional profile is committed | `.gitignore`, `tests/fixtures/profile_demo.toml` |
+| T18 | Layout change closes every listing | Closing skipped when a run parses 0 listings or fails | `test_empty_page_never_closes_everything`, `test_failed_run_never_closes` |
+| T19 | Hostile ATS payloads (HTML instead of JSON, wrong shapes, double-encoded HTML) | Shape checks, `BoardParseError` fails the run cleanly, entity decoding capped at 3 passes, 2000-posting cap | `test_ats.py` |
+
 ## Residual risks (honest list)
 * Regex policy has false negatives: a well-written scam with no fee language on an
   official-looking domain will reach NEEDS_REVIEW. Human review remains mandatory.
 * `registrable_domain` is a heuristic, not the Public Suffix List.
-* ATS-hosted listings (Greenhouse, Lever…) are not yet verified to belong to the
-  organization; milestone 6 must check the ATS board slug against the official careers page.
+* ATS board ownership is a one-time human check; it is not re-verified automatically.
+* Eligibility regexes miss unusual phrasing and non-English listings.
 * A compromised curated source would be trusted for organization name.
 * No authenticated Postgres deployment exists yet, so DB access control is untested.

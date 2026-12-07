@@ -1,0 +1,52 @@
+[
+  {
+    "id": "a1b2",
+    "text": "Product Design Intern",
+    "hostedUrl": "https://jobs.lever.co/atlasdemolabs/a1b2",
+    "applyUrl": "https://jobs.lever.co/atlasdemolabs/a1b2/apply",
+    "createdAt": 1764547200000,
+    "categories": {
+      "commitment": "Internship",
+      "location": "Kigali, Rwanda",
+      "team": "Design"
+    },
+    "descriptionPlain": "Join our design team for a 12-week paid internship.",
+    "lists": [
+      {
+        "text": "Requirements",
+        "content": "<li>Portfolio of design work</li><li>Open to students from Rwanda, Kenya and Uganda</li>"
+      }
+    ],
+    "additionalPlain": "Application deadline: 20 January 2027."
+  },
+  {
+    "id": "c3d4",
+    "text": "Engineering Manager",
+    "hostedUrl": "https://jobs.lever.co/atlasdemolabs/c3d4",
+    "categories": {
+      "location": "Nairobi, Kenya"
+    },
+    "descriptionPlain": "Lead a team."
+  },
+  {
+    "id": "e5f6",
+    "text": "Software Engineering Intern",
+    "hostedUrl": "https://jobs.lever.co/atlasdemolabs/e5f6",
+    "categories": {
+      "commitment": "Internship",
+      "location": "Toronto, Canada"
+    },
+    "descriptionPlain": "You must be legally authorized to work in Canada.",
+    "lists": [],
+    "additionalPlain": ""
+  },
+  {
+    "id": "g7h8",
+    "text": "Marketing Intern",
+    "hostedUrl": "https://jobs-lever.co.example.net/atlasdemolabs/g7h8",
+    "categories": {
+      "location": "Remote"
+    },
+    "descriptionPlain": "Pay a refundable $30 onboarding fee via Cash App to reserve your spot."
+  }
+]

@@ -1,0 +1,62 @@
+{
+  "jobs": [
+    {
+      "id": 101,
+      "internal_job_id": 9001,
+      "title": "Software Engineering Intern (Summer 2027)",
+      "updated_at": "2026-11-20T10:00:00-05:00",
+      "location": {
+        "name": "Pittsburgh, PA, United States"
+      },
+      "absolute_url": "https://boards.greenhouse.io/atlasdemoacme/jobs/101",
+      "company_name": "Acme Robotics",
+      "metadata": null,
+      "departments": [],
+      "offices": [],
+      "content": "&lt;p&gt;Build ROS 2 tooling with our motion planning team.&lt;/p&gt;&lt;p&gt;Requirements: currently pursuing a degree, expected graduation between 2027 and 2028.&lt;/p&gt;&lt;p&gt;Application deadline: 31 January 2027.&lt;/p&gt;"
+    },
+    {
+      "id": 102,
+      "title": "Senior Staff Engineer, Controls",
+      "location": {
+        "name": "Pittsburgh, PA"
+      },
+      "absolute_url": "https://boards.greenhouse.io/atlasdemoacme/jobs/102",
+      "company_name": "Acme Robotics",
+      "content": "&lt;p&gt;10+ years experience.&lt;/p&gt;"
+    },
+    {
+      "id": 103,
+      "title": "Hardware Intern - Defense Programs",
+      "location": {
+        "name": "Huntsville, AL, United States"
+      },
+      "absolute_url": "https://boards.greenhouse.io/atlasdemoacme/jobs/103",
+      "company_name": "Acme Robotics",
+      "content": "&amp;lt;p&amp;gt;Must be a U.S. citizen. This role requires a security clearance.&amp;lt;/p&amp;gt;&amp;lt;p&amp;gt;Deadline: 15 February 2027&amp;lt;/p&amp;gt;"
+    },
+    {
+      "id": 104,
+      "title": "Data Science Intern",
+      "location": {
+        "name": "Remote - United States"
+      },
+      "absolute_url": "https://boards.greenhouse.io/atlasdemoacme/jobs/104",
+      "company_name": "Acme Robotics",
+      "content": "&lt;p&gt;Candidates must be authorized to work in the United States. We are unable to provide visa sponsorship for this role.&lt;/p&gt;"
+    },
+    {
+      "id": 105,
+      "title": "Research Intern, Perception (PhD)",
+      "location": {
+        "name": "London, United Kingdom"
+      },
+      "absolute_url": "https://boards.greenhouse.io/atlasdemoacme/jobs/105",
+      "company_name": "Acme Robotics",
+      "content": "&lt;p&gt;PhD students only. Deadline: 1 March 2027.&lt;/p&gt;"
+    }
+  ],
+  "meta": {
+    "total": 5
+  }
+}

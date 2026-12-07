@@ -21,3 +21,24 @@ organization = "Acme Robotics"
 official_domains = ["acme-robotics.example.org"]
 min_interval_seconds = 10
 list_selector = "article.job"
+
+# ATS boards. The slugs below are fictional, so live runs simply get a 404.
+# board_verified stays false until a human confirms the employer's own careers page
+# links to the board; set board_verified_evidence to that page's URL when you do.
+[[source]]
+id = "demo-acme-greenhouse"
+name = "Acme Robotics on Greenhouse"
+kind = "greenhouse"
+url = "https://boards-api.greenhouse.io/v1/boards/atlasdemoacme/jobs?content=true"
+organization = "Acme Robotics"
+official_domains = ["acme-robotics.example.org"]
+min_interval_seconds = 10
+
+[[source]]
+id = "demo-labs-lever"
+name = "Example Labs on Lever"
+kind = "lever"
+url = "https://api.lever.co/v0/postings/atlasdemolabs?mode=json"
+organization = "Example Labs"
+official_domains = ["examplelabs.example.org"]
+min_interval_seconds = 10

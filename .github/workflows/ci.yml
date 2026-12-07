@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - name: Install Python 3.12 and dependencies
+        run: uv sync --locked
+      - name: Lint, types, tests, security scan, dependency audit
+        run: ./scripts/check.sh
+      - name: Offline demo is idempotent
+        env:
+          ATLAS_DATABASE_PATH: ${{ runner.temp }}/atlas.db
+          ATLAS_PROFILE_FILE: tests/fixtures/profile_demo.toml
+        run: |
+          uv run atlas discover --offline
+          uv run atlas discover --offline
+          test "$(uv run atlas list | wc -l)" -eq 17

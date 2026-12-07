@@ -15,6 +15,8 @@ from pathlib import Path
 
 from opportunity_atlas.config import Settings
 from opportunity_atlas.domain.models import ReviewStatus
+from opportunity_atlas.domain.profile import CandidateProfile, load_profile
+from opportunity_atlas.matching.eligibility import Eligibility, EligibilityResult
 from opportunity_atlas.net.http import FetchError, FetchResult, PoliteHttpClient
 from opportunity_atlas.observability import configure
 from opportunity_atlas.pipeline.discover import Fetcher, run_discovery
@@ -49,8 +51,16 @@ def _cmd_migrate(args: argparse.Namespace, s: Settings) -> int:
     return 0
 
 
+def _profile(s: Settings) -> CandidateProfile | None:
+    if s.profile_file.exists():
+        return load_profile(s.profile_file)
+    print(f"note: no profile at {s.profile_file}; eligibility filters skipped", file=sys.stderr)
+    return None
+
+
 def _cmd_discover(args: argparse.Namespace, s: Settings) -> int:
     sources = load_registry(s.sources_file)
+    profile = _profile(s)
     repo = SQLiteRepository(s.database_path)
     fetcher: Fetcher
     client: PoliteHttpClient | None = None
@@ -65,7 +75,7 @@ def _cmd_discover(args: argparse.Namespace, s: Settings) -> int:
     failed = 0
     try:
         for src in selected:
-            run = run_discovery(src, fetcher, repo)
+            run = run_discovery(src, fetcher, repo, profile=profile)
             failed += int(run.status.value == "failed")
             print(run.model_dump_json())
     finally:
@@ -78,21 +88,30 @@ def _cmd_discover(args: argparse.Namespace, s: Settings) -> int:
 def _cmd_list(args: argparse.Namespace, s: Settings) -> int:
     repo = SQLiteRepository(s.database_path)
     status = ReviewStatus(args.status) if args.status else None
-    for o in repo.list_opportunities(status):
-        print(
-            json.dumps(
-                {
-                    "id": o.id,
-                    "status": o.status.value,
-                    "title": o.title,
-                    "organization": o.organization,
-                    "deadline": o.deadline.isoformat() if o.deadline else None,
-                    "url": o.canonical_url,
-                    "signals": [f"{x.severity.value}:{x.code}" for x in o.decision.signals],
-                    "uncertainties": list(o.uncertainties),
-                }
-            )
+    for o in repo.list_opportunities(status, include_closed=not args.open_only):
+        elig = (
+            EligibilityResult.model_validate_json(o.eligibility_json)
+            if o.eligibility_json
+            else None
         )
+        if args.hide_blocked and elig and elig.outcome is Eligibility.BLOCKED:
+            continue
+        row = {
+            "id": o.id,
+            "status": o.status.value,
+            "title": o.title,
+            "organization": o.organization,
+            "deadline": o.deadline.isoformat() if o.deadline else None,
+            "url": o.canonical_url,
+            "signals": [f"{x.severity.value}:{x.code}" for x in o.decision.signals],
+            "uncertainties": list(o.uncertainties),
+            "eligibility": elig.outcome.value if elig else None,
+            "eligibility_findings": (
+                [f"{f.outcome.value}:{f.rule}: {f.detail}" for f in elig.findings] if elig else []
+            ),
+            "closed": o.closed_at is not None,
+        }
+        print(json.dumps(row))
     repo.close()
     return 0
 
@@ -122,6 +141,10 @@ def build_parser() -> argparse.ArgumentParser:
     d.add_argument("--fixtures", default="config/demo_fixtures.toml")
     ls = sub.add_parser("list")
     ls.add_argument("--status", choices=[x.value for x in ReviewStatus])
+    ls.add_argument("--open-only", action="store_true", help="hide listings marked closed")
+    ls.add_argument(
+        "--hide-blocked", action="store_true", help="hide listings your profile is blocked from"
+    )
     r = sub.add_parser("review", help="record an explicit human decision")
     r.add_argument("opportunity_id")
     r.add_argument("action", choices=["approve", "reject", "mark_uncertain"])

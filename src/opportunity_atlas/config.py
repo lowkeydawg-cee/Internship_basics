@@ -13,6 +13,7 @@ DEFAULT_MODEL = "claude-opus-5-5"
 class Settings:
     database_path: Path = Path("var/atlas.db")
     sources_file: Path = Path("config/sources.toml")
+    profile_file: Path = Path("config/profile.toml")  # optional; gitignored (personal data)
     user_agent: str = "OpportunityAtlasBot/0.1 (+https://github.com/; contact via repo issues)"
     http_timeout_seconds: float = 15.0
     http_max_attempts: int = 3
@@ -26,6 +27,7 @@ class Settings:
         return cls(
             database_path=Path(e.get("ATLAS_DATABASE_PATH", "var/atlas.db")),
             sources_file=Path(e.get("ATLAS_SOURCES_FILE", "config/sources.toml")),
+            profile_file=Path(e.get("ATLAS_PROFILE_FILE", "config/profile.toml")),
             user_agent=e.get("ATLAS_USER_AGENT", cls.user_agent),
             http_timeout_seconds=float(e.get("ATLAS_HTTP_TIMEOUT_SECONDS", "15")),
             http_max_attempts=max(1, min(5, int(e.get("ATLAS_HTTP_MAX_ATTEMPTS", "3")))),
