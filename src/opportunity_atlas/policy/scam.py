@@ -73,10 +73,12 @@ INJECTION_PATTERNS = [
 
 @dataclass(frozen=True)
 class FetchContext:
-    """Facts from the fetch that policy needs. Supplied by the pipeline."""
+    """Facts from the fetch and the source that policy needs. Supplied by the pipeline."""
 
     cross_domain_redirect: bool = False
     final_url: str | None = None
+    # None = not an ATS board. False = an ATS board nobody has tied to the employer yet.
+    ats_board_verified: bool | None = None
 
 
 def _levenshtein(a: str, b: str) -> int:
@@ -237,6 +239,14 @@ def evaluate(
             "suspicious_redirect",
             Severity.WARN,
             f"source redirected to another domain: {fetch.final_url}",
+            Evidence.absent(page),
+        )
+    if fetch and fetch.ats_board_verified is False:
+        add(
+            "ats_board_unverified",
+            Severity.WARN,
+            "anyone can open a job board under any name; confirm the employer's own site "
+            "links to this board, then set board_verified in the registry",
             Evidence.absent(page),
         )
     if c.title.value is None:

@@ -24,6 +24,14 @@ class Frozen(BaseModel):
 class SourceKind(StrEnum):
     RSS = "rss"
     HTML = "html"
+    GREENHOUSE = "greenhouse"  # boards-api.greenhouse.io public job board JSON
+    LEVER = "lever"  # api.lever.co public postings JSON
+
+
+ATS_KINDS = frozenset({SourceKind.GREENHOUSE, SourceKind.LEVER})
+DEFAULT_ATS_TITLE_PATTERN = (
+    r"(?i)\b(intern|interns|internship|co-?op|placement|apprentice(ship)?)\b"
+)
 
 
 class OpportunityKind(StrEnum):
@@ -95,6 +103,18 @@ class Source(Frozen):
     min_interval_seconds: float = Field(default=10.0, ge=1.0)
     enabled: bool = True
     list_selector: str | None = None  # HTML adapter: CSS selector for one listing
+    # ATS boards list every role; keep only titles matching this pattern.
+    title_pattern: str | None = None
+    # Set to true by a human only after confirming the organization's own careers page
+    # links to this board. Until then every listing from it is held as uncertain.
+    board_verified: bool = False
+    board_verified_evidence: str | None = None  # URL of the page that links to the board
+
+    @model_validator(mode="after")
+    def _verified_board_needs_evidence(self) -> Self:
+        if self.board_verified and not self.board_verified_evidence:
+            raise ValueError("board_verified requires board_verified_evidence (a URL)")
+        return self
 
 
 class PolicySignal(Frozen):
@@ -143,6 +163,10 @@ class Opportunity(Frozen):
     uncertainties: tuple[str, ...] = ()
     first_seen_run_id: str
     last_seen_run_id: str
+    # JSON of matching.eligibility.EligibilityResult; None when no profile is configured.
+    eligibility_json: str | None = None
+    missing_runs: int = 0
+    closed_at: datetime | None = None
 
 
 class CrawlRunStatus(StrEnum):
@@ -164,6 +188,7 @@ class CrawlRun(BaseModel):
     created: int = 0
     updated: int = 0
     rejected: int = 0
+    closed: int = 0
     error: str | None = None
 
 
