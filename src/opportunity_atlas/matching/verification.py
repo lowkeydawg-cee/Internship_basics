@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict
 
 from opportunity_atlas.domain.models import ATS_KINDS, Opportunity, Severity, Source, SourceRole
 from opportunity_atlas.matching.crosscheck import CrossCheckResult, CrossCheckStatus
-from opportunity_atlas.net.urls import hostname, public_suffix, registrable_domain
+from opportunity_atlas.net.urls import host_matches, hostname, public_suffix, registrable_domain
 
 SOURCE_VERIFICATION_MAX_AGE_DAYS = 365
 
@@ -139,6 +139,27 @@ def verify(
         not missing,
         "missing: " + ", ".join(missing) if missing else "all quoted",
     )
+
+    dl_ev = c.deadline_text.evidence
+    if o.deadline is None:
+        add("deadline_source", "Deadline read from an official page", False, "no usable deadline")
+    else:
+        dl_host = hostname(str(dl_ev.source_url))
+        on_official = host_matches(dl_host, source.official_domains) or (
+            source.kind in ATS_KINDS and source.board_verified
+        )
+        where = (
+            "official announcement document"
+            if str(dl_ev.source_url) != str(c.source_url)
+            else "the listing page"
+        )
+        add(
+            "deadline_source",
+            "Deadline read from an official page",
+            on_official,
+            f"{o.deadline.isoformat()} from {where} on {dl_host}"
+            + (f": \u201c{dl_ev.quote[:120]}\u201d" if dl_ev.quote else ""),
+        )
 
     add(
         "cross_check",

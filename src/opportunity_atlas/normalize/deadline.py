@@ -8,6 +8,8 @@ from datetime import date
 
 from dateutil import parser as dateparser
 
+from opportunity_atlas.normalize.deadline_mentions import explicit_dates
+
 _NUMERIC = re.compile(r"^\s*(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2,4})\s*$")
 _ISO = re.compile(r"^\s*\d{4}-\d{2}-\d{2}\s*$")
 _YEAR = re.compile(r"\b(19|20)\d{2}\b")
@@ -26,6 +28,19 @@ def normalize_deadline(text: str | None) -> DeadlineResult:
     raw = text.strip()
     if _ROLLING.search(raw):
         return DeadlineResult(None, f"rolling or open-ended deadline: {raw!r}")
+    # Written-out dates ("10 January 2027", "January 10,2027", "1 to 21 October 2026")
+    # are read by strict patterns first: dateutil's fuzzy mode silently invents a year
+    # for some of them.
+    explicit = explicit_dates(raw)
+    if len(explicit) == 1:
+        _, value, problem = explicit[0]
+        if value is not None:
+            return DeadlineResult(value)
+        if problem == "impossible date":
+            return DeadlineResult(None, f"unparseable deadline: {raw!r}")
+        return DeadlineResult(None, f"{problem}: {raw!r}")
+    if len({v for _, v, _ in explicit if v}) > 1:
+        return DeadlineResult(None, f"several different dates in deadline text: {raw!r}")
     m = _NUMERIC.match(raw)
     if m and not _ISO.match(raw):
         a, b = int(m.group(1)), int(m.group(2))

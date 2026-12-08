@@ -1,0 +1,27 @@
+AMANI DEMO (fictional CV for the offline demo)
+Kigali, Rwanda | amani.demo@example.com | +250 788 000 111
+
+PROFILE
+Final-year computer science student interested in data, networks and renewable energy.
+
+EDUCATION
+Bachelor of Science in Computer Science, University of Rwanda (College of Science and Technology)
+2024 - 2028 (expected graduation 2028)
+Advanced Level Certificate, Mathematics-Physics-Computer Science, 2023
+
+EXPERIENCE
+ICT Support Volunteer, Kigali Youth Centre, 2025 - present
+- Set up Linux machines and a small Cisco network for 30 users
+- Built a Python script to track equipment loans in Excel
+
+PROJECTS
+Solar data logger: Arduino + Python dashboard showing panel output (Renewable energy club)
+
+SKILLS
+Python, SQL, Excel, Data analysis, Networking, Linux, Git, Communication
+
+LANGUAGES
+Kinyarwanda (native), English (fluent), French (basic), Swahili (basic)
+
+PERSONAL
+Nationality: Rwandan

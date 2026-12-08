@@ -7,12 +7,13 @@ decision; "approve" means "ready for manual external action": nothing is sent an
 
 from __future__ import annotations
 
+import hashlib
 import hmac
 import json
-import re
 import secrets
+import uuid
 from collections.abc import Awaitable, Callable
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from importlib import resources
 from pathlib import Path
 from typing import Annotated, Any
@@ -21,11 +22,13 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from jinja2 import Environment, PackageLoader, select_autoescape
 
-from opportunity_atlas.config import Settings
-from opportunity_atlas.documents.textract import ExtractionError, extract_text
+from opportunity_atlas.cv.confirm import build_profile, defaults_from
+from opportunity_atlas.cv.extract import ALLOWED_SUFFIXES, MAX_CV_BYTES, cv_text
+from opportunity_atlas.cv.reader import CvReading, read_cv
 from opportunity_atlas.domain.models import Opportunity, ReviewStatus
-from opportunity_atlas.domain.profile import CandidateProfile, DegreeLevel, Skill, load_profile
+from opportunity_atlas.domain.profile import CandidateProfile
 from opportunity_atlas.matching.crosscheck import CrossCheckResult
+from opportunity_atlas.matching.cv_match import match_all
 from opportunity_atlas.matching.eligibility import EligibilityResult
 from opportunity_atlas.matching.rwanda import (
     DEFAULT_FEED,
@@ -36,14 +39,7 @@ from opportunity_atlas.matching.rwanda import (
 from opportunity_atlas.matching.score import ScoreResult
 from opportunity_atlas.matching.verification import VerificationResult
 from opportunity_atlas.net.urls import UnsafeUrlError, canonicalize_url
-from opportunity_atlas.pipeline.derive import refresh_derived
-from opportunity_atlas.profile.cv_reader import suggest_profile
-from opportunity_atlas.profile.store import save_profile
-from opportunity_atlas.sources import load_registry
 from opportunity_atlas.storage.repository import SQLiteRepository
-
-MAX_CV_BYTES = 2 * 1024 * 1024
-_CODES = re.compile(r"^[A-Z]{2}$")
 
 CSP = (
     "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; "
@@ -110,41 +106,7 @@ def _snapshot(o: Opportunity, documents: list[dict[str, object]]) -> str:
     )
 
 
-def _codes(raw: str) -> tuple[str, ...]:
-    out = []
-    for part in re.split(r"[,\s;]+", raw.upper()):
-        if part:
-            if not _CODES.match(part):
-                raise ValueError(f"{part!r} is not a two-letter country code")
-            out.append(part)
-    return tuple(dict.fromkeys(out))
-
-
-def _words(raw: str) -> tuple[str, ...]:
-    return tuple(dict.fromkeys(w.strip() for w in raw.split(",") if w.strip()))
-
-
-def verification_level(v: dict[str, Any]) -> tuple[str, int, int]:
-    """high = verified against official sources; medium = official but unconfirmed or
-    cross-check pending; low = discovery lead, security findings or sources disagree."""
-    ver = v["ver"]
-    checks = list(ver.checks) if ver else []
-    passed = sum(1 for c in checks if c.passed)
-    if ver is None:
-        return "low", 0, 0
-    if ver.state.value == "verified":
-        return "high", passed, len(checks)
-    failed = {c.name for c in checks if c.passed is False}
-    if failed & {"source_authoritative", "no_security_findings", "apply_url_official"} or (
-        ver.state.value == "cross_check_required"
-    ):
-        return "low", passed, len(checks)
-    return "medium", passed, len(checks)
-
-
-def create_app(
-    db_path: Path | str, csrf_token: str | None = None, settings: Settings | None = None
-) -> FastAPI:
+def create_app(db_path: Path | str, csrf_token: str | None = None) -> FastAPI:
     token = csrf_token or secrets.token_urlsafe(32)
     env = Environment(
         loader=PackageLoader("opportunity_atlas.web", "templates"),
@@ -171,6 +133,12 @@ def create_app(
     @app.get("/")
     def root() -> RedirectResponse:
         return RedirectResponse("/review", status_code=307)
+
+    @app.get("/results")
+    @app.get("/profile")
+    def old_dashboard_links() -> RedirectResponse:
+        # Earlier pages, now part of the single CV dashboard.
+        return RedirectResponse("/dashboard", status_code=307)
 
     @app.get("/review/static.css")
     def css() -> PlainTextResponse:
@@ -234,142 +202,6 @@ def create_app(
         )
         return HTMLResponse(html)
 
-    cfg = settings or Settings.from_env()
-
-    def current_profile() -> CandidateProfile | None:
-        try:
-            return load_profile(cfg.profile_file) if cfg.profile_file.exists() else None
-        except (OSError, ValueError):
-            return None
-
-    def render_profile(**extra: Any) -> HTMLResponse:
-        html = env.get_template("profile.html").render(
-            p=current_profile(),
-            csrf=token,
-            degree_levels=[d.value for d in DegreeLevel],
-            suggestions=extra.pop("suggestions", []),
-            **extra,
-        )
-        return HTMLResponse(html)
-
-    @app.get("/profile", response_class=HTMLResponse)
-    def profile_page(saved: str | None = None) -> HTMLResponse:
-        return render_profile(saved=saved == "1")
-
-    @app.post("/profile/cv", response_class=HTMLResponse)
-    async def read_cv(
-        csrf: Annotated[str, Form()], cv: Annotated[UploadFile, File()]
-    ) -> HTMLResponse:
-        if not hmac.compare_digest(csrf, token):
-            raise HTTPException(status_code=403, detail="invalid form token")
-        data = await cv.read(MAX_CV_BYTES + 1)
-        await cv.close()
-        if len(data) > MAX_CV_BYTES:
-            return render_profile(error="That file is larger than 2 MB.")
-        if not data:
-            return render_profile(error="Choose a CV file first.")
-        try:
-            doc = extract_text(data)
-        except ExtractionError as exc:
-            return render_profile(error=f"Could not read that file: {exc}.")
-        # The CV text lives only in this request; it is never written to disk or logged.
-        return render_profile(cv=doc, suggestions=suggest_profile(doc.text))
-
-    @app.post("/profile/save")
-    async def save(request: Request) -> Response:
-        form = await request.form()
-
-        def one(name: str) -> str:
-            v = form.get(name)
-            return v.strip()[:500] if isinstance(v, str) else ""
-
-        def many(name: str) -> list[str]:
-            return [v[:500] for v in form.getlist(name) if isinstance(v, str)]
-
-        if not hmac.compare_digest(one("csrf"), token):
-            raise HTTPException(status_code=403, detail="invalid form token")
-        old = current_profile()
-        try:
-            citizenships = _codes(", ".join([one("citizenships"), *many("use_citizenships")]))
-            degree = (many("use_degree_level") or [one("degree_level")])[0]
-            fields = _words(", ".join([one("fields_of_study"), *many("use_fields_of_study")]))
-            year_raw = (many("use_graduation_year") or [one("graduation_year")])[0]
-            sponsorship = {"yes": True, "no": False}.get(one("needs_sponsorship"))
-            skills: dict[str, Skill] = {}
-            for sk in old.skills if old else ():
-                if sk.name in many("keep_skill"):
-                    skills[sk.name.lower()] = sk
-            for item in many("use_skills"):
-                name, _, evidence = item.partition("|")
-                if name.strip():
-                    skills.setdefault(
-                        name.strip().lower(), Skill(name=name.strip(), evidence=evidence or None)
-                    )
-            for name in _words(one("extra_skills")):
-                skills.setdefault(name.lower(), Skill(name=name, evidence="typed by you"))
-            profile = CandidateProfile(
-                profile_version=(old.profile_version + 1) if old else 1,
-                wanted_kinds=old.wanted_kinds
-                if old
-                else CandidateProfile.model_fields["wanted_kinds"].default,
-                degree_level=DegreeLevel(degree) if degree else None,
-                fields_of_study=fields,
-                graduation_year=int(year_raw) if year_raw else None,
-                citizenships=citizenships,
-                work_authorized_in=_codes(one("work_authorized_in")),
-                needs_sponsorship=sponsorship,
-                acceptable_countries=_codes(one("acceptable_countries")),
-                remote_ok=old.remote_ok if old else True,
-                skills=tuple(skills.values()),
-            )
-        except ValueError as exc:
-            return render_profile(error=f"Not saved: {exc}")
-        save_profile(profile, cfg.profile_file)
-        r = repo()
-        try:
-            sources = load_registry(cfg.sources_file) if cfg.sources_file.exists() else {}
-            refresh_derived(r, sources, profile, datetime.now(UTC).date())
-        finally:
-            r.close()
-        return RedirectResponse("/profile?saved=1", status_code=303)
-
-    @app.get("/results", response_class=HTMLResponse)
-    def results(show: str = "open") -> HTMLResponse:
-        r = repo()
-        try:
-            views = [view_model(o) for o in r.list_opportunities()]
-        finally:
-            r.close()
-        today = datetime.now(UTC).date()
-        rows: list[dict[str, Any]] = []
-        levels: dict[str, int] = {}
-        for v in views:
-            if not (v["relevance"] and v["relevance"].category in DEFAULT_FEED):
-                continue
-            if not v["is_primary"]:
-                continue
-            if show != "all" and v["badge"] in ("rejected", "expired", "closed"):
-                continue
-            level, passed, total = verification_level(v)
-            levels[level] = levels.get(level, 0) + 1
-            deadline = v["o"].deadline
-            rows.append(
-                {
-                    "v": v,
-                    "level": level,
-                    "passed": passed,
-                    "total": total,
-                    "days": (deadline - today).days if deadline else None,
-                }
-            )
-        rows.sort(
-            key=lambda x: (-(x["v"]["score"].total if x["v"]["score"] else -1), x["v"]["o"].title)
-        )
-        html = env.get_template("results.html").render(
-            rows=rows, levels=levels, show=show, profile=current_profile()
-        )
-        return HTMLResponse(html)
-
     @app.post("/review/{opportunity_id}/decision")
     def decide(
         opportunity_id: str,
@@ -403,7 +235,145 @@ def create_app(
             r.close()
         return RedirectResponse(f"/review/{opportunity_id}", status_code=303)
 
+    # The last upload or form problem, shown on the next dashboard view (one local user).
+    last_error = [""]
+
+    def as_of(opps: list[Opportunity]) -> date:
+        """The date the listings were last derived for (the demo is pinned to its own)."""
+        dates = [o.derived_as_of for o in opps if o.derived_as_of]
+        return max(dates) if dates else datetime.now(UTC).date()
+
+    @app.get("/dashboard", response_class=HTMLResponse)
+    def dashboard(
+        show: str = "open", scope: str = "rwanda", msg: str | None = None
+    ) -> HTMLResponse:
+        r = repo()
+        try:
+            cv = r.latest_cv()
+            opps = r.list_opportunities()
+        finally:
+            r.close()
+        reading = CvReading.model_validate_json(str(cv["reading_json"])) if cv else None
+        profile = (
+            CandidateProfile.model_validate_json(str(cv["confirmed_profile_json"]))
+            if cv and cv.get("confirmed_profile_json")
+            else None
+        )
+        results = match_all(opps, profile, as_of(opps)) if profile else []
+        summary = {
+            "open": sum(1 for x in results if x.open and x.in_default_feed),
+            "verified": sum(1 for x in results if x.open and x.verification.level == "verified"),
+            "conflict": sum(1 for x in results if x.verification.level == "conflict"),
+            "blocked": sum(1 for x in results if x.eligibility.outcome.value == "blocked"),
+            "closed": sum(1 for x in results if not x.open),
+        }
+        shown = [
+            x
+            for x in results
+            if (scope == "all" or x.in_default_feed) and (show == "all" or x.open)
+        ]
+        html = env.get_template("dashboard.html").render(
+            cv=cv,
+            reading=reading,
+            defaults=defaults_from(reading) if reading else None,
+            profile=profile,
+            results=shown,
+            total=len(results),
+            summary=summary,
+            show=show,
+            scope=scope,
+            as_of=as_of(opps),
+            csrf=token,
+            msg=(
+                f"{_DASH_MESSAGES[msg]} {last_error[0]}".strip()
+                if msg in ("upload_failed", "profile_invalid")
+                else _DASH_MESSAGES.get(msg or "")
+            ),
+            msg_key=msg,
+            accept=",".join(ALLOWED_SUFFIXES),
+            max_mb=MAX_CV_BYTES // 1_000_000,
+        )
+        return HTMLResponse(html)
+
+    @app.post("/dashboard/cv")
+    async def upload_cv(
+        file: Annotated[UploadFile, File()], csrf: Annotated[str, Form()]
+    ) -> RedirectResponse:
+        if not hmac.compare_digest(csrf, token):
+            raise HTTPException(status_code=403, detail="invalid form token")
+        data = await file.read(MAX_CV_BYTES + 1)
+        extracted = cv_text(file.filename or "", data)
+        if extracted.error or extracted.text is None:
+            last_error[0] = extracted.error or "the CV could not be read"
+            return RedirectResponse("/dashboard?msg=upload_failed", status_code=303)
+        reading = read_cv(extracted.text)
+        r = repo()
+        try:
+            r.save_cv(
+                {
+                    "id": str(uuid.uuid4()),
+                    "filename": (file.filename or "cv")[-120:],
+                    "sha256": hashlib.sha256(data).hexdigest(),
+                    "size_bytes": len(data),
+                    "text": extracted.text,
+                    "reading_json": reading.model_dump_json(),
+                }
+            )
+        finally:
+            r.close()
+        return RedirectResponse("/dashboard?msg=uploaded#read", status_code=303)
+
+    @app.post("/dashboard/profile")
+    async def confirm_profile(request: Request) -> RedirectResponse:
+        form = await request.form()
+        if not hmac.compare_digest(str(form.get("csrf", "")), token):
+            raise HTTPException(status_code=403, detail="invalid form token")
+        values: dict[str, str | list[str]] = {
+            k: [str(v) for v in form.getlist(k)] for k in ("skill", "wanted_kinds")
+        }
+        for k in (
+            "degree_level", "fields_of_study", "graduation_year", "citizenships",
+            "work_authorized_in", "needs_sponsorship", "acceptable_countries", "remote_ok",
+            "extra_skills",
+        ):  # fmt: skip
+            values[k] = str(form.get(k, ""))[:500]
+        r = repo()
+        try:
+            cv = r.latest_cv()
+            if cv is None:
+                return RedirectResponse("/dashboard?msg=no_cv", status_code=303)
+            reading = CvReading.model_validate_json(str(cv["reading_json"]))
+            profile, problem = build_profile(values, reading)
+            if profile is None:
+                last_error[0] = problem or "invalid value"
+                return RedirectResponse("/dashboard?msg=profile_invalid#read", status_code=303)
+            r.confirm_cv_profile(str(cv["id"]), profile.model_dump_json())
+        finally:
+            r.close()
+        return RedirectResponse("/dashboard?msg=confirmed#results", status_code=303)
+
+    @app.post("/dashboard/forget")
+    def forget_cv(csrf: str = Form(...)) -> RedirectResponse:
+        if not hmac.compare_digest(csrf, token):
+            raise HTTPException(status_code=403, detail="invalid form token")
+        r = repo()
+        try:
+            r.forget_cv()
+        finally:
+            r.close()
+        return RedirectResponse("/dashboard?msg=forgotten", status_code=303)
+
     return app
+
+
+_DASH_MESSAGES = dict(
+    uploaded="CV read. Check what Atlas found below, correct anything wrong, then confirm.",
+    upload_failed="The CV was not read:",
+    profile_invalid="Not saved:",
+    confirmed="Profile confirmed. Results below are matched against it.",
+    forgotten="Your CV and confirmed profile were deleted from this computer.",
+    no_cv="Upload a CV first.",
+)
 
 
 _ERRORS = {

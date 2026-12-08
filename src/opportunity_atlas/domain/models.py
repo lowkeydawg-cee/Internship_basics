@@ -134,6 +134,10 @@ class Source(Frozen):
     # nothing (e.g. HEC: scholarships for Rwandan citizens, usually abroad). Must be one of
     # the four category values; validated in sources.py.
     relevance_hint: str | None = None
+    # Follow each listing's link to the official announcement (a PDF on an official
+    # domain, inside allowed_paths) and read the deadline from it when the listing card
+    # states none. HEC posts only titles and dates; the deadline is in the PDF.
+    read_linked_documents: bool = False
 
     @model_validator(mode="after")
     def _verified_board_needs_evidence(self) -> Self:
