@@ -26,3 +26,26 @@ These are untrusted page snapshots for offline fixtures, not authoritative data.
 - **internship.rw:** a client-rendered React app; the HTML is an empty `<div id="root">` shell, so real listings need the JS API or Playwright.
 - **Redaction:** the live CSRF token in `lmis_internship_programme.html` was replaced with `REDACTED`. Other bytes are as served, so the Bytes column reflects the saved file.
 - Nothing exceeded the 5 MB limit.
+
+## HEC announcement PDFs (fetched 2026-12-08)
+
+HEC's list page has titles and posting dates only; each deadline is in the linked PDF.
+Fetched with `scripts/fetch_fixture.sh` (same user agent, 10 s apart). hec.gov.rw's
+robots.txt allows `/fileadmin/user_upload/` for `*` (checked with Python's robotparser).
+`hec_commonwealth_2026.pdf` is listed in the table above.
+
+| File | URL | HTTP | Final URL | Bytes | Fetched (UTC) |
+|---|---|---|---|---|---|
+| hec_e_just_ticad9.pdf | https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/African_Scholarships_for_STI__1_.pdf | 200 | https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/African_Scholarships_for_STI__1_.pdf | 4474294 | 2026-12-08T06:51:11Z |
+| hec_mauritius_mass_2027.pdf | https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/2027_EDITION_OF_THE_MAURITIUS-AFRICA_SCHOLARSHIP_SCHEME__MASS_.pdf | 200 | https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/2027_EDITION_OF_THE_MAURITIUS-AFRICA_SCHOLARSHIP_SCHEME__MASS_.pdf | 193745 | 2026-12-08T06:51:25Z |
+| hec_china_2027.pdf | https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/China__Scholarship_2027__2028.pdf | 200 | https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/China__Scholarship_2027__2028.pdf | 1301201 | 2026-12-08T06:51:36Z |
+| hec_inguzanyo_rp_ur_2026.pdf | https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/Gusaba_inguzanyo_yo_kwiga_muri_RP_na_UR_2026-2027__1_.pdf | 200 | https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/Gusaba_inguzanyo_yo_kwiga_muri_RP_na_UR_2026-2027__1_.pdf | 244589 | 2026-12-08T06:51:47Z |
+| hec_study_loan_jan_2027.pdf | https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/CALL_FOR_APPLICATIONS_FOR_GOVERNMENT_STUDY_LOAN_-_JANUARY_2027_INTAKE.pdf | 200 | https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/CALL_FOR_APPLICATIONS_FOR_GOVERNMENT_STUDY_LOAN_-_JANUARY_2027_INTAKE.pdf | 251907 | 2026-12-08T06:51:58Z |
+| hec_algeria.pdf | https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/PEOPLE_S_DEMOCRATIC_REPUBLIC_OF_ALGERIA_-_RWANDA_GOVERNMENT.pdf | 200 | https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/PEOPLE_S_DEMOCRATIC_REPUBLIC_OF_ALGERIA_-_RWANDA_GOVERNMENT.pdf | 265982 | 2026-12-08T06:52:08Z |
+| hec_jica.pdf | https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/JICA-RWANDA_GOVERNMENT_SCHOLRSHIPS.pdf | 200 | https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/JICA-RWANDA_GOVERNMENT_SCHOLRSHIPS.pdf | 3683544 | 2026-12-08T06:52:20Z |
+| hec_kent_state_2026.pdf | https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/Call__for__Application_Kent_State_University_September_2026.pdf | 200 | https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/Call__for__Application_Kent_State_University_September_2026.pdf | 373915 | 2026-12-08T06:52:34Z |
+| hec_morocco.pdf | https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/KINGDOM_OF_MOROCCO_-__GOVERNMENT_OF_RWANDA_SCHOLARSHIPS.pdf | 200 | https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/KINGDOM_OF_MOROCCO_-__GOVERNMENT_OF_RWANDA_SCHOLARSHIPS.pdf | 333068 | 2026-12-08T06:52:45Z |
+
+- `hec_china_2027.pdf` and `hec_jica.pdf` are scanned images with no text layer, so no
+  deadline can be read from them; Atlas says so instead of guessing.
+- `hec_e_just_ticad9.pdf` (4.5 MB) is under the 5 MB fixture limit.

@@ -31,12 +31,13 @@ from opportunity_atlas.net.urls import path_allowed
 from opportunity_atlas.normalize.deadline import normalize_deadline
 from opportunity_atlas.normalize.dedup import canonical_apply_url, fingerprint
 from opportunity_atlas.observability import get_logger
+from opportunity_atlas.pipeline.enrich import enrich_candidates
 from opportunity_atlas.policy.scam import FetchContext, evaluate
 from opportunity_atlas.storage.repository import Repository
 
 
 class Fetcher(Protocol):
-    def get(self, url: str, min_interval: float = ...) -> FetchResult: ...
+    def get(self, url: str, min_interval: float = ..., max_bytes: int = ...) -> FetchResult: ...
 
 
 def parse(source: Source, result: FetchResult) -> list[ListingCandidate]:
@@ -62,9 +63,11 @@ def build_opportunity(
     today: date,
     fetch: FetchContext,
     profile: CandidateProfile | None = None,
+    document_notes: tuple[str, ...] = (),
+    document_suspicious: bool = False,
 ) -> Opportunity:
     dl = normalize_deadline(c.deadline_text.value)
-    uncertainties: list[str] = []
+    uncertainties: list[str] = list(document_notes)
     if dl.uncertainty:
         uncertainties.append(dl.uncertainty)
     url = canonical_apply_url(c)
@@ -76,7 +79,9 @@ def build_opportunity(
         uncertainties.append(f"{s.code}: {s.detail}")
     relevance = classify_relevance(c, source)
     status = decision.status
-    if status is ReviewStatus.NEEDS_REVIEW and (dl.uncertainty or url is None):
+    if status is ReviewStatus.NEEDS_REVIEW and (
+        dl.uncertainty or url is None or document_suspicious
+    ):
         # Uncertainty is preserved, never smoothed into a confident record.
         status = ReviewStatus.UNCERTAIN
     return Opportunity(
@@ -131,8 +136,10 @@ def run_discovery(
             source.role is SourceRole.DISCOVERY_LEAD,
             registry_domains,
         )
-        for c in candidates:
-            opp = build_opportunity(c, source, run.id, today, ctx, profile)
+        for e in enrich_candidates(candidates, source, fetcher):
+            opp = build_opportunity(
+                e.candidate, source, run.id, today, ctx, profile, e.notes, e.suspicious
+            )
             created = repo.upsert_opportunity(opp)
             run.created += int(created)
             run.updated += int(not created)

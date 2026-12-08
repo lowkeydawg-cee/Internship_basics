@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block title %}CV dashboard · Opportunity Atlas{% endblock %}
+{% macro mark(m) -%}<span class="mark m-{{ m }}">{{ {"pass": "✓", "warn": "!", "fail": "✗", "info": "i"}[m] }}</span>{%- endmacro %}
+{% block content %}
+<ol class="steps">
+  <li class="{{ 'done' if cv else 'now' }}"><a href="#upload">1 · Upload CV</a></li>
+  <li class="{{ 'done' if profile else ('now' if cv else '') }}"><a href="#read">2 · What Atlas read</a></li>
+  <li class="{{ 'now' if profile else '' }}"><a href="#results">3 · Reasoning and results</a></li>
+  <li class="{{ 'now' if profile else '' }}"><a href="#how-verified">4 · How verified</a></li>
+</ol>
+{% if msg %}<div class="banner {{ 'notice' if msg_key in ('uploaded', 'confirmed', 'forgotten') else '' }}">{{ msg }}</div>{% endif %}
+
+<section class="card" id="upload"><h2>1 · Upload your CV</h2>
+<p class="muted">Read on this computer only. Nothing is uploaded to any website, emailed or sent to an AI model. E-mail addresses, phone numbers and ID numbers are removed before the text is stored. A new upload replaces the old one.</p>
+<form class="upload" method="post" action="/dashboard/cv" enctype="multipart/form-data">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="file" name="file" accept="{{ accept }}" required>
+  <button class="primary">Read my CV</button>
+  <span class="muted">PDF (with text, not a scan), DOCX or TXT, up to {{ max_mb }} MB.</span>
+</form>
+{% if cv %}<p class="muted">Current CV: <span class="quote">{{ cv.filename }}</span> · {{ (cv.size_bytes / 1024)|round(0)|int }} KB · uploaded {{ cv.uploaded_at[:16]|replace("T", " ") }} UTC · SHA-256 <span class="quote">{{ cv.sha256[:16] }}…</span></p>
+<form method="post" action="/dashboard/forget"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Delete my CV from this computer</button></form>{% endif %}
+</section>
+
+{% if reading %}
+<section class="card" id="read"><h2>2 · What Atlas read from your CV</h2>
+<p class="muted">Every suggestion below comes from a pattern you can check against the quoted CV line ({{ reading.version }}, no AI model). Nothing is used until you confirm it. Atlas never guesses citizenship from an address.</p>
+{% for w in reading.warnings %}<div class="banner">{{ w }}</div>{% endfor %}
+<table><thead><tr><th>Field</th><th>Suggested value</th><th>How sure</th><th>From this CV line</th><th>Why</th></tr></thead><tbody>
+{% for f in reading.facts %}<tr>
+  <td>{{ f.field|replace("_", " ") }}</td>
+  <td>{{ f.value if f.value is not none else "—" }}</td>
+  <td><span class="conf c-{{ f.confidence.value }}">{{ f.confidence.value|replace("_", " ") }}</span></td>
+  <td>{% if f.quote %}<span class="quote">{{ f.quote }}</span>{% else %}<span class="muted">none</span>{% endif %}</td>
+  <td class="muted">{{ f.reason }}</td>
+</tr>{% endfor %}
+</tbody></table>
+<details><summary>Full text as read ({{ reading.lines_read }} lines, contact details removed)</summary><pre>{{ cv.text }}</pre></details>
+
+<h3>Confirm your profile</h3>
+<p class="muted">Correct anything wrong. Only what you submit here is used for matching. Country codes are two letters (RW, KE, UG, GB, US…).</p>
+<form class="profile" method="post" action="/dashboard/profile">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% set p = profile %}
+  <label>Highest qualification (held or in progress)
+    <select name="degree_level">
+      {% set cur = p.degree_level.value if p and p.degree_level else defaults.degree_level %}
+      <option value="" {{ 'selected' if not cur }}>not stated</option>
+      {% for v in ["high_school", "associate", "bachelor", "master", "phd"] %}<option value="{{ v }}" {{ 'selected' if cur == v }}>{{ v|replace("_", " ") }}</option>{% endfor %}
+    </select></label>
+  <label>Field(s) of study <span class="muted">(separate with ;)</span>
+    <input type="text" name="fields_of_study" maxlength="300" value="{{ p.fields_of_study|join('; ') if p else defaults.fields_of_study }}"></label>
+  <label>Graduation year (or expected)
+    <input type="text" name="graduation_year" inputmode="numeric" maxlength="4" value="{{ p.graduation_year if p and p.graduation_year else defaults.graduation_year }}"></label>
+  <label>Citizenship(s)
+    <input type="text" name="citizenships" maxlength="60" value="{{ p.citizenships|join(', ') if p else defaults.citizenships }}"></label>
+  <label>Countries you may already work in without a visa
+    <input type="text" name="work_authorized_in" maxlength="60" value="{{ p.work_authorized_in|join(', ') if p else '' }}"></label>
+  <label>Countries you would study or work in
+    <input type="text" name="acceptable_countries" maxlength="120" value="{{ p.acceptable_countries|join(', ') if p else '' }}"></label>
+  <label>Would you need visa sponsorship abroad?
+    <select name="needs_sponsorship">
+      {% set sp = none if not p else p.needs_sponsorship %}
+      <option value="" {{ 'selected' if sp is none }}>not stated</option>
+      <option value="yes" {{ 'selected' if sp is true }}>yes</option>
+      <option value="no" {{ 'selected' if sp is false }}>no</option>
+    </select></label>
+  <fieldset><legend>Looking for</legend>
+    {% set kinds = p.wanted_kinds|map(attribute="value")|list if p else ["internship", "scholarship"] %}
+    {% for k in ["internship", "scholarship"] %}<label class="inline"><input type="checkbox" name="wanted_kinds" value="{{ k }}" {{ 'checked' if k in kinds }}> {{ k }}s</label>{% endfor %}
+  </fieldset>
+  <fieldset><legend>Skills found on your CV <span class="muted">(untick any that are wrong)</span></legend>
+    {% set mine = p.skills|map(attribute="name")|list if p else defaults.skills|map("first")|list %}
+    {% for name, quote in defaults.skills %}<label class="inline" title="{{ quote }}"><input type="checkbox" name="skill" value="{{ name }}" {{ 'checked' if name in mine }}> {{ name }}</label>{% else %}<span class="muted">none found</span>{% endfor %}
+  </fieldset>
+  <label>Other skills <span class="muted">(comma separated)</span>
+    <input type="text" name="extra_skills" maxlength="300" value="{{ p.skills|selectattr('evidence', 'equalto', 'added by you on the dashboard')|map(attribute='name')|join(', ') if p else '' }}"></label>
+  <input type="hidden" name="remote_ok" value="yes">
+  <div><button class="primary">{{ 'Update profile' if profile else 'Confirm profile' }}</button>{% if profile %} <span class="pass">confirmed {{ cv.confirmed_at[:16]|replace("T", " ") }} UTC</span>{% endif %}</div>
+</form>
+</section>
+{% endif %}
+
+{% if profile %}
+<section class="card" id="results"><h2>3 · Reasoning and results</h2>
+<p class="muted">Matched against your confirmed profile, as of {{ as_of }}. Ranked: open listings first, then by the explainable score, then by how many of your skills the listing names. A high score is a reason to read the official call, not a decision.</p>
+<div class="tiles">
+  <div class="tile"><b>{{ summary.open }}</b><span>open in the Rwanda feed</span></div>
+  <div class="tile ok"><b>{{ summary.verified }}</b><span>open and fully verified</span></div>
+  <div class="tile warn"><b>{{ summary.conflict }}</b><span>sources disagree</span></div>
+  <div class="tile bad"><b>{{ summary.blocked }}</b><span>a rule blocks you</span></div>
+  <div class="tile muted"><b>{{ summary.closed }}</b><span>closed, expired or rejected</span></div>
+</div>
+<div class="filters">
+  <span>Show:
+    {% if show == "all" %}<a href="/dashboard?show=open&amp;scope={{ scope }}#results">open only</a> · <strong>everything</strong>{% else %}<strong>open only</strong> · <a href="/dashboard?show=all&amp;scope={{ scope }}#results">everything (incl. expired, closed, rejected)</a>{% endif %}</span>
+  <span>Scope:
+    {% if scope == "all" %}<a href="/dashboard?show={{ show }}&amp;scope=rwanda#results">Rwanda feed</a> · <strong>include general international</strong>{% else %}<strong>Rwanda feed</strong> · <a href="/dashboard?show={{ show }}&amp;scope=all#results">include general international</a>{% endif %}</span>
+</div>
+{% for r in results %}
+<article class="result {{ 'closed' if not r.open }}">
+  <div class="result-head">
+    <div class="scorebox"><b>{{ r.score.total }}</b><span>/100</span></div>
+    <div class="result-title">
+      <a href="/review/{{ r.opportunity_id|urlencode }}">{{ r.title }}</a>
+      <div class="muted">{{ r.organization or "organization not stated" }} · {{ r.relevance }} · {{ r.source_id }}</div>
+      <div class="chips">
+        <span class="badge v-{{ r.verification.level }}">{{ r.verification.label }}</span>
+        {% if r.deadline %}<span class="badge {{ 'fail' if r.days_left is not none and r.days_left < 0 else ('warn' if r.days_left is not none and r.days_left <= 14 else 'pass') }}">{% if r.days_left is not none and r.days_left < 0 %}deadline passed {{ r.deadline }}{% else %}{{ r.days_left }} days left · {{ r.deadline }}{% endif %}</span>{% else %}<span class="badge warn">deadline unknown</span>{% endif %}
+        <span class="badge {{ {'blocked': 'fail', 'unclear': 'warn'}.get(r.eligibility.outcome.value, 'pass') }}">eligibility: {{ r.eligibility.outcome.value|replace("_", " ") }}</span>
+        {% for t in r.overlap %}<span class="badge info">{{ t }}</span>{% endfor %}
+      </div>
+    </div>
+  </div>
+  <details><summary>Why this result ({{ r.steps|length }} steps) · score {{ r.score.recommendation.value|replace("_", " ") }}</summary>
+    <table class="reasoning"><tbody>
+    {% for s in r.steps %}<tr><td>{{ mark(s.mark.value) }}</td><td>{{ s.name }}</td><td>{{ s.text }}{% if s.quote %}<br><span class="quote">“{{ s.quote }}”</span>{% endif %}</td></tr>{% endfor %}
+    </tbody></table>
+    {% if r.score.components %}<p class="muted">Score: {% for c in r.score.components %}{{ c.name|replace("_", " ") }} {{ c.points }}/{{ c.max_points }}{% if not loop.last %} · {% endif %}{% endfor %}. {{ r.score.recommendation_reason }}</p>{% endif %}
+    {% if r.verification.deadline_source %}<p class="muted">Deadline source: {{ r.verification.deadline_source }}</p>{% endif %}
+  </details>
+</article>
+{% else %}
+<p class="muted">No listings in this view. {% if total == 0 %}Run <span class="quote">uv run atlas seed-demo</span> to load the listings.{% else %}Try “everything” or “include general international”.{% endif %}</p>
+{% endfor %}
+</section>
+
+<section class="card" id="how-verified"><h2>4 · How verified is the information?</h2>
+<p class="muted">Each result above carries one of these levels. The checks themselves are listed on each listing's review page.</p>
+<table><thead><tr><th>Level</th><th>What it means</th></tr></thead><tbody>
+<tr><td><span class="badge v-verified">Verified</span></td><td>Every check passed: the organization's own official source, checked by a person within a year; the apply link on the official domain (Public Suffix List) over HTTPS; no security findings; title, link and deadline quoted; deadline read from an official page or announcement PDF; no disagreement with a second official source.</td></tr>
+<tr><td><span class="badge v-partial">Partly verified</span></td><td>Some checks could not pass, most often because the deadline is not stated or the announcement is a scanned PDF. The failed checks are named in the reasoning.</td></tr>
+<tr><td><span class="badge v-conflict">Sources disagree</span></td><td>Two official sources state different deadlines, eligibility, funding, fees or links. No confident recommendation until you check both yourself.</td></tr>
+<tr><td><span class="badge v-rejected">Failed security checks</span></td><td>Fee requests, lookalike domains, credential requests or similar scam signals. Do not use.</td></tr>
+<tr><td><span class="badge v-closed">Closed</span></td><td>No longer on the official page.</td></tr>
+</tbody></table>
+</section>
+{% elif reading %}
+<section class="card" id="results"><h2>3 · Reasoning and results</h2><p class="muted">Confirm your profile above to see matched results with their reasoning.</p></section>
+{% endif %}
+{% endblock %}

@@ -77,7 +77,7 @@ def test_fetch_failure_is_recorded_and_recoverable(
     rss_source: Source, repo: SQLiteRepository
 ) -> None:
     class Down:
-        def get(self, url: str, min_interval: float = 0) -> FetchResult:
+        def get(self, url: str, min_interval: float = 0, max_bytes: int = 0) -> FetchResult:
             raise FetchError("connection refused")
 
     run = run_discovery(rss_source, Down(), repo, TODAY)
@@ -96,9 +96,21 @@ def test_malformed_feed_fails_run_not_process(rss_source: Source, repo: SQLiteRe
 
 def test_migrations_reversible() -> None:
     conn = sqlite3.connect(":memory:")
-    both = ["0001_init", "0002_eligibility_and_closing", "0003_rwanda_trust_review"]
+    both = [
+        "0001_init",
+        "0002_eligibility_and_closing",
+        "0003_rwanda_trust_review",
+        "0004_cv_dashboard",
+    ]
     assert migrate.upgrade(conn) == both
     assert migrate.upgrade(conn) == []
+
+    def tables() -> set[str]:
+        return {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+
+    assert "cv_uploads" in tables()
+    assert migrate.downgrade(conn) == ["0004_cv_dashboard"]
+    assert "cv_uploads" not in tables()
 
     def cols() -> set[str]:
         return {r[1] for r in conn.execute("PRAGMA table_info(opportunities)")}
@@ -111,8 +123,7 @@ def test_migrations_reversible() -> None:
     assert "closed_at" not in cols()
     assert "title" in cols()
     assert migrate.downgrade(conn) == ["0001_init"]
-    tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-    assert tables == {"schema_migrations"}
+    assert tables() == {"schema_migrations"}
     assert migrate.upgrade(conn) == both
 
 
