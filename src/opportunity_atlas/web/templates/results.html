@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}My results · Opportunity Atlas{% endblock %}
+{% block content %}
+<div class="filters">
+  {% if profile %}<span>Matched against your profile (version {{ profile.profile_version }}). <a href="/profile">Edit profile or read your CV</a></span>
+  {% else %}<span class="banner notice">No profile yet, so eligibility is "no profile". <a href="/profile">Read your CV and confirm your facts</a> to get personal results.</span>{% endif %}
+  <span>{% if show == "all" %}<a href="/results">Hide closed, expired and rejected</a>{% else %}<a href="/results?show=all">Show closed, expired and rejected too</a>{% endif %}</span>
+</div>
+<p class="counts">{% for k, n in levels|dictsort %}<span class="level level-{{ k }}">{{ k }} verification: {{ n }}</span> {% endfor %}</p>
+{% for r in rows %}
+<section class="card result">
+  <h2><a href="/review/{{ r.v.o.id|urlencode }}">{{ r.v.o.title }}</a> <span class="badge b-{{ r.v.badge }}">{{ r.v.badge|replace("_", " ") }}</span></h2>
+  <div class="meta">{{ r.v.o.organization or "organization not stated" }} · {{ r.v.relevance_label }} · deadline {{ r.v.o.deadline or "unknown" }}{% if r.days is not none and r.days >= 0 %} ({{ r.days }} days left){% endif %}</div>
+  <div class="grid2">
+    <div>
+      <strong>Result:</strong> {% if r.v.score %}<progress value="{{ r.v.score.total }}" max="100"></progress> {{ r.v.score.total }}/100 · {{ r.v.score.recommendation.value|replace("_", " ") }}{% endif %}
+      <p class="muted">{{ r.v.score.recommendation_reason if r.v.score else "" }}</p>
+      <strong>Reasoning</strong>
+      <ul class="why">
+        {% if r.v.relevance %}<li>Rwanda: {{ r.v.relevance.note }}{% if r.v.relevance.quote %} <span class="quote">{{ r.v.relevance.quote[:140] }}</span>{% endif %}</li>{% endif %}
+        {% if r.v.elig %}<li>Eligibility: <strong>{{ r.v.elig.outcome.value|replace("_", " ") }}</strong>{% for f in r.v.elig.findings %}<br><span class="{{ 'fail' if f.outcome.value == 'blocked' else 'warn' if f.outcome.value == 'unclear' else 'pass' }}">{{ f.rule|replace("_", " ") }}</span>: {{ f.detail }}{% endfor %}</li>{% else %}<li>Eligibility: not checked (no profile)</li>{% endif %}
+        {% if r.v.score %}{% for c in r.v.score.components %}<li>{{ c.name|replace("_", " ") }}: {{ c.points }}/{{ c.max_points }}, {{ c.reason }}</li>{% endfor %}{% endif %}
+      </ul>
+    </div>
+    <div>
+      <strong>How verified:</strong> <span class="level level-{{ r.level }}">{{ r.level }}</span> · {{ r.passed }}/{{ r.total }} checks passed
+      <ul class="how">
+        {% if r.v.ver %}{% for c in r.v.ver.checks %}<li><span class="{{ 'pass' if c.passed else 'fail' if c.passed == false else 'na' }}">{{ "✓" if c.passed else "✗" if c.passed == false else "–" }}</span> {{ c.label }}{% if c.passed != true %}: <span class="muted">{{ c.detail }}</span>{% endif %}</li>{% endfor %}{% endif %}
+        <li>Cross-check: {{ r.v.cross.status.value|replace("_", " ") if r.v.cross else "not run" }}</li>
+        <li>Deadline evidence: {% if r.v.c.deadline_text.value %}<span class="quote">{{ r.v.c.deadline_text.evidence.quote[:160] if r.v.c.deadline_text.evidence.quote else r.v.c.deadline_text.value }}</span> from {{ r.v.c.deadline_text.evidence.source_url }}{% else %}none found{% endif %}</li>
+      </ul>
+    </div>
+  </div>
+</section>
+{% else %}
+<p class="muted">No listings yet. Run <span class="quote">atlas seed-demo</span> or <span class="quote">atlas discover</span>.</p>
+{% endfor %}
+{% endblock %}

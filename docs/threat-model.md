@@ -50,6 +50,10 @@ Method: assets, trust boundaries, threats (STRIDE-ish), mitigations, and residua
 | T27 | Approval later disputed or record changed after approval | Each decision stores the full snapshot the human saw and its SHA-256 | `test_approval_logs_snapshot_hash` |
 | T28 | Crawling paths a site forbids with wildcard robots rules | `RobotsRules` (RFC 9309 wildcards and `$`), replacing the standard-library parser that ignored them | `test_net_policy.py::test_robots_*`, `test_real_sources.py::test_robots_files_allow_our_paths` |
 | T29 | Secrets inside saved page snapshots | Live tokens (e.g. a CSRF token in the LMIS page) are replaced with `REDACTED` before committing | `test_snapshots_carry_no_live_tokens` |
+| T30 | Hostile PDF or Word file (zip bomb, XML entities, encrypted, malformed, huge) | `textract`: content sniffing not file names, 5 MB cap, 30-page cap, 10 MB unpacked XML cap, defusedxml, encrypted PDFs refused, every parser error becomes a refusal | `test_documents.py` |
+| T31 | A linked "official" PDF that redirects off-site or outside allowed paths | Enrichment only fetches PDFs on the source's official domain and allowed paths, and rechecks the final URL after redirects | `test_redirect_off_official_site_is_refused`, `test_off_domain_pdf_links_are_never_fetched` |
+| T32 | CV personal data leaking | CV read in memory only, never stored, logged or sent; profile file chmod 600 and gitignored; upload needs the CSRF token; page binds to 127.0.0.1 | `test_profile_dashboard.py` |
+| T33 | Text in a CV or PDF trying to steer the tool ("ignore previous instructions") | Readers are regexes, not a model, so text cannot give instructions; every suggestion needs a human tick | `test_cv_prompt_injection_text_is_just_text` |
 
 ## Residual risks (honest list)
 * Regex policy has false negatives: a well-written scam with no fee language on an
@@ -70,3 +74,4 @@ Method: assets, trust boundaries, threats (STRIDE-ish), mitigations, and residua
 * Eligibility regexes miss unusual phrasing and non-English listings.
 * A compromised curated source would be trusted for organization name.
 * No authenticated Postgres deployment exists yet, so DB access control is untested.
+* The CV and PDF readers are English regexes. Scanned (image-only) PDFs give no text; there is no OCR.

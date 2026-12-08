@@ -234,6 +234,43 @@ class SQLiteRepository:
                 ),
             )
 
+    def update_from_document(
+        self,
+        opportunity_id: str,
+        *,
+        candidate_json: str,
+        deadline: date | None,
+        status: ReviewStatus,
+        uncertainties: tuple[str, ...],
+    ) -> None:
+        """Store a fact read from an official linked document (e.g. a PDF deadline).
+
+        Never sets APPROVED and never touches a row a human already approved.
+        """
+        if status is ReviewStatus.APPROVED:
+            raise ValueError("only record_review can approve")
+        with self.conn:
+            self.conn.execute(
+                """UPDATE opportunities SET candidate_json=?, deadline=?, status=?,
+                   uncertainties_json=?, updated_at=? WHERE id=? AND status != ?""",
+                (
+                    candidate_json,
+                    deadline.isoformat() if deadline else None,
+                    status.value,
+                    json.dumps(list(uncertainties)),
+                    _now(),
+                    opportunity_id,
+                    ReviewStatus.APPROVED.value,
+                ),
+            )
+
+    def update_eligibility(self, opportunity_id: str, eligibility_json: str | None) -> None:
+        with self.conn:
+            self.conn.execute(
+                "UPDATE opportunities SET eligibility_json=? WHERE id=?",
+                (eligibility_json, opportunity_id),
+            )
+
     def update_relevance(self, opportunity_id: str, category: str, relevance_json: str) -> None:
         """Backfill a Rwanda relevance decision (rows stored before migration 0003)."""
         with self.conn:
