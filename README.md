@@ -41,7 +41,7 @@ uv run atlas list                          # Rwanda feed (first three categories
 uv run atlas list --include-international  # everything
 
 # 4. Open the review page (binds to 127.0.0.1 only; works with no internet)
-uv run atlas serve        # then open http://127.0.0.1:8765/results (dashboard) or /review
+uv run atlas serve        # then open http://127.0.0.1:8765/dashboard (or /review)
 
 # 5. Or record a decision from the shell (the only way a listing becomes "approved")
 uv run atlas review <opportunity-id> approve --actor you --note "checked the official page"
@@ -87,7 +87,7 @@ work offline:
 
 | Source | What you get | Rwanda relevance | Notes |
 |---|---|---|---|
-| HEC scholarships (hec.gov.rw) | 10 announcements, each linking to an official PDF | Rwandan-eligible abroad; study loans are Rwanda-based | Deadlines are inside the PDFs, so listings stay `uncertain` until PDF reading is built |
+| HEC scholarships (hec.gov.rw) | 10 announcements, each linking to an official PDF | Rwandan-eligible abroad; study loans are Rwanda-based | Deadlines are read from each linked PDF (8 of 10; China and JICA are scanned images and say so). As of 2026-12-07 two are open: E-JUST TICAD9 (10 Jan 2027) and Mauritius–Africa MASS (22 Feb 2027) |
 | UR Mastercard Foundation Scholars (mcfsprecruitment.ur.ac.rw) | Postgraduate and undergraduate intakes | Rwanda-based | Both 2026/27 windows ended (25 Aug, 12 Oct), so both show `expired` |
 | National Professional Internship Programme (lmis.ippis.rw) | The programme: Rwandan graduates within 1 year, 6 months, Frw 50,000/month | Rwanda-based | The page links to `http://www.rdb.rw/` without HTTPS, flagged; internship.rw needs a browser and is not crawled yet |
 
@@ -109,30 +109,41 @@ request per 30 s per host, robots.txt enforced including `*` and `$` wildcards).
 * **Database from an older version:** `seed-demo` now upgrades it and gives old rows a Rwanda
   decision. To start clean, delete `var/atlas.db`.
 
-## Dashboard: your CV, results and how verified they are
+## Deadlines from official announcements
 
-`atlas serve` opens three pages on 127.0.0.1 (no internet needed):
+Some sources (HEC) post only titles and dates; the deadline is in the linked PDF. With
+`read_linked_documents = true` in `config/sources.toml`, Atlas follows a listing's link
+only when it is HTTPS, on one of the source's official domains and inside its
+`allowed_paths`, through the same robots.txt, rate-limit and SSRF checks as the page.
+The PDF is read with hard limits (5 MB, 12 pages) and its deadline is kept with the
+exact text it came from. It handles table layouts ("HECMIS deadline" over "20 October
+2026"), ranges ("from 1 to 21 October 2026"), English, French and Kinyarwanda months and
+phrases ("kugeza ku ya 14/11/2026"). It never guesses day/month order or a missing year;
+several different deadlines mean the earliest is used and all are listed. Text in a PDF
+aimed at an AI holds the listing for review; a fee in an official call is shown as a
+fact to check. The verification check "Deadline read from an official page" shows where
+each deadline came from.
 
-* **My profile & CV** (`/profile`): upload a PDF, Word (.docx) or text CV. It is read in
-  memory on your computer, never stored, logged, or sent to any website or AI. The page
-  suggests citizenship, degree, field of study, graduation year and skills, each with the
-  CV line it came from. Tick what is right, fix the rest, and press Save. Work
-  authorization and visa sponsorship are never guessed; you type them. Saving writes
-  `config/profile.toml` (owner-only permissions) and recomputes eligibility and scores.
-* **My results** (`/results`): the Rwanda feed ranked by score. Each card shows the result
-  (score and recommendation), the reasoning (Rwanda relevance with its quote, eligibility
-  findings against your profile, score parts), and how verified it is: high, medium or
-  low, the checks passed, the cross-check status, and where the deadline came from.
-* **Review all** (`/review`): the full evidence page and the approve/reject form.
+## The CV dashboard
 
-## Deadlines inside official PDFs
+Open `http://127.0.0.1:8765/dashboard` (same server as `/review`).
 
-Some sources (HEC) put the deadline only inside a linked PDF. After each crawl, PDFs on the
-source's own official site are read and a date is taken only from a line that says
-"deadline", "closing date", "on or before" and similar. The PDF link and quoted line are
-stored as the evidence; a past deadline marks the listing expired. The offline demo has one
-saved HEC PDF (Commonwealth Scholarships, deadline 20 October 2026); a live
-`uv run atlas discover` reads the others.
+1. **Upload** a CV (PDF with text, DOCX or TXT, up to 5 MB). It is read on this computer
+   and stored only in the local database; e-mail addresses, phone numbers and ID numbers
+   are removed first. "Delete my CV" removes it. Try `demo/cv/demo_cv.txt` (fictional).
+2. **What Atlas read**: each suggested fact (degree, field, graduation year,
+   citizenship, skills, languages) with the CV line it came from and how sure the match
+   is. There is no AI model: these are patterns you can check. Citizenship is never
+   guessed from an address. Nothing is used until you confirm or correct it.
+3. **Reasoning and results**: every listing ranked for your confirmed profile, open ones
+   first. "Why this result" shows each step: Rwanda relevance, status, deadline (with the
+   quoted source), each eligibility rule, which of your skills the listing names, and
+   the score breakdown.
+4. **How verified**: each result is *Verified* (every check passed), *Partly verified*
+   (the failed checks are named), *Sources disagree*, *Failed security checks* or
+   *Closed*.
+
+Like `/review`, the dashboard applies, emails and uploads nothing anywhere.
 
 ## The review page
 
@@ -201,4 +212,7 @@ than trying to get around them.
   yet fetch a separate official confirmation page per listing.
 * Rwanda relevance uses English keyword rules; Kinyarwanda and French listings may fall
   to "General international" and need a human look.
+* Scanned PDFs (no text layer) are not OCR'd; their deadline must be read by a person.
+* Eligibility rules read the listing text, not yet the eligibility section of a linked PDF.
+* The CV reader is pattern-based; unusual CV layouts need corrections on the confirm form.
 * SQLite only; the Postgres/Supabase repository is not written yet.

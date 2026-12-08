@@ -28,7 +28,6 @@ from opportunity_atlas.net.urls import registrable_domain
 from opportunity_atlas.observability import configure
 from opportunity_atlas.pipeline.derive import refresh_derived
 from opportunity_atlas.pipeline.discover import Fetcher, run_discovery
-from opportunity_atlas.pipeline.enrich import enrich_document_deadlines
 from opportunity_atlas.sources import load_registry
 from opportunity_atlas.storage import migrate
 from opportunity_atlas.storage.repository import SQLiteRepository
@@ -54,12 +53,13 @@ class FixtureFetcher:
         with path.open("rb") as fh:
             return cls.from_mapping(tomllib.load(fh), root)
 
-    def get(self, url: str, min_interval: float = 0.0) -> FetchResult:
+    def get(self, url: str, min_interval: float = 0.0, max_bytes: int = 0) -> FetchResult:
         if url not in self.mapping:
             raise FetchError(f"no fixture for {url}")
         raw = self.mapping[url].read_bytes()
-        kind = "application/pdf" if raw.startswith(b"%PDF-") else "text/plain"
-        return FetchResult(url, url, 200, raw.decode("utf-8", errors="replace"), kind, content=raw)
+        kind = "application/pdf" if raw[:5] == b"%PDF-" else "text/plain"
+        text = "" if kind == "application/pdf" else raw.decode("utf-8", errors="replace")
+        return FetchResult(url, url, 200, text, kind, content=raw)
 
 
 def registry_domains(sources: dict[str, Source]) -> tuple[str, ...]:
@@ -98,8 +98,6 @@ def _crawl(
         )
         failed += int(run.status.value == "failed")
         print(run.model_dump_json())
-    docs = enrich_document_deadlines(repo, sources, fetcher, as_of)
-    print(json.dumps({"documents": docs.__dict__}))
     stats = refresh_derived(repo, sources, profile, as_of)
     print(json.dumps({"derived": stats.__dict__}))
     return failed
@@ -295,13 +293,11 @@ def _cmd_serve(args: argparse.Namespace, s: Settings) -> int:
         return 2
     shown = f"[{host}]" if ":" in host else host
     print(
-        f"Dashboard: http://{shown}:{args.port}/results  "
-        f"(review: /review, CV and profile: /profile; press Ctrl+C to stop)",
+        f"Dashboard: http://{shown}:{args.port}/dashboard  "
+        f"(review page: /review; press Ctrl+C to stop)",
         flush=True,
     )
-    uvicorn.run(
-        create_app(s.database_path, settings=s), host=host, port=args.port, log_level="warning"
-    )
+    uvicorn.run(create_app(s.database_path), host=host, port=args.port, log_level="warning")
     return 0
 
 
