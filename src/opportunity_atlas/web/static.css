@@ -30,3 +30,15 @@ button.primary { background:var(--ok); color:#fff; border-color:var(--ok); }
 pre { white-space:pre-wrap; background:var(--bg); padding:12px; border-radius:6px; font-size:13px; }
 dl.facts { display:grid; grid-template-columns: 180px 1fr; gap:6px 16px; margin:0; }
 dl.facts dt { color:var(--muted); }
+.nav a { margin-right:14px; font-weight:600; }
+.grid2 { display:grid; grid-template-columns: 1fr 1fr; gap:16px; }
+@media (max-width: 800px) { .grid2 { grid-template-columns: 1fr; } }
+.result h2 { margin-bottom:4px; }
+.result .meta { color:var(--muted); font-size:13px; margin-bottom:10px; }
+.why li, .how li { margin-bottom:4px; }
+progress { width:120px; vertical-align:middle; }
+.level { font-weight:700; }
+.level-high { color:var(--ok); } .level-medium { color:var(--warn); } .level-low { color:var(--bad); }
+form.profile { display:grid; gap:12px; }
+form.profile .row { display:grid; grid-template-columns: 200px 1fr; gap:8px 16px; align-items:start; }
+.suggest { background:#f1f5fd; border-radius:6px; padding:6px 10px; font-size:13px; margin-top:4px; }

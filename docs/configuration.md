@@ -7,7 +7,7 @@ local use; `.env` is gitignored. Secrets are never logged.
 |---|---|---|
 | `ATLAS_DATABASE_PATH` | `var/atlas.db` | SQLite file. |
 | `ATLAS_SOURCES_FILE` | `config/sources.toml` | Curated source registry. |
-| `ATLAS_PROFILE_FILE` | `config/profile.toml` | Your candidate profile (gitignored). Missing = eligibility skipped. |
+| `ATLAS_PROFILE_FILE` | `config/profile.toml` | Your candidate profile (gitignored, written with owner-only permissions by the /profile page). Missing = eligibility skipped. |
 | `ATLAS_USER_AGENT` | `OpportunityAtlasBot/0.1 (...)` | Sent on every request; set a real contact URL before crawling live sources. |
 | `ATLAS_HTTP_TIMEOUT_SECONDS` | `15` | Per-request timeout. |
 | `ATLAS_HTTP_MAX_ATTEMPTS` | `3` | Retries for 429/5xx/transport errors, clamped to 1–5. |
