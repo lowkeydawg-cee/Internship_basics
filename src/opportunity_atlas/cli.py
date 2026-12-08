@@ -28,6 +28,7 @@ from opportunity_atlas.net.urls import registrable_domain
 from opportunity_atlas.observability import configure
 from opportunity_atlas.pipeline.derive import refresh_derived
 from opportunity_atlas.pipeline.discover import Fetcher, run_discovery
+from opportunity_atlas.pipeline.enrich import enrich_document_deadlines
 from opportunity_atlas.sources import load_registry
 from opportunity_atlas.storage import migrate
 from opportunity_atlas.storage.repository import SQLiteRepository
@@ -56,7 +57,9 @@ class FixtureFetcher:
     def get(self, url: str, min_interval: float = 0.0) -> FetchResult:
         if url not in self.mapping:
             raise FetchError(f"no fixture for {url}")
-        return FetchResult(url, url, 200, self.mapping[url].read_text("utf-8"), "text/plain")
+        raw = self.mapping[url].read_bytes()
+        kind = "application/pdf" if raw.startswith(b"%PDF-") else "text/plain"
+        return FetchResult(url, url, 200, raw.decode("utf-8", errors="replace"), kind, content=raw)
 
 
 def registry_domains(sources: dict[str, Source]) -> tuple[str, ...]:
@@ -95,6 +98,8 @@ def _crawl(
         )
         failed += int(run.status.value == "failed")
         print(run.model_dump_json())
+    docs = enrich_document_deadlines(repo, sources, fetcher, as_of)
+    print(json.dumps({"documents": docs.__dict__}))
     stats = refresh_derived(repo, sources, profile, as_of)
     print(json.dumps({"derived": stats.__dict__}))
     return failed
@@ -289,8 +294,14 @@ def _cmd_serve(args: argparse.Namespace, s: Settings) -> int:
         )
         return 2
     shown = f"[{host}]" if ":" in host else host
-    print(f"Review page: http://{shown}:{args.port}/review  (press Ctrl+C to stop)", flush=True)
-    uvicorn.run(create_app(s.database_path), host=host, port=args.port, log_level="warning")
+    print(
+        f"Dashboard: http://{shown}:{args.port}/results  "
+        f"(review: /review, CV and profile: /profile; press Ctrl+C to stop)",
+        flush=True,
+    )
+    uvicorn.run(
+        create_app(s.database_path, settings=s), host=host, port=args.port, log_level="warning"
+    )
     return 0
 
 

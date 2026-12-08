@@ -14,7 +14,11 @@ from opportunity_atlas.documents.checklist import build_checklist
 from opportunity_atlas.domain.models import ReviewStatus, Source
 from opportunity_atlas.domain.profile import CandidateProfile
 from opportunity_atlas.matching.crosscheck import cross_check_all
-from opportunity_atlas.matching.eligibility import Eligibility, EligibilityResult
+from opportunity_atlas.matching.eligibility import (
+    Eligibility,
+    EligibilityResult,
+)
+from opportunity_atlas.matching.eligibility import check as check_eligibility
 from opportunity_atlas.matching.rwanda import RelevanceDecision, classify
 from opportunity_atlas.matching.score import score
 from opportunity_atlas.matching.verification import VerificationState, verify
@@ -57,11 +61,18 @@ def refresh_derived(
     for o in opps:
         cc = cross[o.id]
         relevance = RelevanceDecision.model_validate_json(o.relevance_json or "{}")
-        elig = (
-            EligibilityResult.model_validate_json(o.eligibility_json)
-            if o.eligibility_json
-            else None
-        )
+        if profile is not None:
+            # Re-checked every run, so a changed profile (e.g. after a CV upload) applies
+            # to listings that were stored before it.
+            fresh = check_eligibility(o.candidate, profile)
+            repo.update_eligibility(o.id, fresh.model_dump_json())
+            elig: EligibilityResult | None = fresh
+        else:
+            elig = (
+                EligibilityResult.model_validate_json(o.eligibility_json)
+                if o.eligibility_json
+                else None
+            )
         ver = verify(o, sources.get(o.source_id), cc, as_of)
         sc = score(o, relevance, elig, ver, as_of)
         if cc.required:

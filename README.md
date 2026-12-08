@@ -41,7 +41,7 @@ uv run atlas list                          # Rwanda feed (first three categories
 uv run atlas list --include-international  # everything
 
 # 4. Open the review page (binds to 127.0.0.1 only; works with no internet)
-uv run atlas serve        # then open http://127.0.0.1:8765/review
+uv run atlas serve        # then open http://127.0.0.1:8765/results (dashboard) or /review
 
 # 5. Or record a decision from the shell (the only way a listing becomes "approved")
 uv run atlas review <opportunity-id> approve --actor you --note "checked the official page"
@@ -108,6 +108,31 @@ request per 30 s per host, robots.txt enforced including `*` and `$` wildcards).
   instead of `export`. Inside WSL, the Windows browser can open `http://localhost:8765/review`.
 * **Database from an older version:** `seed-demo` now upgrades it and gives old rows a Rwanda
   decision. To start clean, delete `var/atlas.db`.
+
+## Dashboard: your CV, results and how verified they are
+
+`atlas serve` opens three pages on 127.0.0.1 (no internet needed):
+
+* **My profile & CV** (`/profile`): upload a PDF, Word (.docx) or text CV. It is read in
+  memory on your computer, never stored, logged, or sent to any website or AI. The page
+  suggests citizenship, degree, field of study, graduation year and skills, each with the
+  CV line it came from. Tick what is right, fix the rest, and press Save. Work
+  authorization and visa sponsorship are never guessed; you type them. Saving writes
+  `config/profile.toml` (owner-only permissions) and recomputes eligibility and scores.
+* **My results** (`/results`): the Rwanda feed ranked by score. Each card shows the result
+  (score and recommendation), the reasoning (Rwanda relevance with its quote, eligibility
+  findings against your profile, score parts), and how verified it is: high, medium or
+  low, the checks passed, the cross-check status, and where the deadline came from.
+* **Review all** (`/review`): the full evidence page and the approve/reject form.
+
+## Deadlines inside official PDFs
+
+Some sources (HEC) put the deadline only inside a linked PDF. After each crawl, PDFs on the
+source's own official site are read and a date is taken only from a line that says
+"deadline", "closing date", "on or before" and similar. The PDF link and quoted line are
+stored as the evidence; a past deadline marks the listing expired. The offline demo has one
+saved HEC PDF (Commonwealth Scholarships, deadline 20 October 2026); a live
+`uv run atlas discover` reads the others.
 
 ## The review page
 
