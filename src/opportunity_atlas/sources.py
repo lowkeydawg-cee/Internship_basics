@@ -53,6 +53,7 @@ def load_registry(path: Path, strict: bool = True) -> dict[str, Source]:
             cross_check_with=tuple(raw.get("cross_check_with", ())),
             organization_selector=raw.get("organization_selector"),
             relevance_hint=raw.get("relevance_hint"),
+            read_linked_documents=bool(raw.get("read_linked_documents", False)),
         )
         if src.relevance_hint is not None and src.relevance_hint not in RELEVANCE_VALUES:
             raise RegistryError(

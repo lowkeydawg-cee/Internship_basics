@@ -92,6 +92,8 @@ official_domains = ["hec.gov.rw"]
 allowed_paths = ["/updates/scholarships", "/fileadmin/user_upload/HEC/Scholarships"]
 list_selector = "div.articletype-1"
 organization_selector = "p.txt_info.txt_white"
+# The listing shows titles and posting dates only; deadlines are in each linked PDF.
+read_linked_documents = true
 min_interval_seconds = 30
 last_manual_verification = 2026-12-07
 
