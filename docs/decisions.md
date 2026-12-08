@@ -95,3 +95,29 @@ Rwandan citizens and usually abroad; study loans override it as Rwanda-based.
 **D-022 Our own robots.txt matcher.** Python's `urllib.robotparser` ignores `*` and `$`
 wildcards, so rules such as HEC's `Disallow: /*?id=*` were silently not applied.
 `RobotsRules` implements RFC 9309 matching (longest match, Allow wins ties, merged groups).
+
+**D-023 (2026-12-08) Deadlines read from official documents, deterministically.** HEC
+puts each deadline inside a linked PDF. After a crawl, a listing with no deadline whose
+link is a PDF on its own source's official domain and allowed paths is fetched through
+the same guarded fetcher and its text read (pypdf, page and size caps, encrypted PDFs
+refused). A date counts only on a line that says "deadline", "closing date", "on or
+before" and similar, or directly under such a heading. The PDF URL and the quoted line
+become the deadline's evidence. Several different dates are all kept, the earliest is
+used, and the record stays uncertain. No language model is used: a regex with a quote is
+auditable, free, and works offline. LLM extraction can be added later behind the same
+evidence contract.
+
+**D-024 (2026-12-08) The CV is read on your machine and only suggests.** `/profile` reads
+an uploaded PDF, Word or text CV in memory (2 MB cap, never written to disk or logged,
+never sent anywhere) and suggests citizenship, degree, field, graduation year and skills,
+each with the CV line it came from. Nothing is saved until you tick a suggestion or type a
+value and press Save. Work authorization and sponsorship are never suggested, because CVs
+rarely state them reliably. The profile file is written atomically with owner-only
+permissions, and saving recomputes eligibility and scores for every listing.
+
+**D-025 (2026-12-08) Verification level is a summary, not a new judgement.** `/results`
+labels each listing high, medium or low from the existing verification result: high
+when the listing's verification state is "verified"; low when there is no verification,
+the sources disagree (cross_check_required), or a key check failed (authoritative source,
+no security findings, official apply link); medium otherwise. The passed/total checks
+stay visible beside the label.

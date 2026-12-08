@@ -54,6 +54,7 @@ class FetchResult:
     cross_domain_redirect: bool = False
     attempts: int = 1
     latency_ms: int = 0
+    content: bytes = b""  # raw body (capped), for PDFs and other binary documents
 
 
 @dataclass
@@ -138,6 +139,7 @@ class PoliteHttpClient:
             cross_domain_redirect=registrable_domain(hostname(current)) != start_domain,
             attempts=attempts,
             latency_ms=int((time.monotonic() - started) * 1000),
+            content=resp.content[:MAX_BODY_BYTES],
         )
 
     def _get_with_retries(self, url: str, min_interval: float) -> tuple[httpx.Response, int]:
