@@ -97,27 +97,19 @@ wildcards, so rules such as HEC's `Disallow: /*?id=*` were silently not applied.
 `RobotsRules` implements RFC 9309 matching (longest match, Allow wins ties, merged groups).
 
 **D-023 (2026-12-08) Deadlines read from official documents, deterministically.** HEC
-puts each deadline inside a linked PDF. After a crawl, a listing with no deadline whose
-link is a PDF on its own source's official domain and allowed paths is fetched through
-the same guarded fetcher and its text read (pypdf, page and size caps, encrypted PDFs
-refused). A date counts only on a line that says "deadline", "closing date", "on or
-before" and similar, or directly under such a heading. The PDF URL and the quoted line
-become the deadline's evidence. Several different dates are all kept, the earliest is
-used, and the record stays uncertain. No language model is used: a regex with a quote is
-auditable, free, and works offline. LLM extraction can be added later behind the same
-evidence contract.
+puts each deadline inside a linked PDF. For sources with `read_linked_documents = true`,
+a listing's PDF is fetched only when it is HTTPS, on the source's official domain and
+inside its allowed paths, through the same guarded fetcher, and read with page and size
+caps. A date counts only next to deadline wording (English, French, Kinyarwanda) or under
+such a table heading. The PDF URL and quoted text become the evidence. Several different
+deadlines are all listed and the earliest is used; ambiguous day/month order or a
+missing year is reported, never guessed. Scanned PDFs with no text are flagged for a
+human. No language model is used: patterns with quotes are auditable, free and offline.
 
-**D-024 (2026-12-08) The CV is read on your machine and only suggests.** `/profile` reads
-an uploaded PDF, Word or text CV in memory (2 MB cap, never written to disk or logged,
-never sent anywhere) and suggests citizenship, degree, field, graduation year and skills,
-each with the CV line it came from. Nothing is saved until you tick a suggestion or type a
-value and press Save. Work authorization and sponsorship are never suggested, because CVs
-rarely state them reliably. The profile file is written atomically with owner-only
-permissions, and saving recomputes eligibility and scores for every listing.
-
-**D-025 (2026-12-08) Verification level is a summary, not a new judgement.** `/results`
-labels each listing high, medium or low from the existing verification result: high
-when the listing's verification state is "verified"; low when there is no verification,
-the sources disagree (cross_check_required), or a key check failed (authoritative source,
-no security findings, official apply link); medium otherwise. The passed/total checks
-stay visible beside the label.
+**D-024 (2026-12-08) One local CV dashboard.** Two versions were built in parallel (one in
+the cloud, one on Saint's laptop); the laptop version became the single `/dashboard`
+because it read more (8 of 10 HEC deadlines, three languages) and redacts contacts and IDs
+before storing. The CV is read on this computer, stored only in the local database after
+redaction, and can be deleted. Every suggested fact quotes its CV line; nothing is used
+until the user confirms it. Citizenship is never guessed from an address. The old
+`/profile` and `/results` links redirect to `/dashboard`.
