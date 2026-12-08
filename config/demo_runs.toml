@@ -1,6 +1,7 @@
 # Offline demo: three crawl runs over saved Rwanda fixtures, so the review page shows
 # verified, uncertain, rejected, expired and closed listings. No network is used.
-# Each run also replays the real-source snapshots in demo/real/ (fetched 2026-12-07).
+# Each run also replays the real-source snapshots in demo/real/ (fetched 2026-12-07;
+# HEC announcement PDFs fetched 2026-12-08).
 as_of = 2026-12-07
 
 [[run]]
@@ -9,6 +10,17 @@ as_of = 2026-12-07
 "https://www.atlas-demo-scholars.org.uk/feeds/scholarships.xml" = "demo/rwanda/scholars.xml"
 "https://feeds.atlas-demo-jobs.example.com/rwanda.xml" = "demo/rwanda/aggregator.xml"
 "https://www.hec.gov.rw/updates/scholarships" = "demo/real/hec_scholarships.html"
+# Official announcement PDFs linked from the HEC list (deadlines are read from these)
+"https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/African_Scholarships_for_STI__1_.pdf" = "demo/real/hec_e_just_ticad9.pdf"
+"https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/2027_EDITION_OF_THE_MAURITIUS-AFRICA_SCHOLARSHIP_SCHEME__MASS_.pdf" = "demo/real/hec_mauritius_mass_2027.pdf"
+"https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/China__Scholarship_2027__2028.pdf" = "demo/real/hec_china_2027.pdf"
+"https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/Gusaba_inguzanyo_yo_kwiga_muri_RP_na_UR_2026-2027__1_.pdf" = "demo/real/hec_inguzanyo_rp_ur_2026.pdf"
+"https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/CALL_FOR_APPLICATIONS_FOR_GOVERNMENT_STUDY_LOAN_-_JANUARY_2027_INTAKE.pdf" = "demo/real/hec_study_loan_jan_2027.pdf"
+"https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/PEOPLE_S_DEMOCRATIC_REPUBLIC_OF_ALGERIA_-_RWANDA_GOVERNMENT.pdf" = "demo/real/hec_algeria.pdf"
+"https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/2026_COMMONWEALTH_SCHOLARSHIPS.pdf" = "demo/real/hec_commonwealth_2026.pdf"
+"https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/JICA-RWANDA_GOVERNMENT_SCHOLRSHIPS.pdf" = "demo/real/hec_jica.pdf"
+"https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/Call__for__Application_Kent_State_University_September_2026.pdf" = "demo/real/hec_kent_state_2026.pdf"
+"https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/KINGDOM_OF_MOROCCO_-__GOVERNMENT_OF_RWANDA_SCHOLARSHIPS.pdf" = "demo/real/hec_morocco.pdf"
 "https://mcfsprecruitment.ur.ac.rw/" = "demo/real/mcfsprec_home.html"
 "https://lmis.ippis.rw/programme/national-professional-internship-programme/ab5a3667-ef97-4e8f-a19a-bbf05a77b1c0/" = "demo/real/lmis_internship_programme.html"
 
@@ -18,6 +30,17 @@ as_of = 2026-12-07
 "https://www.atlas-demo-scholars.org.uk/feeds/scholarships.xml" = "demo/rwanda/scholars.xml"
 "https://feeds.atlas-demo-jobs.example.com/rwanda.xml" = "demo/rwanda/aggregator.xml"
 "https://www.hec.gov.rw/updates/scholarships" = "demo/real/hec_scholarships.html"
+# Official announcement PDFs linked from the HEC list (deadlines are read from these)
+"https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/African_Scholarships_for_STI__1_.pdf" = "demo/real/hec_e_just_ticad9.pdf"
+"https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/2027_EDITION_OF_THE_MAURITIUS-AFRICA_SCHOLARSHIP_SCHEME__MASS_.pdf" = "demo/real/hec_mauritius_mass_2027.pdf"
+"https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/China__Scholarship_2027__2028.pdf" = "demo/real/hec_china_2027.pdf"
+"https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/Gusaba_inguzanyo_yo_kwiga_muri_RP_na_UR_2026-2027__1_.pdf" = "demo/real/hec_inguzanyo_rp_ur_2026.pdf"
+"https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/CALL_FOR_APPLICATIONS_FOR_GOVERNMENT_STUDY_LOAN_-_JANUARY_2027_INTAKE.pdf" = "demo/real/hec_study_loan_jan_2027.pdf"
+"https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/PEOPLE_S_DEMOCRATIC_REPUBLIC_OF_ALGERIA_-_RWANDA_GOVERNMENT.pdf" = "demo/real/hec_algeria.pdf"
+"https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/2026_COMMONWEALTH_SCHOLARSHIPS.pdf" = "demo/real/hec_commonwealth_2026.pdf"
+"https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/JICA-RWANDA_GOVERNMENT_SCHOLRSHIPS.pdf" = "demo/real/hec_jica.pdf"
+"https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/Call__for__Application_Kent_State_University_September_2026.pdf" = "demo/real/hec_kent_state_2026.pdf"
+"https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/KINGDOM_OF_MOROCCO_-__GOVERNMENT_OF_RWANDA_SCHOLARSHIPS.pdf" = "demo/real/hec_morocco.pdf"
 "https://mcfsprecruitment.ur.ac.rw/" = "demo/real/mcfsprec_home.html"
 "https://lmis.ippis.rw/programme/national-professional-internship-programme/ab5a3667-ef97-4e8f-a19a-bbf05a77b1c0/" = "demo/real/lmis_internship_programme.html"
 
@@ -27,5 +50,16 @@ as_of = 2026-12-07
 "https://www.atlas-demo-scholars.org.uk/feeds/scholarships.xml" = "demo/rwanda/scholars.xml"
 "https://feeds.atlas-demo-jobs.example.com/rwanda.xml" = "demo/rwanda/aggregator.xml"
 "https://www.hec.gov.rw/updates/scholarships" = "demo/real/hec_scholarships.html"
+# Official announcement PDFs linked from the HEC list (deadlines are read from these)
+"https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/African_Scholarships_for_STI__1_.pdf" = "demo/real/hec_e_just_ticad9.pdf"
+"https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/2027_EDITION_OF_THE_MAURITIUS-AFRICA_SCHOLARSHIP_SCHEME__MASS_.pdf" = "demo/real/hec_mauritius_mass_2027.pdf"
+"https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/China__Scholarship_2027__2028.pdf" = "demo/real/hec_china_2027.pdf"
+"https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/Gusaba_inguzanyo_yo_kwiga_muri_RP_na_UR_2026-2027__1_.pdf" = "demo/real/hec_inguzanyo_rp_ur_2026.pdf"
+"https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/CALL_FOR_APPLICATIONS_FOR_GOVERNMENT_STUDY_LOAN_-_JANUARY_2027_INTAKE.pdf" = "demo/real/hec_study_loan_jan_2027.pdf"
+"https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/PEOPLE_S_DEMOCRATIC_REPUBLIC_OF_ALGERIA_-_RWANDA_GOVERNMENT.pdf" = "demo/real/hec_algeria.pdf"
+"https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/2026_COMMONWEALTH_SCHOLARSHIPS.pdf" = "demo/real/hec_commonwealth_2026.pdf"
+"https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/JICA-RWANDA_GOVERNMENT_SCHOLRSHIPS.pdf" = "demo/real/hec_jica.pdf"
+"https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/Call__for__Application_Kent_State_University_September_2026.pdf" = "demo/real/hec_kent_state_2026.pdf"
+"https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/KINGDOM_OF_MOROCCO_-__GOVERNMENT_OF_RWANDA_SCHOLARSHIPS.pdf" = "demo/real/hec_morocco.pdf"
 "https://mcfsprecruitment.ur.ac.rw/" = "demo/real/mcfsprec_home.html"
 "https://lmis.ippis.rw/programme/national-professional-internship-programme/ab5a3667-ef97-4e8f-a19a-bbf05a77b1c0/" = "demo/real/lmis_internship_programme.html"

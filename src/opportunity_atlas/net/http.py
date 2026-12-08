@@ -54,6 +54,8 @@ class FetchResult:
     cross_domain_redirect: bool = False
     attempts: int = 1
     latency_ms: int = 0
+    # Raw body, for documents (PDF) that must not be decoded as text.
+    content: bytes = b""
 
 
 @dataclass
@@ -95,7 +97,9 @@ class PoliteHttpClient:
         resp = self._client.get(url)
         return resp.status_code, resp.text[:MAX_BODY_BYTES]
 
-    def get(self, url: str, min_interval: float = 10.0) -> FetchResult:
+    def get(
+        self, url: str, min_interval: float = 10.0, max_bytes: int = MAX_BODY_BYTES
+    ) -> FetchResult:
         try:
             current = canonicalize_url(url)
         except UnsafeUrlError as exc:
@@ -127,7 +131,11 @@ class PoliteHttpClient:
             raise AccessControlledError(f"{resp.status_code} at {current}")
         if resp.status_code >= 400:
             raise FetchError(f"HTTP {resp.status_code} at {current}")
-        body = resp.content[:MAX_BODY_BYTES].decode(resp.encoding or "utf-8", errors="replace")
+        if max_bytes != MAX_BODY_BYTES and len(resp.content) > max_bytes:
+            # A document cut short cannot be parsed; say so instead of half-reading it.
+            raise FetchError(f"document larger than {max_bytes} bytes at {current}")
+        raw = resp.content[:max_bytes]
+        body = raw.decode(resp.encoding or "utf-8", errors="replace")
         return FetchResult(
             requested_url=url,
             final_url=current,
@@ -138,6 +146,7 @@ class PoliteHttpClient:
             cross_domain_redirect=registrable_domain(hostname(current)) != start_domain,
             attempts=attempts,
             latency_ms=int((time.monotonic() - started) * 1000),
+            content=raw,
         )
 
     def _get_with_retries(self, url: str, min_interval: float) -> tuple[httpx.Response, int]:

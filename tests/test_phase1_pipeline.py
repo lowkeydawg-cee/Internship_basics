@@ -35,7 +35,7 @@ class ScriptedFetcher:
     def __init__(self, bodies: list[str]) -> None:
         self.bodies = bodies
 
-    def get(self, url: str, min_interval: float = 0) -> FetchResult:
+    def get(self, url: str, min_interval: float = 0, max_bytes: int = 0) -> FetchResult:
         return FetchResult(url, url, 200, self.bodies.pop(0), "text/xml")
 
 

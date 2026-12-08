@@ -53,10 +53,13 @@ class FixtureFetcher:
         with path.open("rb") as fh:
             return cls.from_mapping(tomllib.load(fh), root)
 
-    def get(self, url: str, min_interval: float = 0.0) -> FetchResult:
+    def get(self, url: str, min_interval: float = 0.0, max_bytes: int = 0) -> FetchResult:
         if url not in self.mapping:
             raise FetchError(f"no fixture for {url}")
-        return FetchResult(url, url, 200, self.mapping[url].read_text("utf-8"), "text/plain")
+        raw = self.mapping[url].read_bytes()
+        kind = "application/pdf" if raw[:5] == b"%PDF-" else "text/plain"
+        text = "" if kind == "application/pdf" else raw.decode("utf-8", errors="replace")
+        return FetchResult(url, url, 200, text, kind, content=raw)
 
 
 def registry_domains(sources: dict[str, Source]) -> tuple[str, ...]:

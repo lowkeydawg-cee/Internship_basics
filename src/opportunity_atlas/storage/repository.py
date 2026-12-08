@@ -291,6 +291,44 @@ class SQLiteRepository:
         )
         return [dict(r) for r in rows]
 
+    # local CV uploads (dashboard) -------------------------------------------
+    def save_cv(self, cv: dict[str, object]) -> None:
+        """Keep one CV: a new upload replaces the previous one and its confirmed profile."""
+        with self.conn:
+            self.conn.execute("DELETE FROM cv_uploads")
+            self.conn.execute(
+                """INSERT INTO cv_uploads (id, filename, sha256, size_bytes, uploaded_at, text,
+                   reading_json) VALUES (?,?,?,?,?,?,?)""",
+                (
+                    cv["id"],
+                    cv["filename"],
+                    cv["sha256"],
+                    cv["size_bytes"],
+                    _now(),
+                    cv["text"],
+                    cv["reading_json"],
+                ),
+            )
+
+    def latest_cv(self) -> dict[str, object] | None:
+        row = self.conn.execute(
+            "SELECT * FROM cv_uploads ORDER BY uploaded_at DESC LIMIT 1"
+        ).fetchone()
+        return dict(row) if row else None
+
+    def confirm_cv_profile(self, cv_id: str, profile_json: str) -> None:
+        with self.conn:
+            cur = self.conn.execute(
+                "UPDATE cv_uploads SET confirmed_profile_json=?, confirmed_at=? WHERE id=?",
+                (profile_json, _now(), cv_id),
+            )
+        if cur.rowcount != 1:
+            raise KeyError(cv_id)
+
+    def forget_cv(self) -> int:
+        with self.conn:
+            return self.conn.execute("DELETE FROM cv_uploads").rowcount
+
     def get_by_fingerprint(self, fingerprint: str) -> Opportunity | None:
         row = self.conn.execute(
             "SELECT * FROM opportunities WHERE fingerprint=?", (fingerprint,)
