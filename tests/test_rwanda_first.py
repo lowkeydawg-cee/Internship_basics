@@ -375,3 +375,19 @@ def test_runs_from_any_folder(
     monkeypatch.delenv("ATLAS_SOURCES_FILE", raising=False)
     assert main(["seed-demo"]) == 0
     assert "using project folder" in capsys.readouterr().err
+
+
+def test_serve_explains_port_in_use(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import socket
+
+    monkeypatch.setenv("ATLAS_DATABASE_PATH", str(tmp_path / "x.db"))
+    with socket.socket() as busy:
+        busy.bind(("127.0.0.1", 0))
+        busy.listen(1)
+        port = busy.getsockname()[1]
+        assert main(["serve", "--port", str(port)]) == 2
+    err = capsys.readouterr().err
+    assert "already in use" in err
+    assert f"--port {port + 1}" in err

@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import socket
 import sqlite3
 import sys
 import tomllib
@@ -256,6 +257,12 @@ def _cmd_review(args: argparse.Namespace, s: Settings) -> int:
     return 0
 
 
+def _port_in_use(host: str, port: int) -> bool:
+    with socket.socket(socket.AF_INET6 if ":" in host else socket.AF_INET) as sock:
+        sock.settimeout(0.5)
+        return sock.connect_ex((host, port)) == 0
+
+
 def _cmd_serve(args: argparse.Namespace, s: Settings) -> int:
     import uvicorn
 
@@ -273,6 +280,14 @@ def _cmd_serve(args: argparse.Namespace, s: Settings) -> int:
             "note: no database yet; run `atlas seed-demo` first to see the demo listings",
             file=sys.stderr,
         )
+    if _port_in_use(host, args.port):
+        print(
+            f"error: port {args.port} is already in use, probably by an `atlas serve` you\n"
+            f"started earlier. Open http://{host}:{args.port}/review, or stop the other one\n"
+            f"with Ctrl+C in its terminal, or run: atlas serve --port {args.port + 1}",
+            file=sys.stderr,
+        )
+        return 2
     shown = f"[{host}]" if ":" in host else host
     print(f"Review page: http://{shown}:{args.port}/review  (press Ctrl+C to stop)", flush=True)
     uvicorn.run(create_app(s.database_path), host=host, port=args.port, log_level="warning")
