@@ -13,7 +13,7 @@ import socket
 import sqlite3
 import sys
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from pathlib import Path
 
@@ -22,7 +22,14 @@ from opportunity_atlas.domain.models import ATS_KINDS, ReviewStatus, Source
 from opportunity_atlas.domain.profile import CandidateProfile, load_profile
 from opportunity_atlas.matching.eligibility import Eligibility, EligibilityResult
 from opportunity_atlas.matching.rwanda import DEFAULT_FEED, RwandaRelevance
-from opportunity_atlas.net.http import FetchError, FetchResult, PoliteHttpClient
+from opportunity_atlas.net.http import (
+    AccessControlledError,
+    FetchError,
+    FetchResult,
+    PoliteHttpClient,
+    RateLimitedError,
+    RobotsDisallowedError,
+)
 from opportunity_atlas.net.ssrf import SsrfGuard, allowlist_from
 from opportunity_atlas.net.urls import registrable_domain
 from opportunity_atlas.observability import configure
@@ -40,13 +47,23 @@ DEMO_PROFILE = Path("tests/fixtures/profile_demo.toml")
 
 @dataclass
 class FixtureFetcher:
-    """Serves saved fixtures by URL. Used for the offline demo and tests."""
+    """Serves saved fixtures by URL. Used for the offline demo and tests.
+
+    A mapping value starting with "!" simulates a fetch that never returns a page, so the
+    offline demo can show every source-health state: "!robots" (robots.txt refuses),
+    "!rate-limited" (429), "!access" (login required) and "!offline" (network failure).
+    """
 
     mapping: dict[str, Path]
+    simulated: dict[str, str] = field(default_factory=dict)
 
     @classmethod
     def from_mapping(cls, raw: dict[str, object], root: Path) -> FixtureFetcher:
-        return cls({url: root / rel for url, rel in raw.items() if isinstance(rel, str)})
+        files = {
+            u: root / r for u, r in raw.items() if isinstance(r, str) and not r.startswith("!")
+        }
+        sims = {u: r for u, r in raw.items() if isinstance(r, str) and r.startswith("!")}
+        return cls(files, sims)
 
     @classmethod
     def from_toml(cls, path: Path, root: Path) -> FixtureFetcher:
@@ -54,12 +71,30 @@ class FixtureFetcher:
             return cls.from_mapping(tomllib.load(fh), root)
 
     def get(self, url: str, min_interval: float = 0.0, max_bytes: int = 0) -> FetchResult:
+        sim = self.simulated.get(url)
+        if sim == "!robots":
+            raise RobotsDisallowedError(url)
+        if sim == "!rate-limited":
+            raise RateLimitedError(f"HTTP 429 at {url}")
+        if sim == "!access":
+            raise AccessControlledError(f"401 at {url}")
+        if sim is not None:
+            raise FetchError(f"simulated network failure at {url}")
         if url not in self.mapping:
             raise FetchError(f"no fixture for {url}")
-        raw = self.mapping[url].read_bytes()
-        kind = "application/pdf" if raw[:5] == b"%PDF-" else "text/plain"
-        text = "" if kind == "application/pdf" else raw.decode("utf-8", errors="replace")
-        return FetchResult(url, url, 200, text, kind, content=raw)
+        path = self.mapping[url]
+        raw = path.read_bytes()
+        if raw[:5] == b"%PDF-":
+            return FetchResult(url, url, 200, "", "application/pdf", content=raw)
+        kind = _FIXTURE_TYPES.get(path.suffix.lower(), "text/plain")
+        return FetchResult(url, url, 200, raw.decode("utf-8", errors="replace"), kind, content=raw)
+
+
+_FIXTURE_TYPES = {
+    ".html": "text/html; charset=utf-8",
+    ".xml": "application/xml",
+    ".json": "application/json",
+}
 
 
 def registry_domains(sources: dict[str, Source]) -> tuple[str, ...]:
@@ -89,15 +124,32 @@ def _crawl(
     repo: SQLiteRepository,
     profile: CandidateProfile | None,
     as_of: date,
+    expected_failures: frozenset[str] = frozenset(),
 ) -> int:
+    """Crawl ``selected``; return how many runs failed unexpectedly."""
     failed = 0
     domains = registry_domains(sources)
     for src in selected:
         run = run_discovery(
             src, fetcher, repo, today=as_of, profile=profile, registry_domains=domains
         )
-        failed += int(run.status.value == "failed")
+        failed += int(run.status.value == "failed" and src.id not in expected_failures)
         print(run.model_dump_json())
+        health = repo.health_history(src.id)
+        if health and health[0].run_id == run.id:
+            h = health[0]
+            print(
+                json.dumps(
+                    {
+                        "health": {
+                            "source_id": h.source_id,
+                            "state": h.state.value,
+                            "closing_allowed": h.closing_allowed,
+                            "reason": h.reason,
+                        }
+                    }
+                )
+            )
     stats = refresh_derived(repo, sources, profile, as_of)
     print(json.dumps({"derived": stats.__dict__}))
     return failed
@@ -187,7 +239,11 @@ def _cmd_seed_demo(args: argparse.Namespace, s: Settings) -> int:
         for mapping in plan.get("run", []):
             fetcher = FixtureFetcher.from_mapping(mapping, Path.cwd())
             selected = [sources[sid] for sid in sources if str(sources[sid].url) in mapping]
-            failed += _crawl(sources, selected, fetcher, repo, profile, as_of)
+            # Simulated outages in the demo plan are meant to fail; they are not errors.
+            expected = frozenset(
+                sid for sid in sources if str(sources[sid].url) in fetcher.simulated
+            )
+            failed += _crawl(sources, selected, fetcher, repo, profile, as_of, expected)
     finally:
         repo.close()
     return 1 if failed else 0

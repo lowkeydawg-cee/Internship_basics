@@ -10,6 +10,28 @@
     {% else %}{% if hidden_dupes %}<a href="/review?scope={{ scope }}&amp;show=all">Show {{ hidden_dupes }} duplicate listing{{ "s" if hidden_dupes != 1 }} from other sources</a>{% endif %}{% endif %}
   </span>
 </div>
+<div class="card health" id="source-health">
+<h2>Source health</h2>
+<p class="muted">The latest crawl of each source. Listings can be closed only by a healthy run that found listings; every other state pauses closing.</p>
+<table>
+  <thead><tr><th>Source</th><th>Health</th><th>Closing</th><th>Listings (last healthy)</th><th>Fields complete</th><th>Reason</th><th>Checked</th></tr></thead>
+  <tbody>
+  {% for h in health %}
+    <tr>
+      <td>{{ h.source_id }}<br><span class="muted">{{ h.adapter_version }}{% if h.http_status %} · HTTP {{ h.http_status }}{% endif %}</span></td>
+      <td><span class="badge h-{{ h.state.value }}">{{ h.state.value|replace("_", " ") }}</span></td>
+      <td>{% if h.closing_allowed %}<span class="pass">allowed</span>{% else %}<span class="warn">paused</span>{% endif %}</td>
+      <td>{{ h.current_count if h.current_count is not none else "none read" }}{% if h.previous_count is not none %} <span class="muted">({{ h.previous_count }})</span>{% endif %}</td>
+      <td>{% if h.required_field_coverage is not none %}{{ (h.required_field_coverage * 100)|round|int }}%{% else %}<span class="muted">n/a</span>{% endif %}</td>
+      <td>{{ h.reason }}{% for w in h.warnings %}<br><span class="warn">{{ w }}</span>{% endfor %}{% if h.pagination_evidence %}<br><span class="muted">{{ h.pagination_evidence }}</span>{% endif %}{% if h.error_detail %}<br><span class="muted quote">{{ h.error_detail }}</span>{% endif %}</td>
+      <td class="muted">{{ h.retrieved_at.strftime("%Y-%m-%d %H:%M") }} UTC</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="7" class="muted">No crawl has recorded source health yet.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
 <p class="counts">{% for k, n in counts|dictsort %}<span class="badge b-{{ k }}">{{ k|replace("_", " ") }}: {{ n }}</span> {% endfor %}</p>
 <div class="card">
 <table>

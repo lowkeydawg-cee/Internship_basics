@@ -150,6 +150,7 @@ def create_app(db_path: Path | str, csrf_token: str | None = None) -> FastAPI:
         r = repo()
         try:
             rows = [view_model(o) for o in r.list_opportunities()]
+            health = r.latest_health()
         finally:
             r.close()
         if scope != "all":
@@ -168,6 +169,7 @@ def create_app(db_path: Path | str, csrf_token: str | None = None) -> FastAPI:
             counts=counts,
             hidden_dupes=hidden_dupes,
             general=RwandaRelevance.GENERAL_INTERNATIONAL,
+            health=health,
         )
         return HTMLResponse(html)
 

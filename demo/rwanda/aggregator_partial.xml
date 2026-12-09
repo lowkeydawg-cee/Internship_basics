@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- FICTIONAL DEMO FIXTURE. The aggregator feed on a later day: same structure, but 1 item
+     instead of 4 and no explanation. Source health must say degraded and close nothing. -->
+<rss version="2.0"><channel>
+<title>Atlas Demo Jobs Aggregator</title>
+<link>https://feeds.atlas-demo-jobs.example.com/</link>
+<item>
+  <title>ICT Support Internship 2027</title>
+  <link>https://www.atlas-demo-poly.ac.rw/opportunities/ict-internship-2027?utm_source=aggregator</link>
+  <description><![CDATA[<p>Location: Kigali, Rwanda</p><p>Deadline: 31 January 2027</p>]]></description>
+</item>
+</channel></rss>

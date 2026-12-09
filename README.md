@@ -172,9 +172,30 @@ open a job board under any company name, so this check matters.
 
 ## Closed listings
 
-A listing missing from 2 consecutive successful runs of its source gets `closed_at` set.
-It is never deleted, and it reopens if it comes back. Runs that fail or parse nothing
-never close anything.
+A listing missing from 2 *healthy* runs of its source gets `closed_at` set. It is never
+deleted, and it reopens if it comes back. Only a healthy run that found listings counts a
+miss; every other run pauses closing.
+
+## Source health
+
+Every discovery run records one health verdict per source (table `source_health`,
+append-only) and the `/review` page shows the latest one per source:
+
+| State | Meaning | Closing |
+| --- | --- | --- |
+| healthy | responded and parsed within expected bounds | allowed (paused if 0 listings) |
+| degraded | responded, but count, field coverage or item structure changed unusually | paused |
+| parser_broken | unusable, empty without a "no openings" notice, or structurally incompatible | paused |
+| blocked | robots.txt, login, HTTP 429 or a safety rule stopped the fetch | paused |
+| failed | network or infrastructure failure | paused |
+
+The verdict combines the listing count against the last healthy run with required-field
+coverage (title and apply link), a fingerprint of the listing items' HTML structure (not
+their words), and parser warnings; count alone never decides. A source can declare
+`empty_state_marker = "There are no vacancies at the moment"` (or `allow_empty = true`) so
+an empty page is healthy. Bump `ADAPTER_VERSIONS` in `pipeline/health.py` when an
+adapter's parsing changes, so our own change is not read as a redesign. `seed-demo` run 4
+shows every state with the fictional sources.
 
 ## Adding a Rwanda source
 

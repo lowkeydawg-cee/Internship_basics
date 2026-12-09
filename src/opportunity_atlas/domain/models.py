@@ -138,6 +138,11 @@ class Source(Frozen):
     # domain, inside allowed_paths) and read the deadline from it when the listing card
     # states none. HEC posts only titles and dates; the deadline is in the PDF.
     read_linked_documents: bool = False
+    # Source health: a phrase the source shows when it has no openings (e.g. "There are
+    # no vacancies at the moment"). Seeing it makes an empty page a healthy result.
+    empty_state_marker: str | None = None
+    # The source contract allows an empty page with no marker (e.g. a seasonal feed).
+    allow_empty: bool = False
 
     @model_validator(mode="after")
     def _verified_board_needs_evidence(self) -> Self:
@@ -228,6 +233,45 @@ class CrawlRun(BaseModel):
     rejected: int = 0
     closed: int = 0
     error: str | None = None
+
+
+class SourceHealthState(StrEnum):
+    HEALTHY = "healthy"  # responded and parsed within expected bounds
+    DEGRADED = "degraded"  # responded, but counts, fields or structure changed unusually
+    PARSER_BROKEN = "parser_broken"  # unusable, unexpectedly empty, or structure incompatible
+    BLOCKED = "blocked"  # robots, access control, rate limit or safety rules stopped the fetch
+    FAILED = "failed"  # network or infrastructure failure
+
+
+class SourceHealth(Frozen):
+    """One health verdict per source per discovery run. Append-only history."""
+
+    source_id: NonEmptyStr
+    run_id: NonEmptyStr
+    retrieved_at: datetime
+    state: SourceHealthState
+    closing_allowed: bool
+    reason: NonEmptyStr
+    http_status: int | None = None
+    content_type: str | None = None
+    previous_count: int | None = None  # listings in the last healthy run
+    current_count: int | None = None
+    count_ratio: float | None = None
+    absolute_change: int | None = None
+    required_field_coverage: float | None = None  # share of items with title + apply link
+    pagination_evidence: str | None = None
+    warnings: tuple[str, ...] = ()
+    fingerprint: str | None = None  # structure of the listing items, not their text
+    adapter_version: NonEmptyStr
+    error_detail: str | None = None  # redacted, truncated
+
+    @model_validator(mode="after")
+    def _only_healthy_runs_may_close(self) -> Self:
+        if self.closing_allowed and self.state is not SourceHealthState.HEALTHY:
+            raise ValueError("only a healthy run may allow closing listings")
+        if self.closing_allowed and not self.current_count:
+            raise ValueError("a zero-result run never closes listings")
+        return self
 
 
 def sha256_hex(*parts: str) -> str:

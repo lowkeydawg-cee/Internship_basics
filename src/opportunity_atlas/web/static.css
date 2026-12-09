@@ -63,3 +63,10 @@ table.reasoning td:first-child { width:28px; }
 .mark { display:inline-block; width:20px; height:20px; line-height:20px; text-align:center; border-radius:50%; font-size:12px; font-weight:700; color:#fff; }
 .m-pass { background:var(--ok); } .m-warn { background:var(--warn); } .m-fail { background:var(--bad); } .m-info { background:var(--muted); }
 details summary { cursor:pointer; color:var(--info); margin-top:8px; }
+
+/* Source health states: colour plus the state word, never colour alone. */
+.h-healthy { color:var(--ok); }
+.h-degraded { color:var(--warn); }
+.h-parser_broken, .h-failed { color:var(--bad); }
+.h-blocked { color:var(--muted); border-style:dashed; }
+.health h2 { margin-top:0; }
