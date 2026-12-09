@@ -21,8 +21,19 @@ from opportunity_atlas.domain.models import (
     Opportunity,
     PolicyDecision,
     ReviewStatus,
+    SourceHealth,
+    SourceHealthState,
 )
 from opportunity_atlas.storage import migrate
+
+# Order of the preview's health table: the sources that most need a look come first.
+_HEALTH_RANK = {
+    SourceHealthState.PARSER_BROKEN: 0,
+    SourceHealthState.FAILED: 1,
+    SourceHealthState.BLOCKED: 2,
+    SourceHealthState.DEGRADED: 3,
+    SourceHealthState.HEALTHY: 4,
+}
 
 
 class Repository(Protocol):
@@ -42,6 +53,8 @@ class Repository(Protocol):
         snapshot_json: str | None = None,
     ) -> str | None: ...
     def mark_unseen(self, source_id: str, run_id: str, threshold: int) -> int: ...
+    def record_health(self, health: SourceHealth) -> bool: ...
+    def last_healthy(self, source_id: str) -> SourceHealth | None: ...
 
 
 def _now() -> str:
@@ -375,6 +388,73 @@ class SQLiteRepository:
                 (now, source_id, threshold),
             )
         return cur.rowcount
+
+    # source health --------------------------------------------------------
+    def record_health(self, health: SourceHealth) -> bool:
+        """Append one verdict for a run. Recording the same run again is a no-op; existing
+        rows are never overwritten. Returns True when a row was written."""
+        with self.conn:
+            cur = self.conn.execute(
+                """INSERT OR IGNORE INTO source_health (run_id, source_id, retrieved_at, state,
+                   closing_allowed, reason, http_status, content_type, previous_count,
+                   current_count, count_ratio, absolute_change, required_field_coverage,
+                   pagination_evidence, warnings_json, fingerprint, adapter_version,
+                   error_detail) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (
+                    health.run_id,
+                    health.source_id,
+                    health.retrieved_at.isoformat(),
+                    health.state.value,
+                    int(health.closing_allowed),
+                    health.reason,
+                    health.http_status,
+                    health.content_type,
+                    health.previous_count,
+                    health.current_count,
+                    health.count_ratio,
+                    health.absolute_change,
+                    health.required_field_coverage,
+                    health.pagination_evidence,
+                    json.dumps(list(health.warnings)),
+                    health.fingerprint,
+                    health.adapter_version,
+                    health.error_detail,
+                ),
+            )
+        return cur.rowcount == 1
+
+    @staticmethod
+    def _health(row: sqlite3.Row) -> SourceHealth:
+        d = dict(row)
+        d["closing_allowed"] = bool(d["closing_allowed"])
+        d["warnings"] = tuple(json.loads(d.pop("warnings_json")))
+        d["retrieved_at"] = datetime.fromisoformat(d["retrieved_at"])
+        return SourceHealth.model_validate(d)
+
+    def last_healthy(self, source_id: str) -> SourceHealth | None:
+        row = self.conn.execute(
+            """SELECT * FROM source_health WHERE source_id=? AND state=?
+               ORDER BY retrieved_at DESC, rowid DESC LIMIT 1""",
+            (source_id, SourceHealthState.HEALTHY.value),
+        ).fetchone()
+        return self._health(row) if row else None
+
+    def health_history(self, source_id: str | None = None) -> list[SourceHealth]:
+        """Every recorded verdict, newest first."""
+        sql = "SELECT * FROM source_health"
+        args: tuple[str, ...] = ()
+        if source_id is not None:
+            sql += " WHERE source_id=?"
+            args = (source_id,)
+        rows = self.conn.execute(sql + " ORDER BY retrieved_at DESC, rowid DESC", args)
+        return [self._health(r) for r in rows]
+
+    def latest_health(self) -> list[SourceHealth]:
+        """The newest verdict for each source, worst state first, then by source id."""
+        seen: dict[str, SourceHealth] = {}
+        for h in self.health_history():
+            seen.setdefault(h.source_id, h)
+        return sorted(seen.values(), key=lambda h: (_HEALTH_RANK[h.state], h.source_id))
 
     # human review ---------------------------------------------------------
     def record_review(

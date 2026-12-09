@@ -113,3 +113,16 @@ before storing. The CV is read on this computer, stored only in the local databa
 redaction, and can be deleted. Every suggested fact quotes its CV line; nothing is used
 until the user confirms it. Citizenship is never guessed from an address. The old
 `/profile` and `/results` links redirect to `/dashboard`.
+
+**D-025 (2026-12-09) Source health gates closing.** Before this, a crawl that parsed 0
+items skipped closing but still reported success, and a partial break (a selector
+matching half the items) would have closed the other half after 2 runs. Now every run
+gets one of healthy, degraded, parser_broken, blocked or failed from a pure function over
+count change, required-field coverage, an item-structure fingerprint and parser warnings.
+Only a healthy run with listings may count misses toward closing; a zero-result run never
+closes anything, even when the source's own "no openings" notice makes it healthy. The
+baseline is the last *healthy* run, so a run of degraded results cannot drift it. Health
+rows are append-only, one per run (a second write for the same run is ignored).
+A parser_broken run also stores no listings, so a half-broken parse cannot turn into
+records. The preview lists the worst sources first.
+

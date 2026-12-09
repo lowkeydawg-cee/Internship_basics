@@ -54,6 +54,8 @@ def load_registry(path: Path, strict: bool = True) -> dict[str, Source]:
             organization_selector=raw.get("organization_selector"),
             relevance_hint=raw.get("relevance_hint"),
             read_linked_documents=bool(raw.get("read_linked_documents", False)),
+            empty_state_marker=raw.get("empty_state_marker"),
+            allow_empty=bool(raw.get("allow_empty", False)),
         )
         if src.relevance_hint is not None and src.relevance_hint not in RELEVANCE_VALUES:
             raise RegistryError(
