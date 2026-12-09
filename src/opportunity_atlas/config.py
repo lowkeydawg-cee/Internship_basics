@@ -14,7 +14,7 @@ class Settings:
     database_path: Path = Path("var/atlas.db")
     sources_file: Path = Path("config/sources.toml")
     profile_file: Path = Path("config/profile.toml")  # optional; gitignored (personal data)
-    user_agent: str = "OpportunityAtlasBot/0.1 (+https://github.com/; contact via repo issues)"
+    user_agent: str = "BackToItBot/0.1 (+https://github.com/; contact via repo issues)"
     http_timeout_seconds: float = 15.0
     http_max_attempts: int = 3
     claude_model: str = DEFAULT_MODEL

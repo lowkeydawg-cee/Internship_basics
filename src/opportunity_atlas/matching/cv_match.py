@@ -2,7 +2,7 @@
 
 Each result carries the steps that produced it (Rwanda relevance, status, deadline,
 eligibility rules, skill and field overlap) and a plain verification level, so the
-dashboard can show *why* a listing ranks where it does and *how sure* Atlas is about
+dashboard can show *why* a listing ranks where it does and *how sure* BackToIt is about
 the facts. The score itself is :func:`matching.score.score`; nothing here approves,
 applies or sends anything.
 """
