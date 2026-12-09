@@ -26,6 +26,15 @@ from opportunity_atlas.domain.models import (
 )
 from opportunity_atlas.storage import migrate
 
+# Order of the preview's health table: the sources that most need a look come first.
+_HEALTH_RANK = {
+    SourceHealthState.PARSER_BROKEN: 0,
+    SourceHealthState.FAILED: 1,
+    SourceHealthState.BLOCKED: 2,
+    SourceHealthState.DEGRADED: 3,
+    SourceHealthState.HEALTHY: 4,
+}
+
 
 class Repository(Protocol):
     def start_run(self, source_id: str) -> CrawlRun: ...
@@ -441,11 +450,11 @@ class SQLiteRepository:
         return [self._health(r) for r in rows]
 
     def latest_health(self) -> list[SourceHealth]:
-        """The newest verdict for each source, by source id."""
+        """The newest verdict for each source, worst state first, then by source id."""
         seen: dict[str, SourceHealth] = {}
         for h in self.health_history():
             seen.setdefault(h.source_id, h)
-        return [seen[k] for k in sorted(seen)]
+        return sorted(seen.values(), key=lambda h: (_HEALTH_RANK[h.state], h.source_id))
 
     # human review ---------------------------------------------------------
     def record_review(
