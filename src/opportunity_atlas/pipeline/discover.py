@@ -6,6 +6,7 @@ Every external dependency (fetcher, repository, clock) is injected.
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 from datetime import UTC, date, datetime
 from typing import Protocol
 
@@ -20,18 +21,34 @@ from opportunity_atlas.domain.models import (
     Opportunity,
     ReviewStatus,
     Source,
+    SourceHealth,
     SourceKind,
     SourceRole,
 )
 from opportunity_atlas.domain.profile import CandidateProfile
 from opportunity_atlas.matching.eligibility import check as check_eligibility
 from opportunity_atlas.matching.rwanda import classify as classify_relevance
-from opportunity_atlas.net.http import FetchError, FetchResult, SecurityPolicyError
+from opportunity_atlas.net.http import (
+    AccessControlledError,
+    FetchError,
+    FetchResult,
+    RateLimitedError,
+    RobotsDisallowedError,
+    SecurityPolicyError,
+)
 from opportunity_atlas.net.urls import path_allowed
 from opportunity_atlas.normalize.deadline import normalize_deadline
 from opportunity_atlas.normalize.dedup import canonical_apply_url, fingerprint
 from opportunity_atlas.observability import get_logger
 from opportunity_atlas.pipeline.enrich import enrich_candidates
+from opportunity_atlas.pipeline.health import (
+    ADAPTER_VERSIONS,
+    Baseline,
+    FailureKind,
+    PageObservation,
+    assess_health,
+    observe_page,
+)
 from opportunity_atlas.policy.scam import FetchContext, evaluate
 from opportunity_atlas.storage.repository import Repository
 
@@ -52,8 +69,14 @@ def parse(source: Source, result: FetchResult) -> list[ListingCandidate]:
             return parse_lever(source, result.text, result.final_url)
 
 
-# A listing must be missing from this many consecutive successful runs to count as closed.
+# A listing must be missing from this many consecutive *healthy* runs to count as closed.
 CLOSE_AFTER_MISSES = 2
+BLOCKING_ERRORS = (
+    RobotsDisallowedError,
+    AccessControlledError,
+    SecurityPolicyError,
+    RateLimitedError,
+)
 
 
 def build_opportunity(
@@ -104,6 +127,18 @@ def build_opportunity(
     )
 
 
+def _baseline(repo: Repository, source_id: str) -> Baseline | None:
+    last = repo.last_healthy(source_id)
+    if last is None or last.current_count is None:
+        return None
+    return Baseline(
+        listing_count=last.current_count,
+        fingerprint=last.fingerprint,
+        adapter_version=last.adapter_version,
+        required_field_coverage=last.required_field_coverage,
+    )
+
+
 def run_discovery(
     source: Source,
     fetcher: Fetcher,
@@ -111,8 +146,10 @@ def run_discovery(
     today: date | None = None,
     profile: CandidateProfile | None = None,
     registry_domains: tuple[str, ...] = (),
+    clock: Callable[[], datetime] | None = None,
 ) -> CrawlRun:
     today = today or datetime.now(UTC).date()
+    now = clock or (lambda: datetime.now(UTC))
     run = repo.start_run(source.id)
     log = get_logger(run_id=run.id, source_id=source.id)
     started = time.monotonic()
@@ -121,13 +158,52 @@ def run_discovery(
         repo.finish_run(run)
         log.info("crawl.skipped", reason="source disabled")
         return run
+    version = ADAPTER_VERSIONS[source.kind]
+    baseline = _baseline(repo, source.id)
+    retrieved_at = now()
+    failure: FailureKind | None = None
+    error: str | None = None
+    observation: PageObservation | None = None
+    candidates: list[ListingCandidate] = []
+    result: FetchResult | None = None
     try:
         result = fetcher.get(str(source.url), source.min_interval_seconds)
         if not path_allowed(result.final_url, source.allowed_paths):
             raise SecurityPolicyError(
                 f"final URL {result.final_url} is outside allowed_paths {source.allowed_paths}"
             )
-        candidates = parse(source, result)
+    except BLOCKING_ERRORS as exc:
+        failure, error = FailureKind.BLOCKED, f"{type(exc).__name__}: {exc}"
+    except FetchError as exc:
+        failure, error = FailureKind.FAILED, f"{type(exc).__name__}: {exc}"
+    if result is not None and failure is None:
+        try:
+            candidates = parse(source, result)
+        except ValueError as exc:
+            failure, error = FailureKind.UNPARSEABLE, f"{type(exc).__name__}: {exc}"
+        else:
+            observation = observe_page(source, result, candidates)
+
+    def judge(f: FailureKind | None, detail: str | None) -> SourceHealth:
+        return assess_health(
+            source_id=source.id,
+            run_id=run.id,
+            retrieved_at=retrieved_at,
+            adapter_version=version,
+            allow_empty=source.allow_empty,
+            observation=observation,
+            baseline=baseline,
+            failure=f,
+            error_detail=detail,
+        )
+
+    health = judge(failure, error)
+    try:
+        if failure is not None or result is None:
+            run.status = CrawlRunStatus.FAILED
+            run.error = (error or "no response")[:500]
+            log.warning("crawl.failed", health=health.state.value, error=health.error_detail)
+            return run
         run.fetched = len(candidates)
         ctx = FetchContext(
             result.cross_domain_redirect,
@@ -151,26 +227,30 @@ def run_discovery(
                 created=created,
                 signals=[s.code for s in opp.decision.signals],
             )
-        if candidates:
+        if health.closing_allowed:
             run.closed = repo.mark_unseen(source.id, run.id, CLOSE_AFTER_MISSES)
         else:
-            # An empty result usually means the page changed shape, not that every
-            # listing closed at once. Keep everything open and say so.
-            log.warning("crawl.empty", reason="no listings parsed; closing skipped")
+            # Only a healthy run with listings may count misses. An empty, degraded or
+            # parser-broken page usually means the page changed, not that listings closed.
+            log.warning("crawl.closing_skipped", health=health.state.value, reason=health.reason)
         run.status = CrawlRunStatus.SUCCEEDED
     except (FetchError, ValueError) as exc:
         run.status = CrawlRunStatus.FAILED
         run.error = f"{type(exc).__name__}: {exc}"[:500]
+        if failure is None:  # processing failed after a good fetch and parse
+            health = judge(FailureKind.UNPARSEABLE, run.error)
         log.warning("crawl.failed", error=run.error)
     finally:
         repo.finish_run(run)
-    log.info(
-        "crawl.finished",
-        status=run.status.value,
-        fetched=run.fetched,
-        created=run.created,
-        updated=run.updated,
-        rejected=run.rejected,
-        latency_ms=int((time.monotonic() - started) * 1000),
-    )
+        repo.record_health(health)
+        log.info(
+            "crawl.finished",
+            status=run.status.value,
+            health=health.state.value,
+            fetched=run.fetched,
+            created=run.created,
+            updated=run.updated,
+            rejected=run.rejected,
+            latency_ms=int((time.monotonic() - started) * 1000),
+        )
     return run

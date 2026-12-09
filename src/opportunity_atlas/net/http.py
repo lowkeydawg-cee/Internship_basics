@@ -43,6 +43,10 @@ class SecurityPolicyError(FetchError):
     """SSRF guard, host allowlist or path allowlist refused the request."""
 
 
+class RateLimitedError(FetchError):
+    """The site kept answering 429 Too Many Requests; we back off, never push harder."""
+
+
 @dataclass(frozen=True)
 class FetchResult:
     requested_url: str
@@ -103,7 +107,7 @@ class PoliteHttpClient:
         try:
             current = canonicalize_url(url)
         except UnsafeUrlError as exc:
-            raise FetchError(str(exc)) from exc
+            raise SecurityPolicyError(str(exc)) from exc
         start_domain = registrable_domain(hostname(current))
         redirects: list[str] = []
         started = time.monotonic()
@@ -122,13 +126,15 @@ class PoliteHttpClient:
                 try:
                     nxt = canonicalize_url(nxt)
                 except UnsafeUrlError as exc:
-                    raise FetchError(f"unsafe redirect: {exc}") from exc
+                    raise SecurityPolicyError(f"unsafe redirect: {exc}") from exc
                 redirects.append(nxt)
                 current = nxt
                 continue
             break
         if resp.status_code in ACCESS_CONTROLLED:
             raise AccessControlledError(f"{resp.status_code} at {current}")
+        if resp.status_code == 429:
+            raise RateLimitedError(f"HTTP 429 at {current}")
         if resp.status_code >= 400:
             raise FetchError(f"HTTP {resp.status_code} at {current}")
         if max_bytes != MAX_BODY_BYTES and len(resp.content) > max_bytes:

@@ -54,6 +54,8 @@ Method: assets, trust boundaries, threats (STRIDE-ish), mitigations, and residua
 | T31 | A linked "official" PDF that redirects off-site or outside allowed paths | Linked documents are fetched only over HTTPS on the source's official domain and allowed paths, through the SSRF-guarded fetcher | `test_links_off_the_official_paths_are_never_fetched` |
 | T32 | CV personal data leaking | CV never sent anywhere; emails, phones and ID numbers removed before it is stored in the local DB; "Delete my CV"; CSRF token; page binds to 127.0.0.1 | `test_cv_dashboard.py` |
 | T33 | Text in a CV or PDF trying to steer the tool ("ignore previous instructions") | Readers are patterns, not a model; injected text is reported and holds the listing for review; every CV fact needs confirmation | `test_prompt_injection_in_cv_is_reported_and_has_no_effect`, `test_prompt_injection_in_pdf_is_data_and_holds_the_listing` |
+| T34 | A site redesign, outage or block silently closing real listings | Source health verdict per run; only healthy runs with listings may close; blocked/failed/broken/degraded pause closing; history kept | `test_source_health.py::test_redesign_fixture_closes_nothing` and the state tests |
+| T35 | Page text steering the health verdict | Verdict built only from counts, hashes and our own fixed wording; page text never enters reasons or warnings; error details have query strings and secrets removed | `test_page_text_never_reaches_reason_or_warnings`, `test_error_detail_is_redacted_and_bounded` |
 
 ## Residual risks (honest list)
 * Regex policy has false negatives: a well-written scam with no fee language on an
