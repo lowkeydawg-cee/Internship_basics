@@ -157,6 +157,12 @@ Like `/review`, the dashboard applies, emails and uploads nothing anywhere.
   include closed, include general international) and *Sort by* best match, deadline,
   most verified or title. "Showing X of Y" updates as you go.
 - *My shortlist*: the ☆ on each result. Kept in this browser only, never sent anywhere.
+- *Deadlines ahead*: a timeline with one dot per open listing (green verified, ochre
+  partly verified, red sources disagree). Point at a dot for its name; click to open it.
+- *Skill chips*: click a skill on a result to see every listing that names it.
+- *Bookmarkable filters*: the current filters and sort are kept in the page address.
+- *How verified*: click a level to show only those results.
+- *Skill pills* in the profile form, with a live "N of M selected" count.
 
 The script is served from the same address with a strict Content-Security-Policy (no
 inline code, no eval). It never sends data and never inserts page text as HTML.

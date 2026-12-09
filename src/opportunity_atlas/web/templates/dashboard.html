@@ -75,7 +75,8 @@
   </fieldset>
   <fieldset><legend>Skills found on your CV <span class="muted">(untick any that are wrong)</span></legend>
     {% set mine = p.skills|map(attribute="name")|list if p else defaults.skills|map("first")|list %}
-    {% for name, quote in defaults.skills %}<label class="inline" title="{{ quote }}"><input type="checkbox" name="skill" value="{{ name }}" {{ 'checked' if name in mine }}> {{ name }}</label>{% else %}<span class="muted">none found</span>{% endfor %}
+    <div class="pills" id="skill-pills">{% for name, quote in defaults.skills %}<label class="pill" title="{{ quote }}"><input type="checkbox" name="skill" value="{{ name }}" {{ 'checked' if name in mine }}> {{ name }}</label>{% else %}<span class="muted">none found</span>{% endfor %}</div>
+    <span class="muted skill-count" id="skill-count" aria-live="polite"></span>
   </fieldset>
   <label>Other skills <span class="muted">(comma separated)</span>
     <input type="text" name="extra_skills" maxlength="300" value="{{ p.skills|selectattr('evidence', 'equalto', 'added by you on the dashboard')|map(attribute='name')|join(', ') if p else '' }}"></label>
@@ -94,6 +95,12 @@
   <button type="button" class="tile warn" data-tile="conflict"><b>{{ summary.conflict }}</b><span>sources disagree</span></button>
   <button type="button" class="tile bad" data-tile="blocked"><b>{{ summary.blocked }}</b><span>a rule blocks you</span></button>
   <button type="button" class="tile muted" data-tile="closed"><b>{{ summary.closed }}</b><span>closed, expired or rejected</span></button>
+</div>
+
+<div class="timeline" id="timeline" hidden>
+  <h3>Deadlines ahead <span class="muted">· each dot is an open listing; further right = more time left. Point at a dot for its name, click to open it.</span></h3>
+  <div class="tl-track" id="tl-track"><span class="tl-tick" data-at="0">today</span><span class="tl-tick" data-at="30">30 days</span><span class="tl-tick" data-at="60">60 days</span><span class="tl-tick" data-at="90">90 days</span><span class="tl-tick" data-at="120">120+</span></div>
+  <div class="tl-legend"><span class="dot v-verified"></span> verified <span class="dot v-partial"></span> partly verified <span class="dot v-conflict"></span> sources disagree</div>
 </div>
 
 {% if radar %}
@@ -154,13 +161,13 @@
 <div id="result-list">
 {% for r in results %}
 <article class="result {{ 'closed' if not r.open }}" id="r-{{ r.opportunity_id|replace(':', '-') }}"
-  data-id="{{ r.opportunity_id }}" data-score="{{ r.score.total }}" data-days="{{ r.days_left if r.days_left is not none else '' }}"
+  data-id="{{ r.opportunity_id }}" data-title="{{ r.title }}" data-score="{{ r.score.total }}" data-days="{{ r.days_left if r.days_left is not none else '' }}"
   data-verif="{{ r.verification.level }}" data-vpassed="{{ r.verification.passed }}" data-elig="{{ r.eligibility.outcome.value }}"
   data-open="{{ 'yes' if r.open else 'no' }}" data-feed="{{ 'yes' if r.in_default_feed else 'no' }}"
   data-text="{{ (r.title ~ ' ' ~ (r.organization or '') ~ ' ' ~ r.relevance ~ ' ' ~ r.overlap|join(' '))|lower }}"
   {{ 'hidden' if r.opportunity_id not in visible }}>
   <div class="result-head">
-    <div class="scorebox"><b>{{ r.score.total }}</b><span>/100</span><meter min="0" max="100" low="40" high="70" optimum="100" value="{{ r.score.total }}">{{ r.score.total }}/100</meter></div>
+    <div class="scorebox" data-dial="{{ r.score.total }}"><b>{{ r.score.total }}</b><span>/100</span><meter min="0" max="100" low="40" high="70" optimum="100" value="{{ r.score.total }}">{{ r.score.total }}/100</meter></div>
     <div class="result-title">
       <a href="/review/{{ r.opportunity_id|urlencode }}">{{ r.title }}</a>
       <div class="muted">{{ r.organization or "organization not stated" }} · {{ r.relevance }} · {{ r.source_id }}</div>
@@ -168,7 +175,7 @@
         <span class="badge v-{{ r.verification.level }}">{{ r.verification.label }}</span>
         {% if r.deadline %}<span class="badge {{ 'fail' if r.days_left is not none and r.days_left < 0 else ('warn' if r.days_left is not none and r.days_left <= 14 else 'pass') }}">{% if r.days_left is not none and r.days_left < 0 %}deadline passed {{ r.deadline }}{% else %}{{ r.days_left }} days left · {{ r.deadline }}{% endif %}</span>{% else %}<span class="badge warn">deadline unknown</span>{% endif %}
         <span class="badge {{ {'blocked': 'fail', 'unclear': 'warn'}.get(r.eligibility.outcome.value, 'pass') }}">eligibility: {{ r.eligibility.outcome.value|replace("_", " ") }}</span>
-        {% for t in r.overlap %}<span class="badge info">{{ t }}</span>{% endfor %}
+        {% for t in r.overlap %}<button type="button" class="badge info skill-chip" data-skill="{{ t|lower }}" title="Show every listing that names {{ t }}">{{ t }}</button>{% endfor %}
       </div>
     </div>
     <button type="button" class="star" data-star="{{ r.opportunity_id }}" aria-pressed="false" title="Add to my shortlist (kept on this computer only)" hidden>☆</button>
@@ -188,11 +195,11 @@
 </section>
 
 <section class="card" id="how-verified"><h2>4 · How verified is the information?</h2>
-<p class="muted">Each result above carries one of these levels. The checks themselves are listed on each listing's review page.</p>
+<p class="muted">Each result above carries one of these levels. Click a level to show only those results. The checks themselves are listed on each listing's review page.</p>
 <table><thead><tr><th>Level</th><th>What it means</th></tr></thead><tbody>
-<tr><td><span class="badge v-verified">Verified</span></td><td>Every check passed: the organization's own official source, checked by a person within a year; the apply link on the official domain (Public Suffix List) over HTTPS; no security findings; title, link and deadline quoted; deadline read from an official page or announcement PDF; no disagreement with a second official source.</td></tr>
-<tr><td><span class="badge v-partial">Partly verified</span></td><td>Some checks could not pass, most often because the deadline is not stated or the announcement is a scanned PDF. The failed checks are named in the reasoning.</td></tr>
-<tr><td><span class="badge v-conflict">Sources disagree</span></td><td>Two official sources state different deadlines, eligibility, funding, fees or links. No confident recommendation until you check both yourself.</td></tr>
+<tr class="level-row" data-level="verified"><td><button type="button" class="badge v-verified level-btn" data-level="verified" title="Show only verified results">Verified</button></td><td>Every check passed: the organization's own official source, checked by a person within a year; the apply link on the official domain (Public Suffix List) over HTTPS; no security findings; title, link and deadline quoted; deadline read from an official page or announcement PDF; no disagreement with a second official source.</td></tr>
+<tr class="level-row" data-level="partial"><td><button type="button" class="badge v-partial level-btn" data-level="partial" title="Show only partly verified results">Partly verified</button></td><td>Some checks could not pass, most often because the deadline is not stated or the announcement is a scanned PDF. The failed checks are named in the reasoning.</td></tr>
+<tr class="level-row" data-level="conflict"><td><button type="button" class="badge v-conflict level-btn" data-level="conflict" title="Show only sources disagree results">Sources disagree</button></td><td>Two official sources state different deadlines, eligibility, funding, fees or links. No confident recommendation until you check both yourself.</td></tr>
 <tr><td><span class="badge v-rejected">Failed security checks</span></td><td>Fee requests, lookalike domains, credential requests or similar scam signals. Do not use.</td></tr>
 <tr><td><span class="badge v-closed">Closed</span></td><td>No longer on the official page.</td></tr>
 </tbody></table>

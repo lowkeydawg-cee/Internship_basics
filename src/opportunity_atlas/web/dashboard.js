@@ -83,6 +83,7 @@
     var starCount = $("#star-count");
     var expand = $("#expand-all");
     var stars = loadStars();
+    var FILTER_KEYS = ["q", "v", "e", "soon", "star", "closed", "intl", "sort"];
 
     toolbar.hidden = false;
     var nojs = $("#nojs-filters");
@@ -93,6 +94,39 @@
       var f = c.getAttribute("data-f");
       if ((f === "closed" || f === "intl") && c.getAttribute("aria-pressed") === "true") { state[f] = true; }
     });
+
+    // Filters live in the page address, so a filtered view can be bookmarked or shared
+    // with yourself. Only filter names and words you typed go there; nothing is sent.
+    function readURL() {
+      var u = new URLSearchParams(window.location.search);
+      if (u.has("q") && q) { q.value = u.get("q").slice(0, 100); }
+      (u.get("v") || "").split(",").forEach(function (x) { if (x) { state.verif[x] = true; } });
+      (u.get("e") || "").split(",").forEach(function (x) { if (x) { state.elig[x] = true; } });
+      ["soon", "closed", "intl"].forEach(function (k) { if (u.get(k) === "1") { state[k] = true; } });
+      if (u.get("star") === "1") { state.starred = true; }
+      if (u.get("sort") && sort) {
+        var want = u.get("sort");
+        for (var i = 0; i < sort.options.length; i++) { if (sort.options[i].value === want) { sort.value = want; } }
+      }
+    }
+    function writeURL() {
+      var u = new URLSearchParams(window.location.search);
+      FILTER_KEYS.forEach(function (k) { u.delete(k); });
+      var text = (q && q.value || "").trim();
+      if (text) { u.set("q", text); }
+      var v = Object.keys(state.verif).filter(function (k) { return state.verif[k]; });
+      var e = Object.keys(state.elig).filter(function (k) { return state.elig[k]; });
+      if (v.length) { u.set("v", v.join(",")); }
+      if (e.length) { u.set("e", e.join(",")); }
+      if (state.soon) { u.set("soon", "1"); }
+      if (state.starred) { u.set("star", "1"); }
+      if (state.closed) { u.set("closed", "1"); }
+      if (state.intl) { u.set("intl", "1"); }
+      if (sort && sort.value !== "score") { u.set("sort", sort.value); }
+      var qs = u.toString();
+      var url = window.location.pathname + (qs ? "?" + qs : "") + window.location.hash;
+      try { window.history.replaceState(null, "", url); } catch (err) { /* ignore */ }
+    }
 
     var VERIF_RANK = { verified: 0, partial: 1, conflict: 2, unknown: 3, closed: 4, rejected: 5 };
 
@@ -172,6 +206,10 @@
         if (k === "closed") { on = state.closed; }
         t.classList.toggle("active", on);
       });
+      $all(".level-btn").forEach(function (b) {
+        b.classList.toggle("active", !!state.verif[b.getAttribute("data-level")]);
+      });
+      writeURL();
     }
 
     function reset() {
@@ -214,7 +252,9 @@
     $all(".tile[data-tile]").forEach(function (t) {
       t.addEventListener("click", function () {
         var k = t.getAttribute("data-tile");
+        var wasActive = t.classList.contains("active");
         reset();
+        if (wasActive) { apply(); return; }
         if (k === "verified") { state.verif.verified = true; }
         if (k === "conflict") { state.verif.conflict = true; state.closed = true; state.intl = true; }
         if (k === "blocked") { state.elig.blocked = true; state.closed = true; state.intl = true; }
@@ -224,21 +264,86 @@
       });
     });
 
+    function jumpTo(card) {
+      if (!matches(card)) { reset(); state.intl = true; state.closed = true; apply(); }
+      card.scrollIntoView({ behavior: "smooth", block: "center" });
+      card.classList.remove("flash");
+      void card.offsetWidth;
+      card.classList.add("flash");
+      var det = card.querySelector("details");
+      if (det) { det.open = true; }
+    }
+    function cardById(id) { return cards.filter(function (c) { return c.dataset.id === id; })[0]; }
+
     // Deadline radar: jump to the listing, making sure it is visible, and flash it.
     $all("[data-jump]").forEach(function (a) {
       a.addEventListener("click", function (e) {
-        var id = a.getAttribute("data-jump");
-        var card = cards.filter(function (c) { return c.dataset.id === id; })[0];
+        var card = cardById(a.getAttribute("data-jump"));
         if (!card) { return; }
         e.preventDefault();
-        if (!matches(card)) { reset(); state.intl = true; apply(); }
-        card.scrollIntoView({ behavior: "smooth", block: "center" });
-        card.classList.remove("flash");
-        void card.offsetWidth;
-        card.classList.add("flash");
-        var det = card.querySelector("details");
-        if (det) { det.open = true; }
+        jumpTo(card);
       });
+    });
+
+    // Deadlines ahead: one dot per open listing with a known deadline.
+    var timeline = $("#timeline"), track = $("#tl-track");
+    if (timeline && track) {
+      var SPAN = 120, placed = [];
+      $all(".tl-tick", track).forEach(function (t) {
+        t.style.left = (num(t.getAttribute("data-at"), 0) / SPAN * 100) + "%";
+      });
+      cards.forEach(function (card) {
+        var d = card.dataset, days = num(d.days, -1);
+        if (d.open !== "yes" || days < 0) { return; }
+        var x = Math.min(days, SPAN) / SPAN * 100, row = 0;
+        while (placed.some(function (p) { return p.row === row && Math.abs(p.x - x) < 1.6; })) { row++; }
+        placed.push({ x: x, row: row });
+        var dot = document.createElement("button");
+        dot.type = "button";
+        dot.className = "tl-dot v-" + d.verif;
+        dot.style.left = x + "%";
+        dot.style.top = (8 + row * 16) + "px";
+        var label = d.title + " · " + days + " days left";
+        dot.title = label;
+        dot.setAttribute("aria-label", label);
+        dot.setAttribute("data-dot", d.id);
+        dot.addEventListener("click", function () { jumpTo(card); });
+        track.appendChild(dot);
+      });
+      var rows = placed.reduce(function (m, p) { return Math.max(m, p.row); }, 0);
+      track.style.height = (40 + rows * 16) + "px";
+      timeline.hidden = placed.length === 0;
+    }
+
+    // A skill on a result: show every listing that names it.
+    list.addEventListener("click", function (e) {
+      var chip = e.target.closest ? e.target.closest(".skill-chip") : null;
+      if (!chip || !q) { return; }
+      reset();
+      q.value = chip.getAttribute("data-skill");
+      apply();
+      toolbar.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+
+    // "How verified" levels act as filters too.
+    $all(".level-btn").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var lvl = b.getAttribute("data-level"), was = !!state.verif[lvl];
+        reset();
+        if (!was) {
+          state.verif[lvl] = true;
+          if (lvl === "conflict") { state.closed = true; state.intl = true; }
+        }
+        apply();
+        toolbar.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
+
+    // Round score dial (the plain meter stays for browsers without JavaScript).
+    $all(".scorebox[data-dial]").forEach(function (box) {
+      var v = Math.max(0, Math.min(100, num(box.getAttribute("data-dial"), 0)));
+      box.style.setProperty("--p", String(v));
+      box.classList.add("dial", v >= 70 ? "dial-ok" : (v >= 40 ? "dial-mid" : "dial-low"));
     });
 
     document.addEventListener("keydown", function (e) {
@@ -249,11 +354,26 @@
       }
     });
 
+    readURL();
     paintStars();
     apply();
   }
 
+  function setupSkillPills() {
+    var box = $("#skill-pills"), out = $("#skill-count");
+    if (!box || !out) { return; }
+    var inputs = $all("input[type=checkbox]", box);
+    function count() {
+      var n = 0;
+      inputs.forEach(function (i) { i.parentNode.classList.toggle("on", i.checked); if (i.checked) { n++; } });
+      out.textContent = n + " of " + inputs.length + " selected";
+    }
+    box.addEventListener("change", count);
+    count();
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
+    setupSkillPills();
     setupDropzone();
     setupResults();
   });
