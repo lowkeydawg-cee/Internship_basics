@@ -22,6 +22,7 @@ from opportunity_atlas.domain.models import (
     ReviewStatus,
     Source,
     SourceHealth,
+    SourceHealthState,
     SourceKind,
     SourceRole,
 )
@@ -205,6 +206,11 @@ def run_discovery(
             log.warning("crawl.failed", health=health.state.value, error=health.error_detail)
             return run
         run.fetched = len(candidates)
+        if health.state is SourceHealthState.PARSER_BROKEN:
+            # A broken parser's output is not trusted enough to become listings.
+            log.warning("crawl.listings_skipped", health=health.state.value, reason=health.reason)
+            run.status = CrawlRunStatus.SUCCEEDED
+            return run
         ctx = FetchContext(
             result.cross_domain_redirect,
             result.final_url,

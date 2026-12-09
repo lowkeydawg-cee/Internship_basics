@@ -6,6 +6,7 @@ No test touches the network; timestamps come from a fixed clock.
 
 from __future__ import annotations
 
+import re
 import sqlite3
 from collections.abc import Iterator
 from dataclasses import replace
@@ -576,3 +577,64 @@ def test_observation_dataclass_is_immutable() -> None:
     with pytest.raises(AttributeError):
         o.item_count = 3  # type: ignore[misc]
     assert replace(o, item_count=3).item_count == 3
+
+
+def test_parser_broken_run_stores_no_listings(
+    registry: dict[str, Source], repo: SQLiteRepository, tmp_path: Path
+) -> None:
+    src = registry["demo-rw-minict"]
+    html = (DEMO / "minict.html").read_text("utf-8")
+    # Two of three items lose both their heading and their link: a half-broken parse.
+    head, first, *rest = html.split("<article")
+    stripped = [re.sub(r"<h2.*?</h2>|<a .*?</a>", "", part, flags=re.S) for part in rest]
+    broken = "<article".join([head, first, *stripped])
+    page = tmp_path / "half_broken.html"
+    page.write_text(broken, "utf-8")
+    h = crawl(src, {MINICT: str(page)}, repo)
+    assert (h.state, h.closing_allowed) == (S.PARSER_BROKEN, False)
+    assert repo.list_opportunities() == []
+
+
+def test_empty_state_phrase_next_to_listings_is_judged_on_the_listings(
+    registry: dict[str, Source], repo: SQLiteRepository, tmp_path: Path
+) -> None:
+    src = registry["demo-rw-minict"].model_copy(
+        update={"empty_state_marker": "There are no vacancies at the moment"}
+    )
+    html = (DEMO / "minict.html").read_text("utf-8")
+    page = tmp_path / "marker_and_listings.html"
+    page.write_text(html.replace("<h1>", "<p>There are no vacancies at the moment.</p><h1>"))
+    h = crawl(src, {MINICT: str(page)}, repo)
+    # The phrase cannot excuse or hide the listings that are really on the page.
+    assert (h.state, h.closing_allowed) == (S.HEALTHY, True)
+    assert h.current_count == 3
+    assert _open(repo, src.id) == 3
+
+
+def test_preview_lists_worst_sources_first(demo_db: Path) -> None:
+    r = SQLiteRepository(demo_db)
+    try:
+        states = [h.state for h in r.latest_health()]
+    finally:
+        r.close()
+    assert states[:5] == [S.PARSER_BROKEN, S.FAILED, S.BLOCKED, S.DEGRADED, S.HEALTHY]
+    html = TestClient(create_app(demo_db, csrf_token="t")).get("/review").text
+    table = html[html.index('id="source-health"') :]
+    assert table.index("h-parser_broken") < table.index("h-healthy")
+
+
+def test_preview_escapes_page_controlled_text_in_health(
+    registry: dict[str, Source], tmp_path: Path
+) -> None:
+    db = tmp_path / "esc.db"
+    r = SQLiteRepository(db)
+    try:
+        run = r.start_run("demo-rw-minict")
+        r.finish_run(run)
+        h = judge(failure=FailureKind.FAILED, error="<script>alert(1)</script> upstream reset")
+        r.record_health(h.model_copy(update={"run_id": run.id, "source_id": "demo-rw-minict"}))
+    finally:
+        r.close()
+    html = TestClient(create_app(db, csrf_token="t")).get("/review").text
+    assert "<script>alert(1)" not in html
+    assert "&lt;script&gt;" in html

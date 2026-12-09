@@ -123,4 +123,6 @@ Only a healthy run with listings may count misses toward closing; a zero-result 
 closes anything, even when the source's own "no openings" notice makes it healthy. The
 baseline is the last *healthy* run, so a run of degraded results cannot drift it. Health
 rows are append-only, one per run (a second write for the same run is ignored).
+A parser_broken run also stores no listings, so a half-broken parse cannot turn into
+records. The preview lists the worst sources first.
 
