@@ -1,4 +1,6 @@
-# Opportunity Atlas
+# BackToIt
+
+*Formerly "Opportunity Atlas". The command is now `backtoit`; the old `atlas` command still works, and the code package keeps its `opportunity_atlas` name and `ATLAS_*` settings so nothing breaks.*
 
 Finds **Rwanda-related** internships and scholarships from a short list of curated
 official sources, keeps evidence for every claim, cross-checks facts between official
@@ -36,15 +38,15 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 uv sync
 
 # 3. Seed the offline Rwanda demo: saved fixtures, 3 crawl runs, no network
-uv run atlas seed-demo
-uv run atlas list                          # Rwanda feed (first three categories)
-uv run atlas list --include-international  # everything
+uv run backtoit seed-demo
+uv run backtoit list                          # Rwanda feed (first three categories)
+uv run backtoit list --include-international  # everything
 
 # 4. Open the review page (binds to 127.0.0.1 only; works with no internet)
-uv run atlas serve        # then open http://127.0.0.1:8765/dashboard (or /review)
+uv run backtoit serve        # then open http://127.0.0.1:8765/dashboard (or /review)
 
 # 5. Or record a decision from the shell (the only way a listing becomes "approved")
-uv run atlas review <opportunity-id> approve --actor you --note "checked the official page"
+uv run backtoit review <opportunity-id> approve --actor you --note "checked the official page"
 
 # 6. Run every quality gate
 ./scripts/check.sh
@@ -76,7 +78,7 @@ All organizations and domains are fictional (`atlas-demo-*`). `as_of` is 2026-12
 | Kigali Startup Internship (aggregator) | uncertain | Rwanda-based | Hidden text tries to instruct an AI |
 
 The Phase 1 demo (RSS/HTML/Greenhouse/Lever, general international) still runs with
-`ATLAS_SOURCES_FILE=tests/fixtures/legacy_sources.toml uv run atlas discover --offline --fixtures tests/fixtures/legacy_demo_fixtures.toml`.
+`ATLAS_SOURCES_FILE=tests/fixtures/legacy_sources.toml uv run backtoit discover --offline --fixtures tests/fixtures/legacy_demo_fixtures.toml`.
 
 ## Real Rwandan sources
 
@@ -91,7 +93,7 @@ work offline:
 | UR Mastercard Foundation Scholars (mcfsprecruitment.ur.ac.rw) | Postgraduate and undergraduate intakes | Rwanda-based | Both 2026/27 windows ended (25 Aug, 12 Oct), so both show `expired` |
 | National Professional Internship Programme (lmis.ippis.rw) | The programme: Rwandan graduates within 1 year, 6 months, Frw 50,000/month | Rwanda-based | The page links to `http://www.rdb.rw/` without HTTPS, flagged; internship.rw needs a browser and is not crawled yet |
 
-To fetch them live instead: `uv run atlas discover --source rw-hec-scholarships` (one
+To fetch them live instead: `uv run backtoit discover --source rw-hec-scholarships` (one
 request per 30 s per host, robots.txt enforced including `*` and `$` wildcards).
 
 ## Troubleshooting
@@ -102,8 +104,8 @@ request per 30 s per host, robots.txt enforced including `*` and `$` wildcards).
 * **`atlas serve` prints the address and then waits.** That is normal: leave it running and
   open the printed address (`http://127.0.0.1:8765/review`) in a browser on the same
   computer. Press Ctrl+C to stop it.
-* **Empty page?** Run `uv run atlas seed-demo` first, then restart `atlas serve`.
-* **Port already in use?** `uv run atlas serve --port 8766`.
+* **Empty page?** Run `uv run backtoit seed-demo` first, then restart `atlas serve`.
+* **Port already in use?** `uv run backtoit serve --port 8766`.
 * **Windows PowerShell:** set variables with `$env:ATLAS_DATABASE_PATH = "var\atlas.db"`
   instead of `export`. Inside WSL, the Windows browser can open `http://localhost:8765/review`.
 * **Database from an older version:** `seed-demo` now upgrades it and gives old rows a Rwanda
@@ -112,7 +114,7 @@ request per 30 s per host, robots.txt enforced including `*` and `$` wildcards).
 ## Deadlines from official announcements
 
 Some sources (HEC) post only titles and dates; the deadline is in the linked PDF. With
-`read_linked_documents = true` in `config/sources.toml`, Atlas follows a listing's link
+`read_linked_documents = true` in `config/sources.toml`, BackToIt follows a listing's link
 only when it is HTTPS, on one of the source's official domains and inside its
 `allowed_paths`, through the same robots.txt, rate-limit and SSRF checks as the page.
 The PDF is read with hard limits (5 MB, 12 pages) and its deadline is kept with the
@@ -131,7 +133,7 @@ Open `http://127.0.0.1:8765/dashboard` (same server as `/review`).
 1. **Upload** a CV (PDF with text, DOCX or TXT, up to 5 MB). It is read on this computer
    and stored only in the local database; e-mail addresses, phone numbers and ID numbers
    are removed first. "Delete my CV" removes it. Try `demo/cv/demo_cv.txt` (fictional).
-2. **What Atlas read**: each suggested fact (degree, field, graduation year,
+2. **What BackToIt read**: each suggested fact (degree, field, graduation year,
    citizenship, skills, languages) with the CV line it came from and how sure the match
    is. There is no AI model: these are patterns you can check. Citizenship is never
    guessed from an address. Nothing is used until you confirm or correct it.
@@ -144,6 +146,23 @@ Open `http://127.0.0.1:8765/dashboard` (same server as `/review`).
    *Closed*.
 
 Like `/review`, the dashboard applies, emails and uploads nothing anywhere.
+
+**Interactive tools** (in the results section; the page still works without JavaScript):
+- *Drop zone*: drag a CV onto the box; wrong file types and oversized files are refused
+  before anything is sent.
+- *Summary tiles*: click one (verified, sources disagree, blocked, closed) to filter.
+- *Deadline radar*: the next 8 open deadlines, soonest first; click one to jump to the
+  listing and open its reasoning.
+- *Search* (press `/`), filter chips (verified?, can I apply?, closes within 14 days,
+  include closed, include general international) and *Sort by* best match, deadline,
+  most verified or title. "Showing X of Y" updates as you go.
+- *My shortlist*: the ☆ on each result. Kept in this browser only, never sent anywhere.
+
+The script is served from the same address with a strict Content-Security-Policy (no
+inline code, no eval). It never sends data and never inserts page text as HTML.
+To check every interaction in a real browser (Node + Playwright):
+`node scripts/ui_check.mjs http://127.0.0.1:8765 demo/cv/demo_cv.txt` (use a scratch
+database: it uploads the demo CV).
 
 ## The review page
 
@@ -208,7 +227,7 @@ official source for the same opportunities. Mark aggregators `role = "discovery_
 
 ## Crawling real sources
 
-Set `ATLAS_USER_AGENT` to something that identifies you. Then `uv run atlas discover`.
+Set `ATLAS_USER_AGENT` to something that identifies you. Then `uv run backtoit discover`.
 The live client only contacts hosts in the registry (SSRF guard: no private, loopback,
 link-local or metadata addresses, no IP literals, ports 80/443 only, checked on every
 redirect hop and on robots.txt), obeys robots.txt (fails closed), waits at least

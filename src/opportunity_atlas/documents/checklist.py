@@ -2,7 +2,7 @@
 
 No model is involved: every line is built from quoted listing evidence or a named
 profile field, and each line lists its citation. The checklist is for the candidate to
-act on by hand; Atlas never submits anything.
+act on by hand; BackToIt never submits anything.
 """
 
 from __future__ import annotations
@@ -79,7 +79,9 @@ def build_checklist(
                     "profile_version": profile.profile_version,
                 }
             )
-    lines.append("Atlas has not applied or contacted anyone. Submit manually on the official page.")
+    lines.append(
+        "BackToIt has not applied or contacted anyone. Submit manually on the official page."
+    )
     citations.append({"line": len(lines), "kind": "policy"})
 
     content = "\n".join(f"{i}. {line}" for i, line in enumerate(lines, start=1))

@@ -2,7 +2,7 @@
 
 Deterministic, no AI model: every suggestion is a pattern match you can check against
 the quoted line. Nothing becomes part of the profile until the candidate confirms it on
-the dashboard (the profile rule: Atlas never fills a field in by itself).
+the dashboard (the profile rule: BackToIt never fills a field in by itself).
 
 Things that are deliberately NOT inferred:
 * citizenship from an address or a university's location (Kigali != Rwandan);

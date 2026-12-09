@@ -1,6 +1,6 @@
 # Architecture
 
-Opportunity Atlas is a pipeline of small, deterministic stages with one human gate.
+BackToIt is a pipeline of small, deterministic stages with one human gate.
 LLM calls (later milestones) are confined to judgment-heavy steps and always return
 typed JSON that is validated before use.
 

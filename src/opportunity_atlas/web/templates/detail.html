@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ v.o.title }} · Opportunity Atlas{% endblock %}
+{% block title %}{{ v.o.title }} · BackToIt{% endblock %}
 {% macro evidence(claim) -%}
   {%- if claim.evidence.missing -%}<span class="warn">missing evidence</span>
   {%- else -%}
@@ -89,7 +89,7 @@
 </section>
 
 <section class="card" id="decision"><h2>Your decision</h2>
-<p class="muted">"Ready for manual action" records that you consider this ready for you to act on yourself, outside Atlas. The full record is saved as an evidence snapshot with its SHA-256.</p>
+<p class="muted">"Ready for manual action" records that you consider this ready for you to act on yourself, outside BackToIt. The full record is saved as an evidence snapshot with its SHA-256.</p>
 <form class="decision" method="post" action="/review/{{ v.o.id|urlencode }}/decision">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <label>Your name <input type="text" name="actor" required maxlength="80"></label>

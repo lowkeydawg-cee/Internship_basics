@@ -42,7 +42,8 @@ from opportunity_atlas.net.urls import UnsafeUrlError, canonicalize_url
 from opportunity_atlas.storage.repository import SQLiteRepository
 
 CSP = (
-    "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; "
+    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "
+    "form-action 'self'; "
     "frame-ancestors 'none'; base-uri 'none'"
 )
 ACTIONS = {"approve", "reject", "mark_uncertain"}
@@ -113,7 +114,7 @@ def create_app(db_path: Path | str, csrf_token: str | None = None) -> FastAPI:
         autoescape=select_autoescape(default=True, default_for_string=True),
     )
     env.globals["LABELS"] = LABELS
-    app = FastAPI(title="Opportunity Atlas review", docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="BackToIt review", docs_url=None, redoc_url=None, openapi_url=None)
 
     def repo() -> SQLiteRepository:
         return SQLiteRepository(db_path)
@@ -139,6 +140,12 @@ def create_app(db_path: Path | str, csrf_token: str | None = None) -> FastAPI:
     def old_dashboard_links() -> RedirectResponse:
         # Earlier pages, now part of the single CV dashboard.
         return RedirectResponse("/dashboard", status_code=307)
+
+    @app.get("/dashboard/app.js")
+    def dashboard_js() -> PlainTextResponse:
+        # Same-origin script only: no inline code, no eval, no third-party libraries.
+        text = resources.files("opportunity_atlas.web").joinpath("dashboard.js").read_text("utf-8")
+        return PlainTextResponse(text, media_type="text/javascript")
 
     @app.get("/review/static.css")
     def css() -> PlainTextResponse:
@@ -269,17 +276,26 @@ def create_app(db_path: Path | str, csrf_token: str | None = None) -> FastAPI:
             "blocked": sum(1 for x in results if x.eligibility.outcome.value == "blocked"),
             "closed": sum(1 for x in results if not x.open),
         }
-        shown = [
-            x
+        # Every result is rendered so the page can filter without reloading; the ones
+        # outside the chosen view start hidden (and stay hidden without JavaScript).
+        visible = {
+            x.opportunity_id
             for x in results
             if (scope == "all" or x.in_default_feed) and (show == "all" or x.open)
-        ]
+        }
+        radar = sorted(
+            (x for x in results if x.open and x.days_left is not None and x.days_left >= 0),
+            key=lambda x: (x.days_left, x.title),
+        )[:8]
         html = env.get_template("dashboard.html").render(
             cv=cv,
             reading=reading,
             defaults=defaults_from(reading) if reading else None,
             profile=profile,
-            results=shown,
+            results=results,
+            visible=visible,
+            shown_count=len(visible),
+            radar=radar,
             total=len(results),
             summary=summary,
             show=show,
@@ -369,7 +385,7 @@ def create_app(db_path: Path | str, csrf_token: str | None = None) -> FastAPI:
 
 
 _DASH_MESSAGES = dict(
-    uploaded="CV read. Check what Atlas found below, correct anything wrong, then confirm.",
+    uploaded="CV read. Check what BackToIt found below, correct anything wrong, then confirm.",
     upload_failed="The CV was not read:",
     profile_invalid="Not saved:",
     confirmed="Profile confirmed. Results below are matched against it.",

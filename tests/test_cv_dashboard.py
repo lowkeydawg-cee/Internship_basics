@@ -313,7 +313,7 @@ def test_full_flow_upload_confirm_results_forget(client: TestClient) -> None:
     )
     assert r.status_code == 303
     page = client.get("/dashboard").text
-    assert "What Atlas read" in page
+    assert "What BackToIt read" in page
     assert "Nationality: Rwandan" in page
     assert "788 000 111" not in page  # contact details never shown
     assert "Confirm your profile" in page
@@ -375,3 +375,42 @@ def test_invalid_profile_is_not_saved(client: TestClient) -> None:
     r = client.post("/dashboard/profile", data={"csrf": TOKEN, "citizenships": "Rwanda"})
     assert "Not saved" in r.text
     assert re.search(r"Confirm profile</button>", r.text)  # still unconfirmed
+
+
+def test_dashboard_script_is_same_origin_and_never_sends_or_injects() -> None:
+    from importlib import resources
+
+    js = resources.files("opportunity_atlas.web").joinpath("dashboard.js").read_text("utf-8")
+    for banned in (
+        "fetch(",
+        "XMLHttpRequest",
+        "innerHTML",
+        "outerHTML",
+        "eval(",
+        "new Function",
+        "document.write",
+        "sendBeacon",
+        "WebSocket",
+        ".submit(",
+    ):
+        assert banned not in js, banned
+    assert "textContent" in js
+
+
+def test_dashboard_serves_its_script_under_a_strict_policy(tmp_path: Path) -> None:
+    from opportunity_atlas.web.app import create_app
+
+    client = TestClient(create_app(tmp_path / "x.db", csrf_token=TOKEN))
+    page = client.get("/dashboard")
+    csp = page.headers["content-security-policy"]
+    assert "script-src 'self'" in csp
+    assert "unsafe-inline" not in csp
+    assert "unsafe-eval" not in csp
+    assert '<script src="/dashboard/app.js" defer></script>' in page.text
+    assert "<script>" not in page.text  # no inline code
+    js = client.get("/dashboard/app.js")
+    assert js.status_code == 200
+    assert js.headers["content-type"].startswith("text/javascript")
+    assert 'id="dropzone"' in page.text
+    # The review pages stay script-free.
+    assert "<script" not in client.get("/review").text.lower()

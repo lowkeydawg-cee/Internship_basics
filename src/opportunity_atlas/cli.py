@@ -358,7 +358,7 @@ def _cmd_serve(args: argparse.Namespace, s: Settings) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="atlas")
+    p = argparse.ArgumentParser(prog="backtoit")
     sub = p.add_subparsers(dest="cmd", required=True)
     m = sub.add_parser("migrate")
     m.add_argument("direction", choices=["up", "down"])

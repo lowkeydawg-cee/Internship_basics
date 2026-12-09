@@ -1,6 +1,6 @@
 """Versioned candidate profile.
 
-Every value here is supplied by the candidate. Atlas never fills a field in, never
+Every value here is supplied by the candidate. BackToIt never fills a field in, never
 infers one, and never sends the profile to a source. An empty field means "not stated",
 and rules that need it return UNCLEAR rather than guessing.
 """
