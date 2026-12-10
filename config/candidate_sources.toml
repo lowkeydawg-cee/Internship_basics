@@ -1,0 +1,116 @@
+# Candidate official sources for the "15 real sources" milestone (12 new + the 3 we have).
+# The laptop snapshots each page with scripts/snapshot_sources.py; a candidate becomes a
+# registry source only after its saved page parses, robots.txt allows it, and a person
+# has checked that the organisation is genuine. Backups replace candidates that fail.
+#
+# rwanda_link: why it matters for Rwanda. kind_hint: what the page looks like.
+
+[[candidate]]
+id = "rw-rdb-internship"
+organization = "Rwanda Development Board (RDB)"
+url = "https://internship.rdb.rw/"
+rwanda_link = "Government agency; RDB internship programme for Rwandan graduates"
+kind_hint = "internships"
+
+[[candidate]]
+id = "rw-nisr-jobs"
+organization = "National Institute of Statistics of Rwanda (NISR)"
+url = "https://statistics.gov.rw/notices/jobs"
+rwanda_link = "Government institute in Kigali; job and internship notices"
+kind_hint = "jobs and internships"
+
+[[candidate]]
+id = "rw-unfpa-vacancies"
+organization = "UNFPA Rwanda"
+url = "https://rwanda.unfpa.org/en/vacancies"
+rwanda_link = "UN country office in Kigali; national intern posts"
+kind_hint = "internships"
+
+[[candidate]]
+id = "rw-undp-jobs"
+organization = "UNDP Rwanda"
+url = "https://www.undp.org/rwanda/jobs"
+rwanda_link = "UN country office in Kigali; internships and national posts"
+kind_hint = "internships"
+
+[[candidate]]
+id = "rw-cmu-africa-mcf"
+organization = "Carnegie Mellon University Africa"
+url = "https://africa.engineering.cmu.edu/impact/mastercard-foundation-scholars.html"
+rwanda_link = "Campus in Kigali; Mastercard Foundation scholarships"
+kind_hint = "scholarships"
+
+[[candidate]]
+id = "rw-cmu-africa-aid"
+organization = "Carnegie Mellon University Africa"
+url = "https://www.cmu.edu/africa/prospective-students/financial-aid.html"
+rwanda_link = "Campus in Kigali; financial aid and scholarships"
+kind_hint = "scholarships"
+
+[[candidate]]
+id = "rw-unhcr-announcements"
+organization = "UNHCR Rwanda (Help site)"
+url = "https://help.unhcr.org/rwanda/announcements/"
+rwanda_link = "UNHCR Rwanda; scholarship calls (DAFI, Mastercard Foundation) for refugees in Rwanda"
+kind_hint = "scholarships"
+
+[[candidate]]
+id = "rw-rp-news"
+organization = "Rwanda Polytechnic"
+url = "https://www.rp.ac.rw/updates/news"
+rwanda_link = "Public polytechnic in Rwanda; calls for applications"
+kind_hint = "study places and scholarships"
+
+[[candidate]]
+id = "rw-ur-hscm-announcements"
+organization = "University of Rwanda, College of Medicine and Health Sciences"
+url = "https://hscm.ur.ac.rw/announcement"
+rwanda_link = "Public university in Rwanda; calls and announcements"
+kind_hint = "calls for applications"
+
+[[candidate]]
+id = "eac-scholarships"
+organization = "East African Community (EAC)"
+url = "https://www.eac.int/education/scholarships"
+rwanda_link = "Rwanda is an EAC partner state; scholarships open to EAC citizens"
+kind_hint = "scholarships"
+
+[[candidate]]
+id = "mcf-where-to-apply"
+organization = "Mastercard Foundation"
+url = "https://mastercardfdn.org/en/what-we-do/our-programs/mastercard-foundation-scholars-program/where-to-apply/"
+rwanda_link = "Scholars Program partners include the University of Rwanda, CMU-Africa and ALU in Kigali"
+kind_hint = "scholarship programmes"
+
+[[candidate]]
+id = "rw-rtb-announcements"
+organization = "Rwanda TVET Board (RTB)"
+url = "https://www.rtb.gov.rw/"
+rwanda_link = "Government board; TVET scholarship announcements"
+kind_hint = "scholarships"
+
+# --- backups, used only if a candidate above fails ------------------------------------
+
+[[candidate]]
+id = "rw-mineduc"
+organization = "Ministry of Education (MINEDUC)"
+url = "https://www.mineduc.gov.rw/"
+rwanda_link = "Government ministry; scholarship and education announcements"
+kind_hint = "announcements"
+backup = true
+
+[[candidate]]
+id = "rw-mifotra"
+organization = "Ministry of Public Service and Labour (MIFOTRA)"
+url = "https://www.mifotra.gov.rw/"
+rwanda_link = "Government ministry; internship and employment programmes"
+kind_hint = "announcements"
+backup = true
+
+[[candidate]]
+id = "fulbright-rwanda"
+organization = "Fulbright (U.S. Department of State)"
+url = "https://us.fulbrightonline.org/countries/sub-saharan-africa/rwanda/1566"
+rwanda_link = "Fulbright awards connected to Rwanda"
+kind_hint = "scholarships"
+backup = true

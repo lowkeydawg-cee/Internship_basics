@@ -116,8 +116,9 @@ class RobotsPolicy:
     """Caches robots.txt per host.
 
     If robots.txt cannot be fetched because of a 401/403 we treat the whole site as
-    disallowed. A 404 means no rules (allowed), matching the robots.txt RFC 9309.
-    Network errors are treated as disallowed: we would rather skip than guess.
+    disallowed. Other 4xx answers (404, 410…) mean no rules (allowed), and a server
+    error (5xx) means the site is unreachable, so everything is disallowed, matching
+    RFC 9309 section 2.3.1. Network errors are treated as disallowed too.
     """
 
     def __init__(self, user_agent: str, fetch: Callable[[str], tuple[int, str]]) -> None:
@@ -147,7 +148,7 @@ class RobotsPolicy:
             status, body = self._fetch(f"{origin}/robots.txt")
         except Exception:
             return False
-        if status in (401, 403):
+        if status in (401, 403) or status >= 500:
             return False
         if status >= 400:
             return True
