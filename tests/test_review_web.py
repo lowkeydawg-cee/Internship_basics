@@ -63,7 +63,7 @@ def db(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
 
 @pytest.fixture
 def client(db: Path) -> TestClient:
-    return TestClient(create_app(db, csrf_token=TOKEN), follow_redirects=False)
+    return TestClient(create_app(db, csrf_token=TOKEN, show_demo=True), follow_redirects=False)
 
 
 def _find(db: Path, title: str, source_id: str | None = None) -> Opportunity:

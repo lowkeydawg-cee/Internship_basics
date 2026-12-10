@@ -102,6 +102,7 @@ def test_migrations_reversible() -> None:
         "0003_rwanda_trust_review",
         "0004_cv_dashboard",
         "0005_source_health",
+        "0006_app_state",
     ]
     assert migrate.upgrade(conn) == both
     assert migrate.upgrade(conn) == []
@@ -109,6 +110,9 @@ def test_migrations_reversible() -> None:
     def tables() -> set[str]:
         return {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
 
+    assert "app_state" in tables()
+    assert migrate.downgrade(conn) == ["0006_app_state"]
+    assert "app_state" not in tables()
     assert "source_health" in tables()
     assert migrate.downgrade(conn) == ["0005_source_health"]
     assert "source_health" not in tables()

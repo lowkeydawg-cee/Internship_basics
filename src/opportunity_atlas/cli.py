@@ -35,7 +35,7 @@ from opportunity_atlas.net.urls import registrable_domain
 from opportunity_atlas.observability import configure
 from opportunity_atlas.pipeline.derive import refresh_derived
 from opportunity_atlas.pipeline.discover import Fetcher, run_discovery
-from opportunity_atlas.sources import load_registry
+from opportunity_atlas.sources import is_demo, load_registry
 from opportunity_atlas.storage import migrate
 from opportunity_atlas.storage.repository import SQLiteRepository
 
@@ -222,6 +222,120 @@ def _cmd_discover(args: argparse.Namespace, s: Settings) -> int:
     return 1 if failed else 0
 
 
+def _cmd_daily(args: argparse.Namespace, s: Settings) -> int:
+    """One scheduled check of every enabled real source (never the fictional demo ones)."""
+    sources = load_registry(s.sources_file)
+    selected = [x for x in sources.values() if x.enabled and not is_demo(x.id)]
+    if not selected:
+        print("note: no real sources are enabled in the registry", file=sys.stderr)
+        return 0
+    profile = _profile(s.profile_file)
+    s.database_path.parent.mkdir(parents=True, exist_ok=True)
+    repo = SQLiteRepository(s.database_path)
+    client = PoliteHttpClient(
+        s.user_agent,
+        timeout=s.http_timeout_seconds,
+        max_attempts=s.http_max_attempts,
+        guard=SsrfGuard(crawl_allowlist(sources)),
+    )
+    started = datetime.now(UTC)
+    try:
+        failed = _crawl(sources, selected, client, repo, profile, started.date())
+    finally:
+        client.close()
+        repo.close()
+    print(
+        json.dumps(
+            {
+                "daily": {
+                    "started_at": started.isoformat(timespec="seconds"),
+                    "sources": len(selected),
+                    "failed": failed,
+                }
+            }
+        ),
+        flush=True,
+    )
+    # A source that is blocked or down is recorded in source health; the run itself
+    # only fails when nothing could be checked at all.
+    return 1 if failed == len(selected) else 0
+
+
+UNIT_NAME = "backtoit-daily"
+
+
+def _units(project: Path, uv: str, at: str) -> dict[str, str]:
+    service = (
+        "[Unit]\n"
+        "Description=BackToIt daily check of real opportunity sources\n"
+        "Wants=network-online.target\nAfter=network-online.target\n\n"
+        "[Service]\nType=oneshot\n"
+        f"WorkingDirectory={project}\n"
+        f"ExecStart={uv} run backtoit daily\n"
+        "Nice=10\n"
+    )
+    timer = (
+        "[Unit]\nDescription=Run BackToIt once a day\n\n"
+        f"[Timer]\nOnCalendar=*-*-* {at}:00\n"
+        "Persistent=true\nRandomizedDelaySec=15min\n\n"
+        "[Install]\nWantedBy=timers.target\n"
+    )
+    return {f"{UNIT_NAME}.service": service, f"{UNIT_NAME}.timer": timer}
+
+
+def _cmd_schedule(args: argparse.Namespace, s: Settings) -> int:
+    """Show, install or remove a daily systemd user timer that runs `backtoit daily`."""
+    import re
+    import shutil
+    import subprocess  # nosec B404 - fixed argument lists, no shell
+
+    if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", args.at):
+        print("error: --at needs a time like 06:30 (24-hour clock)", file=sys.stderr)
+        return 2
+    uv = shutil.which("uv") or "uv"
+    units = _units(Path.cwd(), uv, args.at)
+    target = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "systemd/user"
+    systemctl = shutil.which("systemctl")
+    if args.uninstall:
+        if systemctl:
+            subprocess.run(  # noqa: S603  # nosec B603
+                [systemctl, "--user", "disable", "--now", f"{UNIT_NAME}.timer"], check=False
+            )
+        for name in units:
+            (target / name).unlink(missing_ok=True)
+        print("Daily runs turned off.")
+        return 0
+    if not args.install:
+        for name, text in units.items():
+            print(f"# {target / name}\n{text}")
+        print(
+            "# Nothing was installed. Run `uv run backtoit schedule --install` to turn on\n"
+            f"# daily runs at {args.at}, or add this cron line instead (crontab -e):\n"
+            f"# {args.at[3:]} {args.at[:2]} * * * cd {Path.cwd()} && {uv} run backtoit daily"
+        )
+        return 0
+    if not systemctl:
+        print(
+            "error: systemctl not found; use the cron line from `backtoit schedule`",
+            file=sys.stderr,
+        )
+        return 2
+    target.mkdir(parents=True, exist_ok=True)
+    for name, text in units.items():
+        (target / name).write_text(text, "utf-8")
+    for cmd in (["daemon-reload"], ["enable", "--now", f"{UNIT_NAME}.timer"]):
+        done = subprocess.run([systemctl, "--user", *cmd], check=False)  # noqa: S603  # nosec B603
+        if done.returncode != 0:
+            print(f"error: systemctl --user {' '.join(cmd)} failed", file=sys.stderr)
+            return 1
+    print(
+        f"Daily runs are on: every day at {args.at} (or at the next start-up if the laptop\n"
+        f"was off). Check with: systemctl --user list-timers {UNIT_NAME}.timer\n"
+        "Turn off with: uv run backtoit schedule --uninstall"
+    )
+    return 0
+
+
 def _cmd_seed_demo(args: argparse.Namespace, s: Settings) -> int:
     """Offline demo: replay saved Rwanda fixtures over several crawl runs. No network."""
     with Path(args.runs).open("rb") as fh:
@@ -353,7 +467,12 @@ def _cmd_serve(args: argparse.Namespace, s: Settings) -> int:
         f"(review page: /review; press Ctrl+C to stop)",
         flush=True,
     )
-    uvicorn.run(create_app(s.database_path), host=host, port=args.port, log_level="warning")
+    uvicorn.run(
+        create_app(s.database_path, show_demo=args.demo),
+        host=host,
+        port=args.port,
+        log_level="warning",
+    )
     return 0
 
 
@@ -395,6 +514,13 @@ def build_parser() -> argparse.ArgumentParser:
     sv.add_argument("--host", default="127.0.0.1")
     sv.add_argument("--port", type=int, default=8765)
     sv.add_argument("--allow-remote", action="store_true")
+    sv.add_argument("--demo", action="store_true", help="show fictional demo listings too")
+    sub.add_parser("daily", help="check every enabled real source once (for a daily timer)")
+    sc = sub.add_parser("schedule", help="show or install a daily timer for `backtoit daily`")
+    sc.add_argument("--at", default="06:00", help="time of day, 24-hour clock (default 06:00)")
+    act = sc.add_mutually_exclusive_group()
+    act.add_argument("--install", action="store_true", help="install and start the timer")
+    act.add_argument("--uninstall", action="store_true", help="stop and remove the timer")
     return p
 
 
@@ -410,6 +536,8 @@ def main(argv: list[str] | None = None) -> int:
         "list": _cmd_list,
         "review": _cmd_review,
         "serve": _cmd_serve,
+        "daily": _cmd_daily,
+        "schedule": _cmd_schedule,
     }[args.cmd]
     try:
         return handler(args, s)

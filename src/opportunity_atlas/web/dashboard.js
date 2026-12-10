@@ -83,13 +83,13 @@
     var starCount = $("#star-count");
     var expand = $("#expand-all");
     var stars = loadStars();
-    var FILTER_KEYS = ["q", "v", "e", "soon", "star", "closed", "intl", "sort"];
+    var FILTER_KEYS = ["q", "v", "e", "new", "soon", "star", "closed", "intl", "sort"];
 
     toolbar.hidden = false;
     var nojs = $("#nojs-filters");
     if (nojs) { nojs.hidden = true; }
 
-    var state = { verif: {}, elig: {}, soon: false, starred: false, closed: false, intl: false };
+    var state = { verif: {}, elig: {}, fresh: false, soon: false, starred: false, closed: false, intl: false };
     $all(".chip", toolbar).forEach(function (c) {
       var f = c.getAttribute("data-f");
       if ((f === "closed" || f === "intl") && c.getAttribute("aria-pressed") === "true") { state[f] = true; }
@@ -104,6 +104,7 @@
       (u.get("e") || "").split(",").forEach(function (x) { if (x) { state.elig[x] = true; } });
       ["soon", "closed", "intl"].forEach(function (k) { if (u.get(k) === "1") { state[k] = true; } });
       if (u.get("star") === "1") { state.starred = true; }
+      if (u.get("new") === "1") { state.fresh = true; }
       if (u.get("sort") && sort) {
         var want = u.get("sort");
         for (var i = 0; i < sort.options.length; i++) { if (sort.options[i].value === want) { sort.value = want; } }
@@ -118,6 +119,7 @@
       var e = Object.keys(state.elig).filter(function (k) { return state.elig[k]; });
       if (v.length) { u.set("v", v.join(",")); }
       if (e.length) { u.set("e", e.join(",")); }
+      if (state.fresh) { u.set("new", "1"); }
       if (state.soon) { u.set("soon", "1"); }
       if (state.starred) { u.set("star", "1"); }
       if (state.closed) { u.set("closed", "1"); }
@@ -139,6 +141,7 @@
       if (!state.intl && d.feed !== "yes") { return false; }
       if (anyOn(state.verif) && !state.verif[d.verif]) { return false; }
       if (anyOn(state.elig) && !state.elig[d.elig]) { return false; }
+      if (state.fresh && d.new !== "yes") { return false; }
       if (state.soon) {
         var days = num(d.days, -1);
         if (days < 0 || days > 14) { return false; }
@@ -213,7 +216,7 @@
     }
 
     function reset() {
-      state.verif = {}; state.elig = {}; state.soon = false; state.starred = false;
+      state.verif = {}; state.elig = {}; state.fresh = false; state.soon = false; state.starred = false;
       state.closed = false; state.intl = false;
       if (q) { q.value = ""; }
     }

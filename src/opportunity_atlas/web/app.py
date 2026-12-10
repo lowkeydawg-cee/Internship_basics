@@ -13,7 +13,7 @@ import json
 import secrets
 import uuid
 from collections.abc import Awaitable, Callable
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from importlib import resources
 from pathlib import Path
 from typing import Annotated, Any
@@ -39,6 +39,7 @@ from opportunity_atlas.matching.rwanda import (
 from opportunity_atlas.matching.score import ScoreResult
 from opportunity_atlas.matching.verification import VerificationResult
 from opportunity_atlas.net.urls import UnsafeUrlError, canonicalize_url
+from opportunity_atlas.sources import is_demo
 from opportunity_atlas.storage.repository import SQLiteRepository
 
 CSP = (
@@ -107,8 +108,25 @@ def _snapshot(o: Opportunity, documents: list[dict[str, object]]) -> str:
     )
 
 
-def create_app(db_path: Path | str, csrf_token: str | None = None) -> FastAPI:
+# A gap this long between two dashboard views starts a new "visit".
+VISIT_GAP = timedelta(minutes=30)
+# Real listings older than this are flagged as stale on the dashboard.
+STALE_AFTER = timedelta(hours=36)
+
+
+def create_app(
+    db_path: Path | str, csrf_token: str | None = None, show_demo: bool = False
+) -> FastAPI:
+    """``show_demo`` makes the fictional demo sources visible by default (``?demo=1``
+    shows them for one view, ``?demo=0`` hides them)."""
     token = csrf_token or secrets.token_urlsafe(32)
+
+    def demo_on(demo: str | None) -> bool:
+        return show_demo if demo is None else demo == "1"
+
+    def keep(source_id: str, demo: bool) -> bool:
+        return demo or not is_demo(source_id)
+
     env = Environment(
         loader=PackageLoader("opportunity_atlas.web", "templates"),
         autoescape=select_autoescape(default=True, default_for_string=True),
@@ -153,13 +171,18 @@ def create_app(db_path: Path | str, csrf_token: str | None = None) -> FastAPI:
         return PlainTextResponse(text, media_type="text/css")
 
     @app.get("/review", response_class=HTMLResponse)
-    def review_list(scope: str = "rwanda", show: str = "primary") -> HTMLResponse:
+    def review_list(
+        scope: str = "rwanda", show: str = "primary", demo: str | None = None
+    ) -> HTMLResponse:
+        with_demo = demo_on(demo)
         r = repo()
         try:
-            rows = [view_model(o) for o in r.list_opportunities()]
-            health = r.latest_health()
+            all_opps = r.list_opportunities()
+            rows = [view_model(o) for o in all_opps if keep(o.source_id, with_demo)]
+            health = [h for h in r.latest_health() if keep(h.source_id, with_demo)]
         finally:
             r.close()
+        demo_hidden = 0 if with_demo else sum(1 for o in all_opps if is_demo(o.source_id))
         if scope != "all":
             rows = [v for v in rows if v["relevance"] and v["relevance"].category in DEFAULT_FEED]
         hidden_dupes = sum(1 for v in rows if not v["is_primary"])
@@ -177,6 +200,9 @@ def create_app(db_path: Path | str, csrf_token: str | None = None) -> FastAPI:
             hidden_dupes=hidden_dupes,
             general=RwandaRelevance.GENERAL_INTERNATIONAL,
             health=health,
+            demo_shown=with_demo,
+            demo_hidden=demo_hidden,
+            page_path="/review",
         )
         return HTMLResponse(html)
 
@@ -254,14 +280,55 @@ def create_app(db_path: Path | str, csrf_token: str | None = None) -> FastAPI:
 
     @app.get("/dashboard", response_class=HTMLResponse)
     def dashboard(
-        show: str = "open", scope: str = "rwanda", msg: str | None = None
+        show: str = "open", scope: str = "rwanda", msg: str | None = None, demo: str | None = None
     ) -> HTMLResponse:
+        with_demo = demo_on(demo)
+        now = datetime.now(UTC)
         r = repo()
         try:
             cv = r.latest_cv()
-            opps = r.list_opportunities()
+            all_opps = r.list_opportunities()
+            first_seen = r.first_seen_times()
+            runs = r.last_runs()
+            health = {h.source_id: h for h in r.latest_health()}
+            # "New since your last visit": a visit ends after VISIT_GAP without a view,
+            # so reloading the page does not clear the new marks.
+            last = r.get_state("dashboard_last_view")
+            previous = r.get_state("dashboard_previous_visit")
+            if last is not None and now - datetime.fromisoformat(last) > VISIT_GAP:
+                previous = last
+                r.set_state("dashboard_previous_visit", last)
+            r.set_state("dashboard_last_view", now.isoformat())
         finally:
             r.close()
+        opps = [o for o in all_opps if keep(o.source_id, with_demo)]
+        demo_hidden = len(all_opps) - len(opps)
+        since = datetime.fromisoformat(previous) if previous else None
+        new_ids = {
+            o.id
+            for o in opps
+            if since is not None and o.id in first_seen and first_seen[o.id] > since
+        }
+        checked = sorted(
+            (
+                {
+                    "source_id": sid,
+                    "started_at": run["started_at"],
+                    "status": run["status"],
+                    "health": health[sid].state.value if sid in health else None,
+                }
+                for sid, run in runs.items()
+                if keep(sid, with_demo)
+            ),
+            key=lambda c: str(c["source_id"]),
+        )
+        real_times = [run["started_at"] for sid, run in runs.items() if not is_demo(sid)]
+        newest = max(real_times) if real_times else None  # type: ignore[type-var]
+        stale_days = (
+            (now - newest).days
+            if isinstance(newest, datetime) and now - newest > STALE_AFTER
+            else None
+        )
         reading = CvReading.model_validate_json(str(cv["reading_json"])) if cv else None
         profile = (
             CandidateProfile.model_validate_json(str(cv["confirmed_profile_json"]))
@@ -310,6 +377,14 @@ def create_app(db_path: Path | str, csrf_token: str | None = None) -> FastAPI:
             msg_key=msg,
             accept=",".join(ALLOWED_SUFFIXES),
             max_mb=MAX_CV_BYTES // 1_000_000,
+            new_ids=new_ids,
+            since=since,
+            checked=checked,
+            newest_check=newest,
+            stale_days=stale_days,
+            demo_shown=with_demo,
+            demo_hidden=demo_hidden,
+            page_path="/dashboard",
         )
         return HTMLResponse(html)
 

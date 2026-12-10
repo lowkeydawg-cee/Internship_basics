@@ -556,7 +556,7 @@ def test_demo_records_every_state_and_closes_nothing_in_the_bad_run(demo_db: Pat
 
 
 def test_preview_shows_each_health_state(demo_db: Path) -> None:
-    client = TestClient(create_app(demo_db, csrf_token="t"))
+    client = TestClient(create_app(demo_db, csrf_token="t", show_demo=True))
     html = client.get("/review").text
     assert 'id="source-health"' in html
     for state in ("healthy", "degraded", "parser_broken", "blocked", "failed"):
@@ -618,7 +618,7 @@ def test_preview_lists_worst_sources_first(demo_db: Path) -> None:
     finally:
         r.close()
     assert states[:5] == [S.PARSER_BROKEN, S.FAILED, S.BLOCKED, S.DEGRADED, S.HEALTHY]
-    html = TestClient(create_app(demo_db, csrf_token="t")).get("/review").text
+    html = TestClient(create_app(demo_db, csrf_token="t", show_demo=True)).get("/review").text
     table = html[html.index('id="source-health"') :]
     assert table.index("h-parser_broken") < table.index("h-healthy")
 
@@ -635,6 +635,6 @@ def test_preview_escapes_page_controlled_text_in_health(
         r.record_health(h.model_copy(update={"run_id": run.id, "source_id": "demo-rw-minict"}))
     finally:
         r.close()
-    html = TestClient(create_app(db, csrf_token="t")).get("/review").text
+    html = TestClient(create_app(db, csrf_token="t", show_demo=True)).get("/review").text
     assert "<script>alert(1)" not in html
     assert "&lt;script&gt;" in html

@@ -10,6 +10,15 @@
 </ol>
 {% if msg %}<div class="banner {{ 'notice' if msg_key in ('uploaded', 'confirmed', 'forgotten') else '' }}">{{ msg }}</div>{% endif %}
 
+<section class="card fresh" id="freshness">
+  <h2>Data freshness</h2>
+  {% if stale_days is not none %}<div class="banner">Real listings were last checked {{ stale_days }} day{{ 's' if stale_days != 1 }} ago, so deadlines may have changed. Run <span class="quote">uv run backtoit daily</span>, or turn on daily runs with <span class="quote">uv run backtoit schedule --install</span>.</div>{% endif %}
+  {% if checked %}
+  <p class="muted">{% if newest_check %}Last check of a real source: {{ newest_check.strftime("%Y-%m-%d %H:%M") }} UTC.{% endif %} {% if since %}“New” marks listings first found after your last visit ({{ since.strftime("%Y-%m-%d %H:%M") }} UTC).{% else %}Listings found after this visit will be marked “New” next time.{% endif %}</p>
+  <ul class="checked">{% for c in checked %}<li><span class="quote">{{ c.source_id }}</span> {{ c.started_at.strftime("%d %b %H:%M") }} UTC {% if c.health %}<span class="badge h-{{ c.health }}">{{ c.health|replace("_", " ") }}</span>{% else %}<span class="badge info">{{ c.status }}</span>{% endif %}</li>{% endfor %}</ul>
+  {% else %}<p class="muted">No source has been checked yet. Run <span class="quote">uv run backtoit daily</span>.</p>{% endif %}
+</section>
+
 <section class="card" id="upload"><h2>1 · Upload your CV</h2>
 <p class="muted">Read on this computer only. Nothing is uploaded to any website, emailed or sent to an AI model. E-mail addresses, phone numbers and ID numbers are removed before the text is stored. A new upload replaces the old one.</p>
 <form class="upload" id="cv-form" method="post" action="/dashboard/cv" enctype="multipart/form-data" data-max-bytes="{{ max_mb * 1000000 }}" data-accept="{{ accept }}">
@@ -133,6 +142,7 @@
     <button type="button" class="chip" data-f="elig" data-v="blocked" aria-pressed="false">Blocked</button>
   </div>
   <div class="chipset" role="group" aria-label="More filters">
+    <button type="button" class="chip" data-f="fresh" aria-pressed="false">New since your last visit ({{ results|selectattr('opportunity_id', 'in', new_ids)|list|length }})</button>
     <button type="button" class="chip" data-f="soon" aria-pressed="false">Closes within 14 days</button>
     <button type="button" class="chip" data-f="starred" aria-pressed="false">★ My shortlist (<span id="star-count">0</span>)</button>
     <button type="button" class="chip" data-f="closed" aria-pressed="{{ 'true' if show == 'all' else 'false' }}">Include closed</button>
@@ -163,13 +173,13 @@
 <article class="result {{ 'closed' if not r.open }}" id="r-{{ r.opportunity_id|replace(':', '-') }}"
   data-id="{{ r.opportunity_id }}" data-title="{{ r.title }}" data-score="{{ r.score.total }}" data-days="{{ r.days_left if r.days_left is not none else '' }}"
   data-verif="{{ r.verification.level }}" data-vpassed="{{ r.verification.passed }}" data-elig="{{ r.eligibility.outcome.value }}"
-  data-open="{{ 'yes' if r.open else 'no' }}" data-feed="{{ 'yes' if r.in_default_feed else 'no' }}"
+  data-new="{{ 'yes' if r.opportunity_id in new_ids else 'no' }}" data-open="{{ 'yes' if r.open else 'no' }}" data-feed="{{ 'yes' if r.in_default_feed else 'no' }}"
   data-text="{{ (r.title ~ ' ' ~ (r.organization or '') ~ ' ' ~ r.relevance ~ ' ' ~ r.overlap|join(' '))|lower }}"
   {{ 'hidden' if r.opportunity_id not in visible }}>
   <div class="result-head">
     <div class="scorebox" data-dial="{{ r.score.total }}"><b>{{ r.score.total }}</b><span>/100</span><meter min="0" max="100" low="40" high="70" optimum="100" value="{{ r.score.total }}">{{ r.score.total }}/100</meter></div>
     <div class="result-title">
-      <a href="/review/{{ r.opportunity_id|urlencode }}">{{ r.title }}</a>
+      {% if r.opportunity_id in new_ids %}<span class="badge new">New</span> {% endif %}<a href="/review/{{ r.opportunity_id|urlencode }}">{{ r.title }}</a>
       <div class="muted">{{ r.organization or "organization not stated" }} · {{ r.relevance }} · {{ r.source_id }}</div>
       <div class="chips">
         <span class="badge v-{{ r.verification.level }}">{{ r.verification.label }}</span>

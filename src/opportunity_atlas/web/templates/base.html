@@ -13,6 +13,7 @@
   <p>Offline preview. Nothing here applies, emails, messages, uploads or posts. "Ready for manual action" only records your decision.</p>
 </header>
 <main>
+{% if page_path is defined %}{% if demo_shown %}<div class="demo-bar on">Showing fictional demo listings (organisations named “Atlas Demo …”). <a href="{{ page_path }}?demo=0">Hide demo listings</a></div>{% elif demo_hidden %}<div class="demo-bar">{{ demo_hidden }} fictional demo listing{{ 's' if demo_hidden != 1 }} hidden; only real sources are shown. <a href="{{ page_path }}?demo=1">Show the demo</a></div>{% endif %}{% endif %}
 {% block content %}{% endblock %}
 </main>
 {% block scripts %}{% endblock %}

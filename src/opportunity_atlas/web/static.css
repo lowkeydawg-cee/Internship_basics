@@ -162,3 +162,10 @@ button.level-btn:hover, button.level-btn.active { background:#eef3fc; box-shadow
 .pill.on, .pill:has(input:checked) { background:var(--leaf); border-color:var(--leaf); color:#fff; }
 .pill:focus-within { outline:2px solid var(--sky); outline-offset:2px; }
 .skill-count { display:block; margin-top:6px; font-size:13px; }
+
+/* Demo separation and freshness */
+.demo-bar { font-size:13px; padding:8px 14px; border-radius:8px; margin-bottom:14px; background:#fff; border:1px dashed var(--line); color:var(--muted); }
+.demo-bar.on { border-color:var(--ochre); color:#7a4f0e; background:#fdf8ee; }
+.badge.new { color:#fff; background:var(--sky); border-color:var(--sky); }
+ul.checked { list-style:none; padding:0; margin:6px 0 0; display:flex; flex-wrap:wrap; gap:6px 16px; font-size:13px; }
+#freshness h2 { margin-bottom:6px; }

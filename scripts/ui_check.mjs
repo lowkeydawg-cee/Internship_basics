@@ -59,7 +59,7 @@ check(!(await page.locator("#nojs-filters").isVisible()), "plain no-JavaScript l
 
 const shownCount = async () => Number((await page.textContent("#shown")).match(/Showing (\d+)/)[1]);
 const visibleCards = () => page.locator("article.result:not([hidden])");
-const start = await shownCount();
+let start = await shownCount();
 check(start > 0 && start === (await visibleCards().count()), `counter matches visible results (${start})`);
 
 // 3. Live search.
@@ -134,8 +134,13 @@ await page.waitForTimeout(300);
 const dotCard = page.locator(`article.result[data-id="${dotId}"]`);
 check(await dotCard.evaluate((e) => !e.hidden && e.classList.contains("flash")), "clicking a dot jumps to that listing");
 
-// 11. Skill chips.
-await page.click("#clear");
+// 11. Demo listings are hidden by default and can be shown; skill chips (the demo
+// listings name the demo CV's skills, so they are shown for this check).
+check((await page.textContent(".demo-bar")).includes("hidden"), "fictional demo listings are hidden by default");
+check(await page.locator('.chip[data-f="fresh"]').count() === 1, "a 'New since your last visit' filter is offered");
+await page.goto(`${base}/dashboard?demo=1`);
+check((await page.textContent(".demo-bar")).includes("Showing fictional demo"), "'Show the demo' brings the demo listings back, clearly labelled");
+start = await shownCount();
 const chip = page.locator("article.result:not([hidden]) .skill-chip").first();
 if (await chip.count()) {
   const skill = await chip.getAttribute("data-skill");

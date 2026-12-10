@@ -449,6 +449,42 @@ class SQLiteRepository:
         rows = self.conn.execute(sql + " ORDER BY retrieved_at DESC, rowid DESC", args)
         return [self._health(r) for r in rows]
 
+    # local app state and freshness ------------------------------------------
+    def get_state(self, key: str) -> str | None:
+        row = self.conn.execute("SELECT value FROM app_state WHERE key = ?", (key,)).fetchone()
+        return str(row["value"]) if row else None
+
+    def set_state(self, key: str, value: str) -> None:
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO app_state (key, value, updated_at) VALUES (?, ?, ?) "
+                "ON CONFLICT(key) DO UPDATE SET value = excluded.value, "
+                "updated_at = excluded.updated_at",
+                (key, value, _now()),
+            )
+
+    def first_seen_times(self) -> dict[str, datetime]:
+        """When each listing was first found: the start of its first crawl run."""
+        rows = self.conn.execute(
+            "SELECT o.id AS id, r.started_at AS t FROM opportunities o "
+            "JOIN crawl_runs r ON r.id = o.first_seen_run_id"
+        ).fetchall()
+        return {str(row["id"]): datetime.fromisoformat(str(row["t"])) for row in rows}
+
+    def last_runs(self) -> dict[str, dict[str, object]]:
+        """The newest crawl run of each source: when it started and how it ended."""
+        rows = self.conn.execute(
+            "SELECT source_id, started_at, status FROM crawl_runs r WHERE started_at = "
+            "(SELECT MAX(started_at) FROM crawl_runs x WHERE x.source_id = r.source_id)"
+        ).fetchall()
+        return {
+            str(row["source_id"]): {
+                "started_at": datetime.fromisoformat(str(row["started_at"])),
+                "status": str(row["status"]),
+            }
+            for row in rows
+        }
+
     def latest_health(self) -> list[SourceHealth]:
         """The newest verdict for each source, worst state first, then by source id."""
         seen: dict[str, SourceHealth] = {}

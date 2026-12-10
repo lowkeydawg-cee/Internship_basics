@@ -195,6 +195,31 @@ employer's own careers page, confirm it links to that board, and set
 `board_verified = true` with `board_verified_evidence = "<that page's URL>"`. Anyone can
 open a job board under any company name, so this check matters.
 
+## Daily runs and fresh data
+
+`uv run backtoit daily` checks every enabled **real** source once (never the fictional
+demo ones), with the same robots.txt, rate-limit and SSRF rules as any crawl. To run it
+automatically every morning on Ubuntu:
+
+```bash
+uv run backtoit schedule            # shows the timer it would install; changes nothing
+uv run backtoit schedule --install  # daily at 06:00 (or --at 07:30); runs at start-up if missed
+uv run backtoit schedule --uninstall
+```
+
+The dashboard's **Data freshness** card shows when each source was last checked and its
+health. A warning appears when real listings are more than 36 hours old. Listings
+first found after your previous visit get a **New** badge and a "New since your last
+visit" filter (a visit ends after 30 minutes without opening the dashboard).
+
+## Demo listings are kept apart
+
+Sources whose id starts with `demo-` are fictional (organisations named "Atlas Demo …").
+They are **hidden by default** on the dashboard and review page; a bar says how many are
+hidden, with a link to show them (`?demo=1`). `backtoit serve --demo` shows them by
+default. A source on a fictional `atlas-demo-*` domain must use a `demo-` id, so a
+fictional listing can never pass as real.
+
 ## Closed listings
 
 A listing missing from 2 *healthy* runs of its source gets `closed_at` set. It is never
