@@ -296,6 +296,12 @@
       });
     });
 
+    // Arriving from the Alerts screen with #r-<id>: show and flash that listing.
+    if (location.hash.indexOf("#r-") === 0) {
+      var target = cards.filter(function (c) { return "#" + c.id === location.hash; })[0];
+      if (target) { jumpTo(target); }
+    }
+
     // Deadlines ahead: one dot per open listing with a known deadline.
     var timeline = $("#timeline"), track = $("#tl-track");
     if (timeline && track) {
