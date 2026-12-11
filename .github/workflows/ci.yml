@@ -31,8 +31,8 @@ jobs:
         run: |
           uv run atlas seed-demo > /dev/null
           uv run atlas seed-demo > /dev/null
-          test "$(uv run atlas list --include-international | wc -l)" -eq 28
-          test "$(uv run atlas list | wc -l)" -eq 27
+          test "$(uv run atlas list --include-international | wc -l)" -eq 64
+          test "$(uv run atlas list | wc -l)" -eq 47
           for s in uncertain rejected expired; do
             uv run atlas list --status "$s" | grep -q . || { echo "missing $s"; exit 1; }
           done

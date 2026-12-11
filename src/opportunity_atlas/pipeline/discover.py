@@ -5,6 +5,7 @@ Every external dependency (fetcher, repository, clock) is injected.
 
 from __future__ import annotations
 
+import re
 import time
 from collections.abc import Callable
 from datetime import UTC, date, datetime
@@ -58,12 +59,24 @@ class Fetcher(Protocol):
     def get(self, url: str, min_interval: float = ..., max_bytes: int = ...) -> FetchResult: ...
 
 
+def _keep_matching_titles(source: Source, found: list[ListingCandidate]) -> list[ListingCandidate]:
+    """Feeds and pages that mix news with calls (a university's announcements, a job
+    board) keep only the titles the registry's title_pattern names. Without a pattern,
+    everything is kept."""
+    if not source.title_pattern:
+        return found
+    pattern = re.compile(source.title_pattern)
+    return [c for c in found if c.title.value and pattern.search(c.title.value)]
+
+
 def parse(source: Source, result: FetchResult) -> list[ListingCandidate]:
     match source.kind:
         case SourceKind.RSS:
-            return parse_feed(source, result.text, result.final_url)
+            return _keep_matching_titles(source, parse_feed(source, result.text, result.final_url))
         case SourceKind.HTML:
-            return parse_career_page(source, result.text, result.final_url)
+            return _keep_matching_titles(
+                source, parse_career_page(source, result.text, result.final_url)
+            )
         case SourceKind.GREENHOUSE:
             return parse_greenhouse(source, result.text, result.final_url)
         case SourceKind.LEVER:

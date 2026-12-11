@@ -2,7 +2,7 @@
 
 Newest last. Each entry: context, decision, consequences.
 
-**D-001 (2026-12-07) Fresh repository.** No existing Opportunity Atlas code was found in
+**D-001 (2026-12-07) Fresh repository.** No existing BackToIt code was found in
 the workspace or the GitHub repositories visible to this session, so the project was
 scaffolded from scratch with `uv init --lib`. *Consequence:* nothing was rewritten.
 
@@ -33,7 +33,7 @@ mean "disallowed"; 404 means "no rules" per RFC 9309.
 canonicalized and checked so scheme downgrades and cross-domain hops are visible to policy.
 
 **D-009 Offline demo by default.** The shipped registry uses `example.edu`/`example.org`
-domains and `atlas discover --offline` reads saved fixtures, so a fresh checkout never
+domains and `backtoit discover --offline` reads saved fixtures, so a fresh checkout never
 crawls a real site by accident.
 
 **D-010 (2026-12-07) Reach and fit before model extraction.** Greenhouse and Lever publish

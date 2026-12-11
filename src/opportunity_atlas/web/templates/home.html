@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}BackToIt: internships and scholarships for students in Rwanda{% endblock %}
+{% block body_class %}home{% endblock %}
+{% block note_extra %}{% endblock %}
+{% macro kind(src) -%}
+{%- if src.role.value == "discovery_lead" -%}Lead only
+{%- elif src.kind.value == "rss" -%}Feed
+{%- elif src.kind.value in ("greenhouse", "lever") -%}Job board
+{%- else -%}Web page{%- endif -%}
+{%- endmacro %}
+{% block content %}
+<section class="hero">
+  <div>
+    <p class="eyebrow">Internships and scholarships · Rwanda</p>
+    <h1>Find it. Check it. Apply yourself.</h1>
+    <p class="lede">BackToIt reads {{ official_count or "a short list of" }} official sources for students in Rwanda{% if source_count > official_count %} (plus {{ source_count - official_count }} job site{{ "s" if source_count - official_count != 1 }} used only as leads){% endif %}, keeps the exact words behind every date and link, stops scams, and matches what is open to your CV.</p>
+    <div class="ctas">
+      <a class="btn solid" href="/dashboard">Open my dashboard</a>
+      <a class="btn" href="/how-it-works">How it works</a>
+    </div>
+    <ul class="facts">
+      <li><b>{{ official_count }}</b>official sources</li>
+      <li><b>{{ open_count }}</b>calls not yet closed</li>
+      <li><b>{{ last_read.strftime("%-d %b") if last_read else "Not yet" }}</b>last read</li>
+    </ul>
+  </div>
+
+  <div class="board" aria-labelledby="board-h">
+    <div class="board-head"><span id="board-h">Closing next</span><span>As of {{ today.strftime("%-d %b %Y") }}</span></div>
+    {% if board %}
+    <ol>
+      {% for v in board %}
+      <li><a href="/review/{{ v.o.id|urlencode }}">
+        <span class="days">{{ v.days }}<small>{{ "day" if v.days == 1 else "days" }}</small></span>
+        <span class="what">{{ v.o.title }}<span>{{ v.o.organization or "Organization not stated" }}</span></span>
+        <span class="badge b-{{ v.badge }}">{{ v.badge|replace("_", " ") }}</span>
+      </a></li>
+      {% endfor %}
+    </ol>
+    {% else %}
+    <p class="empty">No open deadlines yet. Run <span class="quote">uv run backtoit seed-demo</span> to load the saved pages.</p>
+    {% endif %}
+    <p class="board-foot">Rwanda feed only. Each line opens the evidence for that listing.</p>
+  </div>
+</section>
+
+<section class="cells" aria-label="What BackToIt promises">
+  <div>
+    <h3>Every fact has a source</h3>
+    <p>Each deadline, link and rule comes with the exact words from the official page, so you can check it yourself in one click.</p>
+  </div>
+  <div>
+    <h3>Scams stop at the door</h3>
+    <p>A listing that asks for a fee, or sends you to a look-alike website, is rejected before it reaches your list.</p>
+  </div>
+  <div>
+    <h3>You stay the one who applies</h3>
+    <p>BackToIt never applies, emails or uploads anything, and your CV never leaves this computer. You apply on the organization's own page.</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="section-head">
+    <h2>Four steps from your CV to a deadline you won't miss.</h2>
+    <a class="btn" href="/how-it-works">The whole system</a>
+  </div>
+  <ol class="steps-row">
+    <li><span class="n">01</span><h3>Upload your CV</h3><p>Read on this computer only. Emails and phone numbers are removed before anything is stored.</p></li>
+    <li><span class="n">02</span><h3>Confirm what it read</h3><p>Every suggestion shows the CV line it came from. Nothing is used until you confirm it.</p></li>
+    <li><span class="n">03</span><h3>See what fits</h3><p>Open calls ranked by a score you can read step by step, with the official quotes behind it.</p></li>
+    <li><span class="n">04</span><h3>Get reminded</h3><p>Push alerts on your phone 7 days and 2 days before each deadline, and for every new match.</p></li>
+  </ol>
+</section>
+
+<section class="section">
+  <div class="section-head">
+    <h2>Where BackToIt reads from.</h2>
+    <p class="muted">Each source is checked on every run. If a website changes its design, BackToIt pauses that source instead of closing its listings.</p>
+  </div>
+  {% if sources %}
+  <ul class="sources">
+    {% for src in sources %}
+    {% set h = health.get(src.id) %}
+    <li>
+      <span class="name">{{ src.organization }}</span>
+      <span class="muted small">{{ src.name }}</span>
+      <span class="meta">
+        <span class="kind">{{ kind(src) }}</span>
+        {% if h %}<span class="badge h-{{ h.state.value }}">{{ h.state.value|replace("_", " ") }}</span>{% else %}<span class="badge h-blocked">not read yet</span>{% endif %}
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">The source list is in <span class="quote">config/sources.toml</span>.</p>
+  {% endif %}
+</section>
+
+<section class="section">
+  <div class="section-head"><h2>Questions students ask.</h2></div>
+  <div class="answers">
+    <details><summary>Does BackToIt apply for me?</summary><p>No. It finds, checks and explains. When you are ready, you open the official page and apply there yourself. It never emails, uploads or posts anything on your behalf.</p></details>
+    <details><summary>Where does my CV go?</summary><p>Nowhere. It is read on this computer, contact details are removed first, and you can delete it from the dashboard at any time.</p></details>
+    <details><summary>What does "verified" mean?</summary><p>Every check passed on the organization's own official page: the apply link is on its official domain, the title, link and deadline are quoted, and no second official source disagrees.</p></details>
+    <details><summary>Why is a listing marked uncertain?</summary><p>Something could not be checked, often a deadline that is only in a scanned PDF, or two official pages that disagree. BackToIt says which check failed instead of guessing.</p></details>
+    <details><summary>How will I hear about deadlines?</summary><p>The dashboard lists alerts for deadlines within 7 days and for new matches. Turn on phone alerts for a push notification 7 days and 2 days before each deadline and for every new match: free, no account, no phone number. Or add the calendar file to your phone's calendar.</p></details>
+  </div>
+</section>
+
+<section class="band">
+  <div class="inner">
+    <h2>Your next deadline is already counting.</h2>
+    <a class="btn solid" href="/dashboard#upload">Upload my CV</a>
+  </div>
+</section>
+{% endblock %}

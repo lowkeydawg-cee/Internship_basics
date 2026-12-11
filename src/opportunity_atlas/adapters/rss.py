@@ -61,7 +61,8 @@ def parse_feed(source: Source, xml_text: str, feed_url: str) -> list[ListingCand
             body = _text(item.find("description"))
         title_c = clean_text(title) if title else None
         desc = html_to_text(body) if body else None
-        deadline = find_labeled(desc or "", "deadline")
+        # Some publishers state the deadline only in the title ("... - Deadline: 11 December").
+        deadline = find_labeled(desc or "", "deadline") or find_labeled(title_c or "", "deadline")
         location = find_labeled(desc or "", "location")
         org = clean_text(channel_title) if channel_title else None
         out.append(

@@ -349,6 +349,46 @@ class SQLiteRepository:
         with self.conn:
             return self.conn.execute("DELETE FROM cv_uploads").rowcount
 
+    def alert_marks(self) -> set[tuple[str, str]]:
+        """(opportunity_id, kind) pairs the student has seen or dismissed."""
+        rows = self.conn.execute("SELECT opportunity_id, kind FROM alert_marks").fetchall()
+        return {(str(r["opportunity_id"]), str(r["kind"])) for r in rows}
+
+    def mark_alerts(self, pairs: list[tuple[str, str]]) -> int:
+        with self.conn:
+            cur = self.conn.executemany(
+                "INSERT OR IGNORE INTO alert_marks (opportunity_id, kind, marked_at)"
+                " VALUES (?, ?, ?)",
+                [(oid, kind, _now()) for oid, kind in pairs],
+            )
+        return cur.rowcount
+
+    def phone_settings(self) -> tuple[str, str, bool] | None:
+        """(server, topic, enabled) for phone alerts, or None if never set up."""
+        row = self.conn.execute("SELECT server, topic, enabled FROM phone_alerts").fetchone()
+        return (str(row["server"]), str(row["topic"]), bool(row["enabled"])) if row else None
+
+    def save_phone_settings(self, server: str, topic: str, enabled: bool) -> None:
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO phone_alerts (id, server, topic, enabled, created_at)"
+                " VALUES (1, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET"
+                " server=excluded.server, topic=excluded.topic, enabled=excluded.enabled",
+                (server, topic, int(enabled), _now()),
+            )
+
+    def alert_pushes(self) -> set[tuple[str, str]]:
+        rows = self.conn.execute("SELECT opportunity_id, kind FROM alert_pushes").fetchall()
+        return {(str(r["opportunity_id"]), str(r["kind"])) for r in rows}
+
+    def record_pushes(self, pairs: list[tuple[str, str]]) -> None:
+        with self.conn:
+            self.conn.executemany(
+                "INSERT OR IGNORE INTO alert_pushes (opportunity_id, kind, pushed_at)"
+                " VALUES (?, ?, ?)",
+                [(oid, kind, _now()) for oid, kind in pairs],
+            )
+
     def get_by_fingerprint(self, fingerprint: str) -> Opportunity | None:
         row = self.conn.execute(
             "SELECT * FROM opportunities WHERE fingerprint=?", (fingerprint,)
@@ -448,6 +488,42 @@ class SQLiteRepository:
             args = (source_id,)
         rows = self.conn.execute(sql + " ORDER BY retrieved_at DESC, rowid DESC", args)
         return [self._health(r) for r in rows]
+
+    # local app state and freshness ------------------------------------------
+    def get_state(self, key: str) -> str | None:
+        row = self.conn.execute("SELECT value FROM app_state WHERE key = ?", (key,)).fetchone()
+        return str(row["value"]) if row else None
+
+    def set_state(self, key: str, value: str) -> None:
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO app_state (key, value, updated_at) VALUES (?, ?, ?) "
+                "ON CONFLICT(key) DO UPDATE SET value = excluded.value, "
+                "updated_at = excluded.updated_at",
+                (key, value, _now()),
+            )
+
+    def first_seen_times(self) -> dict[str, datetime]:
+        """When each listing was first found: the start of its first crawl run."""
+        rows = self.conn.execute(
+            "SELECT o.id AS id, r.started_at AS t FROM opportunities o "
+            "JOIN crawl_runs r ON r.id = o.first_seen_run_id"
+        ).fetchall()
+        return {str(row["id"]): datetime.fromisoformat(str(row["t"])) for row in rows}
+
+    def last_runs(self) -> dict[str, dict[str, object]]:
+        """The newest crawl run of each source: when it started and how it ended."""
+        rows = self.conn.execute(
+            "SELECT source_id, started_at, status FROM crawl_runs r WHERE started_at = "
+            "(SELECT MAX(started_at) FROM crawl_runs x WHERE x.source_id = r.source_id)"
+        ).fetchall()
+        return {
+            str(row["source_id"]): {
+                "started_at": datetime.fromisoformat(str(row["started_at"])),
+                "status": str(row["status"]),
+            }
+            for row in rows
+        }
 
     def latest_health(self) -> list[SourceHealth]:
         """The newest verdict for each source, worst state first, then by source id."""

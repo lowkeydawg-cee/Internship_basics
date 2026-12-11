@@ -408,6 +408,7 @@ def test_dashboard_serves_its_script_under_a_strict_policy(tmp_path: Path) -> No
     assert "unsafe-eval" not in csp
     assert '<script src="/dashboard/app.js" defer></script>' in page.text
     assert "<script>" not in page.text  # no inline code
+    assert not re.search(r"\son[a-z]+=", page.text)  # no inline event handlers
     js = client.get("/dashboard/app.js")
     assert js.status_code == 200
     assert js.headers["content-type"].startswith("text/javascript")

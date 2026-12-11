@@ -1,4 +1,4 @@
-"""Command-line entry point: `atlas migrate|discover|seed-demo|list|review|serve`.
+"""Command-line entry point: `backtoit migrate|discover|seed-demo|list|review|alerts|serve`.
 
 Nothing here submits applications, sends mail, uploads documents or notifies anyone.
 An approval only records that a human considers a listing ready for manual action.
@@ -35,7 +35,7 @@ from opportunity_atlas.net.urls import registrable_domain
 from opportunity_atlas.observability import configure
 from opportunity_atlas.pipeline.derive import refresh_derived
 from opportunity_atlas.pipeline.discover import Fetcher, run_discovery
-from opportunity_atlas.sources import load_registry
+from opportunity_atlas.sources import is_demo, load_registry
 from opportunity_atlas.storage import migrate
 from opportunity_atlas.storage.repository import SQLiteRepository
 
@@ -158,7 +158,7 @@ def _crawl(
 def _use_project_root() -> None:
     """Relative paths (config/, demo/, var/) are relative to the repository root.
 
-    Running `atlas` from another folder used to crash with FileNotFoundError, so move to
+    Running `backtoit` from another folder used to crash with FileNotFoundError, so move to
     the checkout when the current folder is not one.
     """
     if Path("config/sources.toml").exists():
@@ -194,7 +194,7 @@ def _cmd_discover(args: argparse.Namespace, s: Settings) -> int:
         if not args.fixtures:
             print(
                 "error: `discover --offline` needs --fixtures FILE (a URL -> saved file map).\n"
-                "For the offline Rwanda demo run `atlas seed-demo` instead.",
+                "For the offline Rwanda demo run `backtoit seed-demo` instead.",
                 file=sys.stderr,
             )
             repo.close()
@@ -220,6 +220,120 @@ def _cmd_discover(args: argparse.Namespace, s: Settings) -> int:
             client.close()
         repo.close()
     return 1 if failed else 0
+
+
+def _cmd_daily(args: argparse.Namespace, s: Settings) -> int:
+    """One scheduled check of every enabled real source (never the fictional demo ones)."""
+    sources = load_registry(s.sources_file)
+    selected = [x for x in sources.values() if x.enabled and not is_demo(x.id)]
+    if not selected:
+        print("note: no real sources are enabled in the registry", file=sys.stderr)
+        return 0
+    profile = _profile(s.profile_file)
+    s.database_path.parent.mkdir(parents=True, exist_ok=True)
+    repo = SQLiteRepository(s.database_path)
+    client = PoliteHttpClient(
+        s.user_agent,
+        timeout=s.http_timeout_seconds,
+        max_attempts=s.http_max_attempts,
+        guard=SsrfGuard(crawl_allowlist(sources)),
+    )
+    started = datetime.now(UTC)
+    try:
+        failed = _crawl(sources, selected, client, repo, profile, started.date())
+    finally:
+        client.close()
+        repo.close()
+    print(
+        json.dumps(
+            {
+                "daily": {
+                    "started_at": started.isoformat(timespec="seconds"),
+                    "sources": len(selected),
+                    "failed": failed,
+                }
+            }
+        ),
+        flush=True,
+    )
+    # A source that is blocked or down is recorded in source health; the run itself
+    # only fails when nothing could be checked at all.
+    return 1 if failed == len(selected) else 0
+
+
+UNIT_NAME = "backtoit-daily"
+
+
+def _units(project: Path, uv: str, at: str) -> dict[str, str]:
+    service = (
+        "[Unit]\n"
+        "Description=BackToIt daily check of real opportunity sources\n"
+        "Wants=network-online.target\nAfter=network-online.target\n\n"
+        "[Service]\nType=oneshot\n"
+        f"WorkingDirectory={project}\n"
+        f"ExecStart={uv} run backtoit daily\n"
+        "Nice=10\n"
+    )
+    timer = (
+        "[Unit]\nDescription=Run BackToIt once a day\n\n"
+        f"[Timer]\nOnCalendar=*-*-* {at}:00\n"
+        "Persistent=true\nRandomizedDelaySec=15min\n\n"
+        "[Install]\nWantedBy=timers.target\n"
+    )
+    return {f"{UNIT_NAME}.service": service, f"{UNIT_NAME}.timer": timer}
+
+
+def _cmd_schedule(args: argparse.Namespace, s: Settings) -> int:
+    """Show, install or remove a daily systemd user timer that runs `backtoit daily`."""
+    import re
+    import shutil
+    import subprocess  # nosec B404 - fixed argument lists, no shell
+
+    if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", args.at):
+        print("error: --at needs a time like 06:30 (24-hour clock)", file=sys.stderr)
+        return 2
+    uv = shutil.which("uv") or "uv"
+    units = _units(Path.cwd(), uv, args.at)
+    target = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "systemd/user"
+    systemctl = shutil.which("systemctl")
+    if args.uninstall:
+        if systemctl:
+            subprocess.run(  # noqa: S603  # nosec B603
+                [systemctl, "--user", "disable", "--now", f"{UNIT_NAME}.timer"], check=False
+            )
+        for name in units:
+            (target / name).unlink(missing_ok=True)
+        print("Daily runs turned off.")
+        return 0
+    if not args.install:
+        for name, text in units.items():
+            print(f"# {target / name}\n{text}")
+        print(
+            "# Nothing was installed. Run `uv run backtoit schedule --install` to turn on\n"
+            f"# daily runs at {args.at}, or add this cron line instead (crontab -e):\n"
+            f"# {args.at[3:]} {args.at[:2]} * * * cd {Path.cwd()} && {uv} run backtoit daily"
+        )
+        return 0
+    if not systemctl:
+        print(
+            "error: systemctl not found; use the cron line from `backtoit schedule`",
+            file=sys.stderr,
+        )
+        return 2
+    target.mkdir(parents=True, exist_ok=True)
+    for name, text in units.items():
+        (target / name).write_text(text, "utf-8")
+    for cmd in (["daemon-reload"], ["enable", "--now", f"{UNIT_NAME}.timer"]):
+        done = subprocess.run([systemctl, "--user", *cmd], check=False)  # noqa: S603  # nosec B603
+        if done.returncode != 0:
+            print(f"error: systemctl --user {' '.join(cmd)} failed", file=sys.stderr)
+            return 1
+    print(
+        f"Daily runs are on: every day at {args.at} (or at the next start-up if the laptop\n"
+        f"was off). Check with: systemctl --user list-timers {UNIT_NAME}.timer\n"
+        "Turn off with: uv run backtoit schedule --uninstall"
+    )
+    return 0
 
 
 def _cmd_seed_demo(args: argparse.Namespace, s: Settings) -> int:
@@ -286,6 +400,87 @@ def _cmd_list(args: argparse.Namespace, s: Settings) -> int:
     return 0
 
 
+def _cmd_alerts(args: argparse.Namespace, s: Settings) -> int:
+    """Deadlines within 7 days and new matches, for the confirmed profile.
+
+    Prints them. ``--ics FILE`` also writes a calendar file with reminders 7 and 2 days
+    before each deadline. ``--push`` sends each alert not sent before to the phone, if
+    phone alerts are on (public listing details only).
+    """
+    from opportunity_atlas.alerts import calendar, compute_alerts, digest
+    from opportunity_atlas.domain.profile import CandidateProfile
+    from opportunity_atlas.matching.cv_match import match_all
+
+    repo = SQLiteRepository(s.database_path)
+    try:
+        cv = repo.latest_cv()
+        opps = repo.list_opportunities()
+        marks = repo.alert_marks()
+    finally:
+        repo.close()
+    if not cv or not cv.get("confirmed_profile_json"):
+        print(
+            "No confirmed profile yet. Open the dashboard, upload your CV and confirm it.",
+            file=sys.stderr,
+        )
+        return 1
+    profile = CandidateProfile.model_validate_json(str(cv["confirmed_profile_json"]))
+    dates = [o.derived_as_of for o in opps if o.derived_as_of]
+    as_of = max(dates) if dates else datetime.now(UTC).date()
+    results = match_all(opps, profile, as_of)
+    alerts = compute_alerts(results, marks)
+    if args.json:
+        for a in alerts:
+            print(
+                json.dumps(
+                    {
+                        "kind": a.kind.value,
+                        "headline": a.headline,
+                        "opportunity_id": a.opportunity_id,
+                        "title": a.title,
+                        "organization": a.organization,
+                        "deadline": a.deadline.isoformat() if a.deadline else None,
+                        "days_left": a.days_left,
+                        "score": a.score,
+                    }
+                )
+            )
+    else:
+        print(digest(alerts))
+    if args.ics:
+        links = {o.id: o.canonical_url for o in opps}
+        Path(args.ics).write_text(calendar(results, links), encoding="utf-8")
+        print(f"Calendar file written to {args.ics}. Import it into your calendar app.")
+    if args.push:
+        from opportunity_atlas.notify import PhoneAlertError, http_poster, push_alerts
+        from opportunity_atlas.web.app import _safe_link
+
+        repo = SQLiteRepository(s.database_path)
+        try:
+            phone = repo.phone_settings()
+            pushed = repo.alert_pushes()
+            if not phone or not phone[2]:
+                print(
+                    "Phone alerts are off. Turn them on in the dashboard under Alerts.",
+                    file=sys.stderr,
+                )
+                return 1
+            today = max(as_of, datetime.now(UTC).date())
+            real = [o for o in opps if not is_demo(o.source_id)]  # demo never goes to a phone
+            live = compute_alerts(match_all(real, profile, today), marks)
+            push_links = {o.id: _safe_link(o.candidate.apply_url.value) for o in opps}
+            try:
+                sent = push_alerts(live, pushed, push_links, phone[0], phone[1], http_poster())
+            except PhoneAlertError as e:
+                print(f"error: {e}", file=sys.stderr)
+                return 1
+            repo.record_pushes(sent)
+        finally:
+            repo.close()
+        print(f"Sent {len(sent)} alert{'s' if len(sent) != 1 else ''} to your phone.")
+    return 0
+
+
 def _cmd_review(args: argparse.Namespace, s: Settings) -> int:
     from opportunity_atlas.web.app import _snapshot
 
@@ -336,14 +531,14 @@ def _cmd_serve(args: argparse.Namespace, s: Settings) -> int:
         return 2
     if not s.database_path.exists():
         print(
-            "note: no database yet; run `atlas seed-demo` first to see the demo listings",
+            "note: no database yet; run `backtoit seed-demo` first to see the demo listings",
             file=sys.stderr,
         )
     if _port_in_use(host, args.port):
         print(
-            f"error: port {args.port} is already in use, probably by an `atlas serve` you\n"
+            f"error: port {args.port} is already in use, probably by an `backtoit serve` you\n"
             f"started earlier. Open http://{host}:{args.port}/review, or stop the other one\n"
-            f"with Ctrl+C in its terminal, or run: atlas serve --port {args.port + 1}",
+            f"with Ctrl+C in its terminal, or run: backtoit serve --port {args.port + 1}",
             file=sys.stderr,
         )
         return 2
@@ -353,7 +548,12 @@ def _cmd_serve(args: argparse.Namespace, s: Settings) -> int:
         f"(review page: /review; press Ctrl+C to stop)",
         flush=True,
     )
-    uvicorn.run(create_app(s.database_path), host=host, port=args.port, log_level="warning")
+    uvicorn.run(
+        create_app(s.database_path, show_demo=args.demo, push_every_seconds=3600),
+        host=host,
+        port=args.port,
+        log_level="warning",
+    )
     return 0
 
 
@@ -391,10 +591,27 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("action", choices=["approve", "reject", "mark_uncertain"])
     r.add_argument("--actor", required=True)
     r.add_argument("--note")
+    al = sub.add_parser(
+        "alerts", help="deadlines within 7 days and new matches; --push sends them to your phone"
+    )
+    al.add_argument("--json", action="store_true", help="one JSON object per alert")
+    al.add_argument("--ics", metavar="FILE", help="also write a calendar file with reminders")
+    al.add_argument(
+        "--push",
+        action="store_true",
+        help="send alerts not sent before to your phone (turn phone alerts on in the dashboard)",
+    )
     sv = sub.add_parser("serve", help="offline review page at /review (localhost)")
     sv.add_argument("--host", default="127.0.0.1")
     sv.add_argument("--port", type=int, default=8765)
     sv.add_argument("--allow-remote", action="store_true")
+    sv.add_argument("--demo", action="store_true", help="show fictional demo listings too")
+    sub.add_parser("daily", help="check every enabled real source once (for a daily timer)")
+    sc = sub.add_parser("schedule", help="show or install a daily timer for `backtoit daily`")
+    sc.add_argument("--at", default="06:00", help="time of day, 24-hour clock (default 06:00)")
+    act = sc.add_mutually_exclusive_group()
+    act.add_argument("--install", action="store_true", help="install and start the timer")
+    act.add_argument("--uninstall", action="store_true", help="stop and remove the timer")
     return p
 
 
@@ -409,13 +626,16 @@ def main(argv: list[str] | None = None) -> int:
         "seed-demo": _cmd_seed_demo,
         "list": _cmd_list,
         "review": _cmd_review,
+        "alerts": _cmd_alerts,
         "serve": _cmd_serve,
+        "daily": _cmd_daily,
+        "schedule": _cmd_schedule,
     }[args.cmd]
     try:
         return handler(args, s)
     except FileNotFoundError as exc:
         print(
-            f"error: file not found: {exc.filename}. Run atlas from the project folder "
+            f"error: file not found: {exc.filename}. Run backtoit from the project folder "
             "(the one with pyproject.toml) after `git pull` and `uv sync`.",
             file=sys.stderr,
         )

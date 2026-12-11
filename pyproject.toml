@@ -1,5 +1,5 @@
 [project]
-name = "opportunity-atlas"
+name = "backtoit"
 version = "0.1.0"
 description = "Evidence-first internship and scholarship finder with human-in-the-loop review"
 readme = "README.md"
@@ -20,12 +20,17 @@ dependencies = [
 ]
 
 [project.scripts]
-atlas = "opportunity_atlas.cli:main"
 backtoit = "opportunity_atlas.cli:main"
+# Old command name, kept so existing habits and scripts keep working.
+atlas = "opportunity_atlas.cli:main"
 
 [build-system]
 requires = ["uv_build>=0.11.32,<0.12.0"]
 build-backend = "uv_build"
+
+[tool.uv.build-backend]
+# The product is BackToIt; the Python package keeps its original name.
+module-name = "opportunity_atlas"
 
 [dependency-groups]
 dev = [

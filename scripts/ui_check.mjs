@@ -47,13 +47,19 @@ check((await page.textContent("#dz-file")).startsWith("Ready: my_cv.txt"), "drag
 await page.setInputFiles("#cv-file", cvPath);
 await Promise.all([page.waitForNavigation(), page.click("#cv-submit")]);
 check(await page.locator("#read").isVisible(), "CV was read and 'What BackToIt read' is shown");
+const pillText = await page.textContent("#skill-count");
+const firstPill = page.locator("#skill-pills .pill").first();
+await firstPill.click();
+const pillText2 = await page.textContent("#skill-count");
+check(/\d+ of \d+ selected/.test(pillText) && pillText !== pillText2, `skill pills toggle and the count updates (${pillText} -> ${pillText2})`);
+await firstPill.click();
 await Promise.all([page.waitForNavigation(), page.click("form.profile button.primary")]);
 check(await page.locator("#toolbar").isVisible(), "results toolbar appears (JavaScript is running under the CSP)");
 check(!(await page.locator("#nojs-filters").isVisible()), "plain no-JavaScript links are replaced by the toolbar");
 
 const shownCount = async () => Number((await page.textContent("#shown")).match(/Showing (\d+)/)[1]);
 const visibleCards = () => page.locator("article.result:not([hidden])");
-const start = await shownCount();
+let start = await shownCount();
 check(start > 0 && start === (await visibleCards().count()), `counter matches visible results (${start})`);
 
 // 3. Live search.
@@ -117,6 +123,61 @@ check(closedDetails === 0, "'Expand all reasoning' opens every result");
 await page.click("h2");
 await page.keyboard.press("/");
 check(await page.evaluate(() => document.activeElement && document.activeElement.id === "q"), "pressing / jumps to the search box");
+
+// 10. Deadlines-ahead timeline.
+const dots = page.locator("#timeline .tl-dot");
+check(await page.locator("#timeline").isVisible() && (await dots.count()) > 0, `timeline shows ${await dots.count()} deadline dots`);
+const dotId = await dots.last().getAttribute("data-dot");
+check((await dots.last().getAttribute("title")).includes("days left"), "pointing at a dot shows its name and days left");
+await dots.last().click();
+await page.waitForTimeout(300);
+const dotCard = page.locator(`article.result[data-id="${dotId}"]`);
+check(await dotCard.evaluate((e) => !e.hidden && e.classList.contains("flash")), "clicking a dot jumps to that listing");
+
+// 11. Demo listings are hidden by default and can be shown; skill chips (the demo
+// listings name the demo CV's skills, so they are shown for this check).
+check((await page.textContent(".demo-bar")).includes("hidden"), "fictional demo listings are hidden by default");
+check(await page.locator('.chip[data-f="fresh"]').count() === 1, "a 'New since your last visit' filter is offered");
+await page.goto(`${base}/dashboard?demo=1`);
+check((await page.textContent(".demo-bar")).includes("Showing fictional demo"), "'Show the demo' brings the demo listings back, clearly labelled");
+start = await shownCount();
+const chip = page.locator("article.result:not([hidden]) .skill-chip").first();
+if (await chip.count()) {
+  const skill = await chip.getAttribute("data-skill");
+  await chip.click();
+  const texts = await visibleCards().evaluateAll((els) => els.map((e) => e.dataset.text));
+  check((await page.inputValue("#q")) === skill && texts.length > 0 && texts.every((t) => skill.split(" ").every((w) => t.includes(w))), `clicking the '${skill}' chip shows every listing that names it (${texts.length})`);
+} else {
+  check(false, "a result shows a clickable skill chip");
+}
+
+// 12. Filters are kept in the address and survive a reload.
+await page.click("#clear");
+await page.click('.chip[data-f="elig"][data-v="eligible"]');
+await page.selectOption("#sort", "deadline");
+const before = await shownCount();
+check(page.url().includes("e=eligible") && page.url().includes("sort=deadline"), "filters are written into the page address");
+await page.reload();
+check((await page.getAttribute('.chip[data-f="elig"][data-v="eligible"]', "aria-pressed")) === "true" && (await page.inputValue("#sort")) === "deadline" && (await shownCount()) === before, "a reload (or bookmark) brings the same filtered view back");
+await page.click("#clear");
+await page.selectOption("#sort", "score");
+check(!page.url().includes("e=") && !page.url().includes("sort="), "Clear filters also cleans the address");
+
+// 13. 'How verified' levels filter the list.
+await page.click('.level-btn[data-level="partial"]');
+const lv = await visibleCards().evaluateAll((els) => els.map((e) => e.dataset.verif));
+check(lv.length > 0 && lv.every((v) => v === "partial"), `clicking 'Partly verified' shows only those results (${lv.length})`);
+await page.click('.level-btn[data-level="partial"]');
+check((await shownCount()) === start, "clicking it again clears the filter");
+
+// 14. Round score dial.
+check(await page.locator(".scorebox.dial").count() === (await page.locator(".scorebox").count()), "every result shows a round score dial");
+
+// 15. Tiles toggle off on a second click.
+await page.click('.tile[data-tile="verified"]');
+const vcount = await shownCount();
+await page.click('.tile[data-tile="verified"]');
+check(vcount < start && (await shownCount()) === start, "clicking a count box again clears its filter");
 
 check(problems.length === 0, `no JavaScript errors or CSP violations${problems.length ? ": " + problems.join(" | ") : ""}`);
 await browser.close();

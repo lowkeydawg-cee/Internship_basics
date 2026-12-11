@@ -49,3 +49,30 @@ robots.txt allows `/fileadmin/user_upload/` for `*` (checked with Python's robot
 - `hec_china_2027.pdf` and `hec_jica.pdf` are scanned images with no text layer, so no
   deadline can be read from them; Atlas says so instead of guessing.
 - `hec_e_just_ticad9.pdf` (4.5 MB) is under the 5 MB fixture limit.
+
+## 12 more real sources (fetched 2026-12-10)
+
+Fetched from Saint's laptop with user agent `BackToItBot/0.1 (+https://github.com/lowkeydawg-cee/Internship_basics)`,
+robots.txt read first for every host and obeyed, at least 10 s between requests to one host.
+`mcfsp.ur.ac.rw` uses `mcfsp_home.html` from the table above (fetched 2026-12-07).
+
+| File | URL | HTTP | Bytes | Fetched (UTC) |
+|---|---|---|---|---|
+| unhcr_rwanda_feed.xml | https://help.unhcr.org/rwanda/feed/ | 200 | 58214 | 2026-12-10T19:39:39Z |
+| ur_backend.xml | https://www.ur.ac.rw/spip.php?page=backend | 200 | 16133 | 2026-12-10T19:39:38Z |
+| ughe_careers.html | https://ughe.org/careers/ | 200 | 207546 | 2026-12-10T19:41:56Z |
+| oaf_greenhouse.json | https://boards-api.greenhouse.io/v1/boards/oneacrefund/jobs?content=true | 200 | 595001 | 2026-12-11T07:28:11Z |
+| zipline_greenhouse.json | https://boards-api.greenhouse.io/v1/boards/flyzipline/jobs?content=true | 200 | 3401962 | 2026-12-10T19:39:50Z |
+| reliefweb_rwanda_intern.xml | https://reliefweb.int/jobs/rss.xml?search=intern&advanced-search=%28C198%29 | 200 | 9472 | 2026-12-10T19:43:21Z |
+| jobinrwanda_home.html | https://www.jobinrwanda.com/ | 200 | 560337 | 2026-12-10T19:44:04Z |
+| cmu_africa_mcf.html | https://africa.engineering.cmu.edu/impact/mastercard-foundation-scholars.html | 200 | 109050 | 2026-12-10T19:39:40Z |
+| chevening_scholarships.html | https://www.chevening.org/scholarships/ | 200 | 105253 | 2026-12-10T19:39:47Z |
+| cscuk_masters.html | https://cscuk.fcdo.gov.uk/scholarships/commonwealth-masters-scholarships/ | 200 | 233183 | 2026-12-10T19:43:21Z |
+| aims_feed.xml | https://aims.ac.rw/feed/ | 200 | 57388 | 2026-12-10T19:47:24Z |
+
+Left out after checking: api.smartrecruiters.com (robots disallows our agent), jobs.enabel.be RSS
+(robots disallows), eeas.europa.eu (403), rdb.rw (TLS certificate chain fails to verify), and
+JavaScript-only pages (internship.rw, bk.rw, rp.ac.rw, bnr.rw). Both job boards were checked in a browser on 2026-12-11. Zipline: zipline.com/open-roles lists the
+same job ids as the `flyzipline` board, so it is marked verified. One Acre Fund: its vacancy pages embed
+the `oneacrefund` board (not `oneacrefundrwanda`, which oneacrefund.org never links), so the source now
+reads `oneacrefund` and is marked verified.

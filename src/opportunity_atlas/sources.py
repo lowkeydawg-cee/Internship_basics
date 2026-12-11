@@ -24,6 +24,14 @@ class RegistryError(ValueError):
     pass
 
 
+DEMO_PREFIX = "demo-"
+
+
+def is_demo(source_id: str) -> bool:
+    """True for the fictional demo sources (kept out of the real feed by default)."""
+    return source_id.startswith(DEMO_PREFIX)
+
+
 def load_registry(path: Path, strict: bool = True) -> dict[str, Source]:
     """Load and validate the registry. ``strict`` requires full provenance on
     authoritative sources (organization identity, Rwanda evidence, verification date)."""
@@ -66,6 +74,13 @@ def load_registry(path: Path, strict: bool = True) -> dict[str, Source]:
         if src.id in sources:
             raise RegistryError(f"duplicate source id {src.id!r}")
         host = hostname(str(src.url))
+        # Fictional atlas-demo-* domains must carry a demo id, so the app can always
+        # keep them out of the real feed.
+        if "atlas-demo" in host and not is_demo(src.id):
+            raise RegistryError(
+                f"source {src.id!r} is on a fictional atlas-demo-* domain; its id must start "
+                f"with {DEMO_PREFIX!r}"
+            )
         if src.kind in ATS_KINDS:
             if not host_matches(host, (ATS_API_HOSTS[src.kind],)):
                 raise RegistryError(

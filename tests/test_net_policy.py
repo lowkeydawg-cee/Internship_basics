@@ -1,3 +1,5 @@
+import pytest
+
 from opportunity_atlas.net.policy import RateLimiter, RobotsPolicy
 
 
@@ -104,3 +106,12 @@ def test_robots_allow_wins_tie_and_empty_disallow_allows() -> None:
 
 def test_robots_html_body_has_no_rules() -> None:
     assert _rules("<!doctype html><div id=root></div>").allowed("https://x.rw/")
+
+
+@pytest.mark.parametrize(
+    ("status", "allowed"),
+    [(404, True), (410, True), (401, False), (403, False), (500, False), (503, False)],
+)
+def test_robots_status_codes_follow_rfc_9309(status: int, allowed: bool) -> None:
+    rp = RobotsPolicy("BackToItBot", lambda url: (status, ""))
+    assert rp.allowed("https://example.org/jobs") is allowed
