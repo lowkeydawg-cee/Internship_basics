@@ -160,3 +160,23 @@ def test_cli_offline_demo(
     capsys.readouterr()
     assert main(["list", "--include-international"]) == 0
     assert len(capsys.readouterr().out.strip().splitlines()) == 17
+
+
+def test_renumbered_migrations_are_recognised_not_redone() -> None:
+    # A database built with the earlier numbering (alerts as 0006, phone alerts as 0007).
+    conn = sqlite3.connect(":memory:")
+    migrate.upgrade(conn)
+    conn.execute("DROP TABLE app_state")
+    conn.execute("DELETE FROM schema_migrations WHERE version = '0006_app_state'")
+    conn.execute(
+        "UPDATE schema_migrations SET version = '0006_alerts' WHERE version = '0007_alerts'"
+    )
+    conn.execute(
+        "UPDATE schema_migrations SET version = '0007_phone_alerts' "
+        "WHERE version = '0008_phone_alerts'"
+    )
+    conn.commit()
+    assert migrate.upgrade(conn) == ["0006_app_state"]  # alerts tables are not created twice
+    assert "0007_alerts" in migrate.applied(conn)
+    assert "0008_phone_alerts" in migrate.applied(conn)
+    assert "0006_alerts" not in migrate.applied(conn)
