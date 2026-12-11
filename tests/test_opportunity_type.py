@@ -263,3 +263,18 @@ def test_cli_lists_and_filters_by_type(
     rows = [json.loads(line) for line in capsys.readouterr().out.splitlines() if line]
     assert rows
     assert {r["type"] for r in rows} == {"professional"}
+
+
+def test_season_is_read_from_the_title_only() -> None:
+    d = classify(cand("Maps Intern (Summer 2027)", "We met in winter 2019."))
+    assert d.season is not None
+    assert d.season.value == "summer 2027"
+    assert classify(cand("Maps Intern", "We met in winter 2019.")).season is None
+
+
+def test_how_it_works_and_review_list_show_types(db: Path) -> None:
+    c = TestClient(create_app(db, csrf_token=TOKEN, show_demo=True))
+    how = c.get("/how-it-works").text
+    assert "Academic or professional?" in how
+    assert "Professional internship" in how
+    assert "Type</th>" in c.get("/review").text

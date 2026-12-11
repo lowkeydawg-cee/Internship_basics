@@ -213,11 +213,17 @@ def match_one(o: Opportunity, profile: CandidateProfile, as_of: date) -> MatchRe
         )
     practical = [
         f"{label}: {fact.value}"
-        for label, fact in (("pay", kind.paid), ("length", kind.duration), ("where", kind.mode))
+        for label, fact in (
+            ("pay", kind.paid),
+            ("length", kind.duration),
+            ("where", kind.mode),
+            ("season", kind.season),
+        )
         if fact is not None
     ]
     if practical:
-        quotes = [f.quote for f in (kind.paid, kind.duration, kind.mode) if f is not None]
+        facts = (kind.paid, kind.duration, kind.mode, kind.season)
+        quotes = [f.quote for f in facts if f is not None]
         steps.append(
             Step(
                 name="Practical details",

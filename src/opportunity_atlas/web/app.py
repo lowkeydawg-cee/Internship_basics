@@ -171,6 +171,7 @@ def create_app(
     env.globals["LABELS"] = LABELS
     env.globals["TYPE_HELP"] = TYPE_HELP
     env.globals["TYPE_LABELS"] = {t.value: label for t, label in TYPE_LABELS.items()}
+    env.globals["TYPE_HELP_BY_VALUE"] = {t.value: text for t, text in TYPE_HELP.items()}
     app = FastAPI(title="BackToIt review", docs_url=None, redoc_url=None, openapi_url=None)
 
     def repo() -> SQLiteRepository:

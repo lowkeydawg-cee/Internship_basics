@@ -91,6 +91,7 @@ class TypeDecision(BaseModel):
     paid: Fact | None = None  # "paid" | "unpaid"
     duration: Fact | None = None  # e.g. "12 weeks"
     mode: Fact | None = None  # "on site" | "remote" | "hybrid"
+    season: Fact | None = None  # e.g. "Summer 2027", "2027 intake"
 
 
 # --- phrases -----------------------------------------------------------------------
@@ -203,6 +204,8 @@ _REMOTE = re.compile(r"\b(fully\s+remote|remote(ly)?\b(?!\s+sensing)|work\s+from
 _HYBRID = re.compile(r"\bhybrid\b", _I)
 _ONSITE = re.compile(r"\b(in[- ]person|on[- ]site|onsite)\b", _I)
 
+_SEASON = re.compile(r"\b((?:spring|summer|autumn|fall|winter)\s+20\d\d|20\d\d\s+intake)\b", _I)
+
 _SENTENCE = re.compile(r"[^.!?\n]+[.!?]?")
 
 
@@ -251,6 +254,7 @@ def _decision(t: OpportunityType, reason: str, evidence: list[Signal], text: str
         paid=paid,
         duration=_fact(_DURATION, text),
         mode=mode,
+        season=_fact(_SEASON, text.split("\n", 1)[0], None),
     )
 
 
