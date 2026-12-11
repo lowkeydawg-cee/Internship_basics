@@ -415,3 +415,47 @@ def test_dashboard_serves_its_script_under_a_strict_policy(tmp_path: Path) -> No
     assert 'id="dropzone"' in page.text
     # The review pages stay script-free.
     assert "<script" not in client.get("/review").text.lower()
+
+
+def test_screens_split_the_dashboard_and_forms_land_on_the_right_one(client: TestClient) -> None:
+    # Before a CV: matches and alerts point the student to the CV screen.
+    for path in ("/matches", "/alerts"):
+        page = client.get(path).text
+        assert 'href="/cv"' in page
+        assert 'class="tabbar"' in page
+        assert "Reasoning and results" not in page
+    cv_page = client.get("/cv").text
+    assert 'aria-current="page"><svg' in cv_page  # the CV tab is the current one
+    assert 'id="upload"' in cv_page
+    assert 'id="freshness"' not in cv_page
+
+    r = client.post(
+        "/dashboard/cv",
+        data={"csrf": TOKEN},
+        files={"file": ("demo_cv.txt", DEMO_CV, "text/plain")},
+        follow_redirects=False,
+    )
+    assert r.headers["location"] == "/cv?msg=uploaded#read"
+    r = client.post(
+        "/dashboard/profile",
+        data={"csrf": TOKEN, "degree_level": "bachelor", "citizenships": "RW", "skill": "Python"},
+        follow_redirects=False,
+    )
+    assert r.headers["location"] == "/matches?msg=confirmed#results"
+
+    matches = client.get("/matches").text
+    assert 'id="results"' in matches
+    assert 'id="upload"' not in matches
+    assert 'id="alerts"' not in matches
+    alerts = client.get("/alerts").text
+    assert 'id="alerts"' in alerts
+    assert 'id="results"' not in alerts
+    assert 'href="/matches#r-' in alerts or "No alerts" in alerts or 'id="phone"' in alerts
+    assert 'href="/matches"' in client.get("/cv").text  # next step once confirmed
+
+    # The all-in-one dashboard still shows every part.
+    everything = client.get("/dashboard").text
+    for part in ('id="upload"', 'id="alerts"', 'id="results"', 'id="how-verified"'):
+        assert part in everything
+    for path in ("/cv", "/matches", "/alerts"):
+        assert "Content-Security-Policy" in client.get(path).headers
