@@ -7,6 +7,7 @@ decision; "approve" means "ready for manual external action": nothing is sent an
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import hmac
 import json
@@ -41,6 +42,17 @@ from opportunity_atlas.matching.rwanda import (
 from opportunity_atlas.matching.score import ScoreResult
 from opportunity_atlas.matching.verification import VerificationResult
 from opportunity_atlas.net.urls import UnsafeUrlError, canonicalize_url
+from opportunity_atlas.notify import (
+    DEFAULT_SERVER,
+    PhoneAlertError,
+    Poster,
+    http_poster,
+    new_topic,
+    push_alerts,
+    send,
+    welcome_message,
+)
+from opportunity_atlas.observability import get_logger
 from opportunity_atlas.sources import is_demo, load_registry
 from opportunity_atlas.storage.repository import SQLiteRepository
 
@@ -126,11 +138,23 @@ STALE_AFTER = timedelta(hours=36)
 
 
 def create_app(
-    db_path: Path | str, csrf_token: str | None = None, show_demo: bool = False
+    db_path: Path | str,
+    csrf_token: str | None = None,
+    show_demo: bool = False,
+    *,
+    phone_poster: Poster | None = None,
+    push_every_seconds: float | None = None,
 ) -> FastAPI:
-    """``show_demo`` makes the fictional demo sources visible by default (``?demo=1``
-    shows them for one view, ``?demo=0`` hides them)."""
+    """The local web app.
+
+    ``show_demo`` makes the fictional demo sources visible by default (``?demo=1``
+    shows them for one view, ``?demo=0`` hides them). ``push_every_seconds`` makes the
+    running server send new phone alerts on its own (``backtoit serve`` uses one hour);
+    phone alerts stay off until the student turns them on in the dashboard.
+    ``phone_poster`` replaces the HTTP call in tests.
+    """
     token = csrf_token or secrets.token_urlsafe(32)
+    post = phone_poster or http_poster()
 
     def demo_on(demo: str | None) -> bool:
         return show_demo if demo is None else demo == "1"
@@ -157,7 +181,7 @@ def create_app(
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["X-Frame-Options"] = "DENY"
-        response.headers["Cache-Control"] = "no-store"
+        response.headers.setdefault("Cache-Control", "no-store")
         return response
 
     def _registry() -> dict[str, Source]:
@@ -376,6 +400,8 @@ def create_app(
                 r.set_state("dashboard_previous_visit", last)
             r.set_state("dashboard_last_view", now.isoformat())
             marks = r.alert_marks()
+            phone = r.phone_settings()
+            pushed = r.alert_pushes()
         finally:
             r.close()
         opps = [o for o in all_opps if keep(o.source_id, with_demo)]
@@ -443,6 +469,8 @@ def create_app(
             shown_count=len(visible),
             radar=radar,
             alerts=alerts,
+            phone=phone,
+            pushed=pushed,
             tracked=sum(
                 1 for x in results if worth_tracking(x) and x.deadline and (x.days_left or 0) >= 0
             ),
@@ -577,6 +605,110 @@ def create_app(
             headers={"Content-Disposition": 'attachment; filename="backtoit-deadlines.ics"'},
         )
 
+    def _push_pending() -> int:
+        """Send alerts not yet on the phone. Returns how many; 0 when phone alerts are off."""
+        r = repo()
+        try:
+            settings = r.phone_settings()
+            cv = r.latest_cv()
+            # Fictional demo listings never go to a phone, whatever the page shows.
+            opps = [o for o in r.list_opportunities() if not is_demo(o.source_id)]
+            marks = r.alert_marks()
+            pushed = r.alert_pushes()
+        finally:
+            r.close()
+        if not settings or not settings[2] or not cv or not cv.get("confirmed_profile_json"):
+            return 0
+        profile = CandidateProfile.model_validate_json(str(cv["confirmed_profile_json"]))
+        # Deadlines count down in real time, even if the sources were last read days ago.
+        today = max(as_of(opps), datetime.now(UTC).date())
+        alerts = compute_alerts(match_all(opps, profile, today), marks)
+        links = {o.id: _safe_link(o.candidate.apply_url.value) for o in opps}
+        sent = push_alerts(alerts, pushed, links, settings[0], settings[1], post)
+        if sent:
+            r = repo()
+            try:
+                r.record_pushes(sent)
+            finally:
+                r.close()
+        return len(sent)
+
+    def _check(csrf: str) -> None:
+        if not hmac.compare_digest(csrf, token):
+            raise HTTPException(status_code=403, detail="invalid form token")
+
+    @app.post("/dashboard/phone/on")
+    def phone_on(csrf: str = Form(...)) -> RedirectResponse:
+        _check(csrf)
+        r = repo()
+        try:
+            current = r.phone_settings()
+            server, topic = (current[0], current[1]) if current else (DEFAULT_SERVER, new_topic())
+            r.save_phone_settings(server, topic, True)
+        finally:
+            r.close()
+        return RedirectResponse("/dashboard?msg=phone_on#phone", status_code=303)
+
+    @app.post("/dashboard/phone/off")
+    def phone_off(csrf: str = Form(...)) -> RedirectResponse:
+        _check(csrf)
+        r = repo()
+        try:
+            current = r.phone_settings()
+            if current:
+                r.save_phone_settings(current[0], current[1], False)
+        finally:
+            r.close()
+        return RedirectResponse("/dashboard?msg=phone_off#phone", status_code=303)
+
+    @app.post("/dashboard/phone/test")
+    def phone_test(csrf: str = Form(...)) -> RedirectResponse:
+        _check(csrf)
+        r = repo()
+        try:
+            current = r.phone_settings()
+        finally:
+            r.close()
+        if not current or not current[2]:
+            return RedirectResponse("/dashboard?msg=phone_off#phone", status_code=303)
+        try:
+            send(current[0], current[1], welcome_message(), post)
+        except PhoneAlertError:
+            return RedirectResponse("/dashboard?msg=phone_failed#phone", status_code=303)
+        return RedirectResponse("/dashboard?msg=phone_tested#phone", status_code=303)
+
+    @app.post("/dashboard/phone/send")
+    def phone_send(csrf: str = Form(...)) -> RedirectResponse:
+        _check(csrf)
+        try:
+            n = _push_pending()
+        except PhoneAlertError:
+            return RedirectResponse("/dashboard?msg=phone_failed#phone", status_code=303)
+        return RedirectResponse(
+            f"/dashboard?msg={'phone_sent' if n else 'phone_nothing'}#phone", status_code=303
+        )
+
+    if push_every_seconds:
+        interval = max(60.0, push_every_seconds)
+
+        async def push_loop() -> None:
+            log = get_logger(component="phone")
+            while True:
+                await asyncio.sleep(interval)
+                try:
+                    n = await asyncio.to_thread(_push_pending)
+                    if n:
+                        log.info("phone_alerts_sent", count=n)
+                except PhoneAlertError as e:
+                    log.warning("phone_alerts_failed", error=str(e))
+                except Exception as e:  # keep the loop alive; the next hour retries
+                    log.warning("phone_alerts_error", error=type(e).__name__)
+
+        async def start_push_loop() -> None:
+            app.state.push_task = asyncio.create_task(push_loop())
+
+        app.router.on_startup.append(start_push_loop)
+
     @app.post("/dashboard/forget")
     def forget_cv(csrf: str = Form(...)) -> RedirectResponse:
         if not hmac.compare_digest(csrf, token):
@@ -598,6 +730,12 @@ _DASH_MESSAGES = dict(
     confirmed="Profile confirmed. Results below are matched against it.",
     forgotten="Your CV and confirmed profile were deleted from this computer.",
     no_cv="Upload a CV first.",
+    phone_on="Phone alerts are on. Follow the three steps below, then send a test.",
+    phone_off="Phone alerts are off. Nothing is sent to your phone.",
+    phone_tested="Test sent. It should appear on your phone within a few seconds.",
+    phone_sent="Alerts sent to your phone.",
+    phone_nothing="Nothing new to send: every current alert is already on your phone.",
+    phone_failed="Could not reach the push service. Check the internet connection and try again.",
 )
 
 

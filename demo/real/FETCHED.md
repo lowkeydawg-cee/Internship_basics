@@ -61,7 +61,7 @@ robots.txt read first for every host and obeyed, at least 10 s between requests 
 | unhcr_rwanda_feed.xml | https://help.unhcr.org/rwanda/feed/ | 200 | 58214 | 2026-12-10T19:39:39Z |
 | ur_backend.xml | https://www.ur.ac.rw/spip.php?page=backend | 200 | 16133 | 2026-12-10T19:39:38Z |
 | ughe_careers.html | https://ughe.org/careers/ | 200 | 207546 | 2026-12-10T19:41:56Z |
-| oaf_rwanda_greenhouse.json | https://boards-api.greenhouse.io/v1/boards/oneacrefundrwanda/jobs?content=true | 200 | 41528 | 2026-12-10T19:39:38Z |
+| oaf_greenhouse.json | https://boards-api.greenhouse.io/v1/boards/oneacrefund/jobs?content=true | 200 | 595001 | 2026-12-11T07:28:11Z |
 | zipline_greenhouse.json | https://boards-api.greenhouse.io/v1/boards/flyzipline/jobs?content=true | 200 | 3401962 | 2026-12-10T19:39:50Z |
 | reliefweb_rwanda_intern.xml | https://reliefweb.int/jobs/rss.xml?search=intern&advanced-search=%28C198%29 | 200 | 9472 | 2026-12-10T19:43:21Z |
 | jobinrwanda_home.html | https://www.jobinrwanda.com/ | 200 | 560337 | 2026-12-10T19:44:04Z |
@@ -72,6 +72,7 @@ robots.txt read first for every host and obeyed, at least 10 s between requests 
 
 Left out after checking: api.smartrecruiters.com (robots disallows our agent), jobs.enabel.be RSS
 (robots disallows), eeas.europa.eu (403), rdb.rw (TLS certificate chain fails to verify), and
-JavaScript-only pages (internship.rw, bk.rw, rp.ac.rw, bnr.rw). Neither One Acre Fund's nor Zipline's
-careers page links its Greenhouse board in static HTML, so those boards stay unverified (listings held
-as uncertain) until a person confirms the link.
+JavaScript-only pages (internship.rw, bk.rw, rp.ac.rw, bnr.rw). Both job boards were checked in a browser on 2026-12-11. Zipline: zipline.com/open-roles lists the
+same job ids as the `flyzipline` board, so it is marked verified. One Acre Fund: its vacancy pages embed
+the `oneacrefund` board (not `oneacrefundrwanda`, which oneacrefund.org never links), so the source now
+reads `oneacrefund` and is marked verified.

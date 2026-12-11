@@ -145,7 +145,7 @@ def test_dashboard_shows_alerts_and_calendar_link(client: TestClient) -> None:
     assert 'id="alerts"' in page
     assert "New match" in page
     assert 'href="/dashboard/deadlines.ics"' in page
-    assert "never sends emails or messages" in page
+    assert "Turn on phone alerts" in page
 
 
 def test_mark_all_seen_needs_the_token(client: TestClient) -> None:

@@ -1,12 +1,13 @@
 """Deadline alerts and new matches, kept on this computer.
 
-BackToIt never sends anything (no email, no messages), so alerts reach the student in
-three ways they control:
+Alerts reach the student in ways they control:
 
 * the dashboard shows them at the top of the results;
 * ``backtoit alerts`` prints them, for a terminal or a scheduled task the student sets up;
 * a calendar file (.ics) the student imports into their phone or computer calendar, with
-  reminders 7 days and 2 days before each deadline. The calendar app does the reminding.
+  reminders 7 days and 2 days before each deadline. The calendar app does the reminding;
+* phone push notifications, only if the student turns them on (see ``notify``). Those
+  carry public listing details only, never the CV or the profile.
 
 Only listings that are open, in the Rwanda feed and not blocked by a rule count. A "new
 match" is one BackToIt rates a strong or possible match that the student has not marked

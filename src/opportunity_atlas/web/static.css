@@ -319,6 +319,18 @@ fieldset.skills input { accent-color: var(--ink); }
 .alerts-foot form { margin: 0; }
 .alerts-foot p { flex-basis: 100%; margin: 4px 0 0; }
 
+/* phone alerts */
+.phone { margin-top: 24px; padding-top: 22px; border-top: 1px solid var(--ink); }
+.phone-head h3 { display: flex; gap: 12px; align-items: center; margin-bottom: 6px; }
+.phone-head p { margin: 0 0 14px; }
+.phone-steps { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); }
+.phone-steps li { border-left: 1px solid var(--hairline); padding: 2px 20px 6px; }
+.phone-steps li:first-child { border-left: 0; padding-left: 0; }
+.phone-steps .n { font: 12px/1 var(--mono); letter-spacing: 0.16em; color: var(--ink-dim); }
+.phone-steps p { margin: 10px 0 0; font-size: 14px; }
+.phone .topic { font: 500 17px/1.2 var(--mono); letter-spacing: 0.02em; padding: 10px 12px; border: 1px solid var(--ink); background: var(--void); user-select: all; overflow-wrap: anywhere; }
+.phone-steps form { margin-top: 10px; }
+
 /* deadline runway: verified solid, partly verified hatched, sources disagree a ring */
 .runway { margin: 18px 0 22px; padding: 20px 22px 14px; border: 1px solid var(--ink); background: var(--void); }
 .runway-head { display: flex; gap: 18px; align-items: baseline; flex-wrap: wrap; }
@@ -436,6 +448,8 @@ button.legend-filter.active .badge { outline: 2px solid var(--ink); outline-offs
   ol.steps li:nth-child(3) { border-left: 0; }
   ol.steps li:nth-child(n+3) { border-top: 1px solid var(--hairline); }
   .toolbar { grid-template-columns: 1fr; }
+  .phone-steps { grid-template-columns: 1fr; row-gap: 18px; }
+  .phone-steps li { border-left: 0; padding-left: 0; }
   .alert { grid-template-columns: 1fr auto; }
   .alert-when { grid-row: auto; justify-self: start; }
   .alert-meta { grid-column: 1; }
