@@ -96,6 +96,40 @@
 {% endif %}
 
 {% if profile %}
+<section class="card alerts" id="alerts" aria-labelledby="alerts-h">
+  <div class="alerts-head">
+    <h2 id="alerts-h">Alerts</h2>
+    <p class="muted">{% if alerts %}{{ alerts|length }} need{{ 's' if alerts|length == 1 }} you: deadlines within 7 days and new matches you have not seen.{% else %}Nothing closes within 7 days and there are no new matches. You are up to date.{% endif %}</p>
+  </div>
+  {% if alerts %}
+  <ul class="alert-list">
+    {% for a in alerts %}
+    <li class="alert a-{{ a.kind.value }}">
+      <span class="alert-when">{{ a.headline }}</span>
+      <a class="alert-title" href="#r-{{ a.opportunity_id|replace(':', '-') }}" data-jump="{{ a.opportunity_id }}">{{ a.title }}</a>
+      <span class="alert-meta">{{ a.organization or 'Organization not stated' }}{% if a.deadline %} · deadline {{ a.deadline }}{% endif %} · score {{ a.score }}/100</span>
+      <form method="post" action="/dashboard/alerts/seen" class="alert-done">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="opportunity_id" value="{{ a.opportunity_id }}">
+        <input type="hidden" name="kind" value="{{ a.kind.value }}">
+        <button type="submit" class="link">{{ 'Seen' if a.kind.value == 'new_match' else 'Dismiss' }}</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <div class="alerts-foot">
+    {% if alerts %}
+    <form method="post" action="/dashboard/alerts/seen">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit" class="btn-quiet">Mark all as seen</button>
+    </form>
+    {% endif %}
+    <a class="btn-quiet" href="/dashboard/deadlines.ics" download>Add {{ tracked }} deadline{{ 's' if tracked != 1 }} to my calendar</a>
+    <p class="muted small">The calendar file reminds you 7 days and 2 days before each deadline. Your phone or computer calendar does the reminding: BackToIt never sends emails or messages. In a terminal, <span class="quote">uv run backtoit alerts</span> prints the same list.</p>
+  </div>
+</section>
+
 <section class="card" id="results"><h2>3 · Reasoning and results</h2>
 <p class="muted">Matched against your confirmed profile, as of {{ as_of }}. Ranked: open listings first, then by the explainable score, then by how many of your skills the listing names. A high score is a reason to read the official call, not a decision.</p>
 <div class="tiles">
@@ -201,7 +235,7 @@
 </article>
 {% endfor %}
 </div>
-<p class="muted empty" id="empty" {{ 'hidden' if shown_count else '' }}>No listings in this view. {% if total == 0 %}Run <span class="quote">uv run atlas seed-demo</span> to load the listings.{% else %}Try “everything”, “include general international” or Clear filters.{% endif %}</p>
+<p class="muted empty" id="empty" {{ 'hidden' if shown_count else '' }}>No listings in this view. {% if total == 0 %}Run <span class="quote">uv run backtoit seed-demo</span> to load the listings.{% else %}Try “everything”, “include general international” or Clear filters.{% endif %}</p>
 </section>
 
 <section class="card" id="how-verified"><h2>4 · How verified is the information?</h2>

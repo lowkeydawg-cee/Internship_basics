@@ -11,7 +11,7 @@ if [ $# -ne 2 ]; then
   echo "usage: $0 URL OUTFILE" >&2
   exit 2
 fi
-UA="OpportunityAtlasBot/0.1 (+https://github.com/lowkeydawg-cee/Internship_basics)"
+UA="BackToItBot/0.1 (+https://github.com/lowkeydawg-cee/Internship_basics)"
 url="$1"
 out="$2"
 t=$(date -u +%Y-%m-%dT%H:%M:%SZ)

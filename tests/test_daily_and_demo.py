@@ -201,11 +201,10 @@ def test_daily_checks_real_sources_only(
     assert '"daily"' in capsys.readouterr().out
     r = SQLiteRepository(tmp_path / "d.db")
     try:
-        assert set(r.last_runs()) == {
-            "rw-hec-scholarships",
-            "rw-ur-mcfsp",
-            "rw-national-internship",
-        }
+        registry = load_registry(ROOT / "config/sources.toml")
+        expected = {sid for sid, src in registry.items() if src.enabled and not is_demo(sid)}
+        assert {"rw-hec-scholarships", "rw-ur-mcfsp", "rw-national-internship"} <= expected
+        assert set(r.last_runs()) == expected
     finally:
         r.close()
 

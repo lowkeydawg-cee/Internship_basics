@@ -93,10 +93,17 @@ def test_security_headers(client: TestClient) -> None:
     assert "<script" not in r.text.lower()
 
 
-def test_root_redirects_to_review(client: TestClient) -> None:
-    r = client.get("/")
-    assert r.status_code in (302, 303, 307)
-    assert r.headers["location"] == "/review"
+def test_front_page_and_how_it_works(client: TestClient) -> None:
+    home = client.get("/")
+    assert home.status_code == 200
+    assert "Find it. Check it. Apply yourself." in home.text
+    assert 'href="/how-it-works"' in home.text
+    assert 'href="/dashboard"' in home.text
+    assert "<script" not in home.text.lower()
+    how = client.get("/how-it-works")
+    assert how.status_code == 200
+    assert "What BackToIt never does." in how.text
+    assert 'aria-current="page"' in how.text
 
 
 def test_default_feed_excludes_general_international(client: TestClient) -> None:
@@ -222,3 +229,19 @@ def test_no_outbound_actions_offered(client: TestClient, db: Path) -> None:
     html = client.get(f"/review/{o.id}").text.lower()
     for word in ("submit application", "send email", "apply now"):
         assert word not in html
+
+
+def test_bundled_fonts_are_served_locally_and_nothing_else(tmp_path: Path) -> None:
+    from opportunity_atlas.web.app import create_app
+
+    client = TestClient(create_app(tmp_path / "f.db"))
+    r = client.get("/fonts/IBMPlexMono-Regular.woff2")
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "font/woff2"
+    assert r.content[:4] == b"wOF2"
+    assert "font-src 'self'" in r.headers["content-security-policy"]
+    for bad in ("OFL-Manrope.txt", "..%2Fapp.py", "missing.woff2"):
+        assert client.get(f"/fonts/{bad}").status_code == 404
+    css = client.get("/review/static.css").text
+    assert "@font-face" in css
+    assert "http" not in css  # no font CDN

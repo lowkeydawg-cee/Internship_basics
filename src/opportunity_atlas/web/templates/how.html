@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}How BackToIt works{% endblock %}
+{% block body_class %}how{% endblock %}
+{% block note_extra %}{% endblock %}
+{% block content %}
+<section class="hero solo">
+  <div>
+    <p class="eyebrow">How it works</p>
+    <h1>From an official page to your calendar.</h1>
+    <p class="lede">Seven stages, always in this order. Each one either adds evidence or stops something unsafe. The last one is yours.</p>
+  </div>
+</section>
+
+<ol class="pipeline" aria-label="The stages in order">
+  <li>Read</li>
+  <li>Keep the words</li>
+  <li>Check</li>
+  <li>Watch the sources</li>
+  <li>Match</li>
+  <li>Remind</li>
+  <li>You apply</li>
+</ol>
+
+<article class="stage" id="read">
+  <span class="n">01</span>
+  <div>
+    <h2>Read a short list of official sources</h2>
+    <p>BackToIt reads {{ source_count }} sources chosen by a person: the Higher Education Council, the University of Rwanda, UNHCR Rwanda, the national internship programme, universities in Kigali and Butaro, employer job boards and a few international scholarship programmes.</p>
+    <p>It asks each site's robots.txt first, waits between requests, and never logs in. Job boards and aggregators are read as leads only: they can point at an opportunity, never be the place you apply.</p>
+  </div>
+  <div class="where"><h3>On screen</h3><p>Front page, "Where BackToIt reads from". Review listings, "Source health".</p></div>
+</article>
+
+<article class="stage" id="evidence">
+  <span class="n">02</span>
+  <div>
+    <h2>Keep the exact words</h2>
+    <p>Every title, deadline, link and location is stored with the sentence it came from and where on the page it was found. When the deadline is only in an announcement PDF on the official site, BackToIt reads the PDF and quotes it.</p>
+    <p>Page text is treated as data. A page that tries to give instructions is flagged, not obeyed.</p>
+  </div>
+  <div class="where"><h3>On screen</h3><p>Open any listing: each fact shows its quote and the official page it came from.</p></div>
+</article>
+
+<article class="stage" id="check">
+  <span class="n">03</span>
+  <div>
+    <h2>Check before you see it</h2>
+    <p>A listing that asks you to pay a fee, sends you to a look-alike domain or comes from an unknown site is rejected. Deadlines are checked against today. When two official sources describe the same call differently, both are kept and marked "sources disagree".</p>
+    <p>The result is a plain level: verified, partly verified, or sources disagree, with the failed checks named.</p>
+  </div>
+  <div class="where"><h3>On screen</h3><p>CV dashboard, step 4 "How verified is the information", and the badge on every result.</p></div>
+</article>
+
+<article class="stage" id="watch">
+  <span class="n">04</span>
+  <div>
+    <h2>Watch the sources themselves</h2>
+    <p>Every run records whether each website was read correctly: healthy, degraded, parser broken, blocked or failed. Only a healthy run that found listings may close the ones that disappeared. A redesigned website pauses its source; it never wipes out real opportunities.</p>
+  </div>
+  <div class="where"><h3>On screen</h3><p>Review listings, the "Source health" table, worst state first.</p></div>
+</article>
+
+<article class="stage" id="match">
+  <span class="n">05</span>
+  <div>
+    <h2>Match to your CV, with you in charge</h2>
+    <p>Your CV is read on this computer by fixed patterns, not an AI model. Each suggestion shows the CV line it came from, and nothing is used until you confirm it. Contact details are removed before anything is stored.</p>
+    <p>Each open call gets a score out of 100 made of named parts (Rwanda relevance, eligibility, verification, deadline, evidence) plus the skills it names that you have. A high score is a reason to read the call, not a decision.</p>
+  </div>
+  <div class="where"><h3>On screen</h3><p>CV dashboard, steps 1 to 3: upload, "What BackToIt read", then "Reasoning and results".</p></div>
+</article>
+
+<article class="stage" id="remind">
+  <span class="n">06</span>
+  <div>
+    <h2>Remind you before it closes</h2>
+    <p>Alerts list deadlines within 7 days and new matches you have not seen. The calendar file puts every tracked deadline in your phone's calendar with reminders 7 days and 2 days before. Your calendar does the reminding; BackToIt sends nothing.</p>
+  </div>
+  <div class="where"><h3>On screen</h3><p>CV dashboard, "Alerts", and "Add deadlines to my calendar". In a terminal: <span class="quote">uv run backtoit alerts</span>.</p></div>
+</article>
+
+<article class="stage" id="apply">
+  <span class="n">07</span>
+  <div>
+    <h2>You apply, on the official page</h2>
+    <p>BackToIt stops at the door. You read the official call, decide, and apply there yourself. On the review page you can record "ready for manual action" for your own tracking; that records a decision and does nothing else.</p>
+  </div>
+  <div class="where"><h3>On screen</h3><p>Each listing links to the organization's own page.</p></div>
+</article>
+
+<section class="section last">
+  <div class="section-head"><h2>What BackToIt never does.</h2></div>
+  <ul class="never">
+    <li>Apply for you<span>No forms filled, no accounts created.</span></li>
+    <li>Send anything<span>No emails, messages or posts, ever.</span></li>
+    <li>Upload your CV<span>It stays on this computer until you delete it.</span></li>
+    <li>Guess<span>Missing facts are shown as missing, with the reason.</span></li>
+  </ul>
+</section>
+
+<section class="band">
+  <div class="inner">
+    <h2>Back to it.</h2>
+    <a class="btn solid" href="/dashboard">Open my dashboard</a>
+  </div>
+</section>
+{% endblock %}

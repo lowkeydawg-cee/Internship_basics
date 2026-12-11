@@ -128,3 +128,206 @@ list_selector = "div.col-lg-8.sidebar"
 organization_selector = "p.footer-bottom__copy"
 min_interval_seconds = 30
 last_manual_verification = 2026-12-07
+
+# ---------------------------------------------------------------------------
+# REAL sources added 2026-12-10 (12 more, 15 real in total). Chosen from about 50
+# candidates: each was checked against its robots.txt and fetched once, politely,
+# with the BackToItBot user agent. Snapshots are in demo/real/ (see FETCHED.md).
+# Sites that refused robots (SmartRecruiters, Enabel's feed), blocked us (EEAS),
+# failed TLS checks (rdb.rw) or only render with JavaScript (internship.rw, bk.rw,
+# rp.ac.rw, bnr.rw) were left out.
+# ---------------------------------------------------------------------------
+
+[[source]]
+id = "rw-unhcr-help"
+name = "UNHCR Rwanda Help: calls for applications"
+kind = "rss"
+url = "https://help.unhcr.org/rwanda/feed/"
+organization = "UNHCR Rwanda"
+organization_identity = "UN Refugee Agency country office for Rwanda; help.unhcr.org/rwanda is its official information site"
+country = "RW"
+rwanda_relevance_evidence = "Posts scholarship, training and job calls open to refugees and young people living in Rwanda"
+official_domains = ["unhcr.org"]
+allowed_paths = ["/rwanda"]
+min_interval_seconds = 30
+last_manual_verification = 2026-12-10
+
+[[source]]
+id = "rw-ur-announcements"
+name = "University of Rwanda announcements (calls, scholarships, internships)"
+kind = "rss"
+url = "https://www.ur.ac.rw/spip.php?page=backend"
+organization = "University of Rwanda"
+organization_identity = "Public university of Rwanda; ur.ac.rw domain"
+country = "RW"
+rwanda_relevance_evidence = "Rwanda's public university announces its own scholarships, intakes and internships"
+official_domains = ["ur.ac.rw"]
+allowed_paths = ["/spip.php"]
+# The feed mixes news, results and calls; keep calls only, never results lists.
+title_pattern = "(?i)^(?!.*\\b(results?|pre-?selection|shortlist\\w*|selected|admitted)\\b).*\\b(call for applications?|scholarships?|internships?|interns?|fellowships?|research assistant)\\b"
+allow_empty = true
+min_interval_seconds = 30
+last_manual_verification = 2026-12-10
+
+[[source]]
+id = "rw-ughe-careers"
+name = "University of Global Health Equity careers (internships)"
+kind = "html"
+url = "https://ughe.org/careers/"
+organization = "University of Global Health Equity (UGHE)"
+organization_identity = "Private university in Butaro, Burera District, Rwanda, an initiative of Partners In Health; ughe.org domain"
+country = "RW"
+rwanda_relevance_evidence = "Campus in Butaro and office in Kigali; internships are based in Rwanda"
+# Roles are posted on the Partners In Health job board, linked from this page.
+official_domains = ["ughe.org", "pih.org"]
+allowed_paths = ["/careers"]
+list_selector = "div.heading-description li"
+title_pattern = "(?i)\\b(interns?|internships?|fellows?|fellowships?|scholarships?|trainees?|graduate trainee)\\b"
+allow_empty = true
+min_interval_seconds = 30
+last_manual_verification = 2026-12-10
+
+[[source]]
+id = "rw-oaf-greenhouse"
+name = "One Acre Fund Rwanda job board"
+kind = "greenhouse"
+url = "https://boards-api.greenhouse.io/v1/boards/oneacrefundrwanda/jobs?content=true"
+organization = "One Acre Fund Rwanda"
+organization_identity = "Agricultural non-profit with a large Rwanda programme (Tubura); public Greenhouse board 'oneacrefundrwanda'"
+country = "RW"
+rwanda_relevance_evidence = "Rwanda-specific board; regularly posts paid internships in Kigali and the districts"
+official_domains = ["oneacrefund.org", "greenhouse.io"]
+title_pattern = "(?i)\\b(intern|interns|internee|internship|co-?op|placement|apprentice(ship)?|fellow(ship)?)\\b"
+# Board ownership checked 2026-12-11: NOT confirmed. oneacrefund.org/careers/locations/rwanda
+# lists Rwanda vacancies on the organisation's own site, and their "Apply now" buttons use
+# the Greenhouse board "oneacrefund" (boards.greenhouse.io/embed/job_app?for=oneacrefund),
+# not "oneacrefundrwanda". No official page found that links to this board, so its listings
+# stay uncertain. Better source: the official Rwanda openings page or the "oneacrefund" board.
+allow_empty = true
+min_interval_seconds = 30
+last_manual_verification = 2026-12-10
+
+[[source]]
+id = "rw-zipline-greenhouse"
+name = "Zipline job board (internships)"
+kind = "greenhouse"
+url = "https://boards-api.greenhouse.io/v1/boards/flyzipline/jobs?content=true"
+organization = "Zipline"
+organization_identity = "Drone delivery company; public Greenhouse board 'flyzipline'"
+rwanda_relevance_evidence = "Runs medical drone delivery for Rwanda's health system from Muhanga and Kayonza; most internships are in the US, so Rwanda relevance is decided per listing"
+official_domains = ["zipline.com", "flyzipline.com", "greenhouse.io"]
+# Board ownership checked 2026-12-11: NOT confirmed. flyzipline.com/careers redirects to
+# zipline.com/careers, whose roles live at zipline.com/open-roles/<id>. The ids look like
+# Greenhouse ids, but no official page links to the "flyzipline" board, so its listings
+# stay uncertain. Better source: zipline.com/open-roles (needs a new snapshot).
+allow_empty = true
+min_interval_seconds = 30
+last_manual_verification = 2026-12-10
+
+[[source]]
+id = "lead-reliefweb-rwanda"
+name = "ReliefWeb jobs in Rwanda: internships (UN OCHA)"
+kind = "rss"
+role = "discovery_lead"
+url = "https://reliefweb.int/jobs/rss.xml?search=intern&advanced-search=%28C198%29"
+organization = "ReliefWeb (UN OCHA)"
+organization_identity = "UN OCHA's humanitarian information service; lists UN and NGO vacancies posted by the employers"
+rwanda_relevance_evidence = "Feed filtered to Rwanda (country C198) and the word intern"
+official_domains = ["reliefweb.int"]
+allowed_paths = ["/jobs/rss.xml"]
+allow_empty = true
+min_interval_seconds = 30
+
+[[source]]
+id = "lead-jobinrwanda"
+name = "Job in Rwanda: internships and calls (home page)"
+kind = "html"
+role = "discovery_lead"
+url = "https://www.jobinrwanda.com/"
+organization = "Job in Rwanda"
+organization_identity = "Rwandan job board; third-party, so a lead and never the place to apply"
+rwanda_relevance_evidence = "Lists vacancies, internships and calls from employers in Rwanda"
+official_domains = ["jobinrwanda.com"]
+allowed_paths = ["/"]
+list_selector = "div.card-body"
+title_pattern = "(?i)\\b(interns?|internships?|internee|trainees?|graduate (trainee|programme|program)|scholarships?|fellowships?|apprentice(ship)?s?)\\b"
+allow_empty = true
+min_interval_seconds = 30
+
+[[source]]
+id = "rw-cmu-africa-mcf"
+name = "Mastercard Foundation Scholars Program at CMU-Africa (Kigali)"
+kind = "html"
+url = "https://africa.engineering.cmu.edu/impact/mastercard-foundation-scholars.html"
+organization = "Carnegie Mellon University Africa"
+organization_identity = "Carnegie Mellon University's campus in Kigali Innovation City, Rwanda; cmu.edu domain"
+country = "RW"
+rwanda_relevance_evidence = "Full master's scholarships for study at CMU-Africa in Kigali"
+official_domains = ["cmu.edu", "mastercardfdn.org"]
+allowed_paths = ["/impact"]
+list_selector = "#maincontent"
+min_interval_seconds = 30
+last_manual_verification = 2026-12-10
+
+[[source]]
+id = "rw-ur-mcfsp-site"
+name = "Mastercard Foundation Scholars Program at the University of Rwanda (programme site)"
+kind = "html"
+url = "https://mcfsp.ur.ac.rw/"
+organization = "University of Rwanda, Mastercard Foundation Scholars Program"
+organization_identity = "Programme site of the University of Rwanda with the Mastercard Foundation; ur.ac.rw domain"
+country = "RW"
+rwanda_relevance_evidence = "Full scholarships to study at the University of Rwanda"
+official_domains = ["ur.ac.rw"]
+allowed_paths = ["/"]
+list_selector = "div.learn_1r"
+min_interval_seconds = 30
+last_manual_verification = 2026-12-10
+
+[[source]]
+id = "gb-chevening"
+name = "Chevening Scholarships (UK government)"
+kind = "html"
+url = "https://www.chevening.org/scholarships/"
+organization = "Chevening (UK Foreign, Commonwealth and Development Office)"
+organization_identity = "UK government's global scholarship programme; chevening.org domain"
+country = "GB"
+rwanda_relevance_evidence = "Rwanda is a Chevening-eligible country; one-year UK master's, fully funded"
+relevance_hint = "rwandan_eligible_abroad"
+official_domains = ["chevening.org"]
+allowed_paths = ["/scholarships"]
+list_selector = "main"
+min_interval_seconds = 30
+last_manual_verification = 2026-12-10
+
+[[source]]
+id = "gb-commonwealth-masters"
+name = "Commonwealth Master's Scholarships (CSC UK)"
+kind = "html"
+url = "https://cscuk.fcdo.gov.uk/scholarships/commonwealth-masters-scholarships/"
+organization = "Commonwealth Scholarship Commission in the UK"
+organization_identity = "UK government scholarship scheme run by the CSC; fcdo.gov.uk domain"
+country = "GB"
+rwanda_relevance_evidence = "Rwanda is a Commonwealth member and an eligible country; Rwandan nominations go through HEC"
+relevance_hint = "rwandan_eligible_abroad"
+official_domains = ["fcdo.gov.uk"]
+allowed_paths = ["/scholarships"]
+list_selector = "article"
+min_interval_seconds = 30
+last_manual_verification = 2026-12-10
+
+[[source]]
+id = "rw-aims-news"
+name = "AIMS Rwanda news (calls and scholarships)"
+kind = "rss"
+url = "https://aims.ac.rw/feed/"
+organization = "African Institute for Mathematical Sciences (AIMS) Rwanda"
+organization_identity = "Pan-African institute with a centre in Kigali, Rwanda; aims.ac.rw domain"
+country = "RW"
+rwanda_relevance_evidence = "Fully funded master's study in Kigali; posts its calls and scholarship news here"
+official_domains = ["aims.ac.rw"]
+allowed_paths = ["/feed"]
+title_pattern = "(?i)\\b(call for applications?|scholarships?|internships?|interns?|fellowships?|admissions?)\\b"
+allow_empty = true
+min_interval_seconds = 30
+last_manual_verification = 2026-12-10

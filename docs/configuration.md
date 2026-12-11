@@ -32,8 +32,8 @@ local use; `.env` is gitignored. Secrets are never logged.
 
 | Command | Network |
 |---|---|
-| `atlas seed-demo [--runs config/demo_runs.toml]` | none |
-| `atlas discover [--offline] [--source ID]` | live unless `--offline` |
-| `atlas list [--include-international] [--status S] [--open-only] [--hide-blocked]` | none |
-| `atlas review ID approve|reject|mark_uncertain --actor NAME [--note]` | none |
-| `atlas serve [--port 8765]` | listens on 127.0.0.1 only unless `--allow-remote` |
+| `backtoit seed-demo [--runs config/demo_runs.toml]` | none |
+| `backtoit discover [--offline] [--source ID]` | live unless `--offline` |
+| `backtoit list [--include-international] [--status S] [--open-only] [--hide-blocked]` | none |
+| `backtoit review ID approve|reject|mark_uncertain --actor NAME [--note]` | none |
+| `backtoit serve [--port 8765]` | listens on 127.0.0.1 only unless `--allow-remote` |

@@ -7,6 +7,10 @@ official sources, keeps evidence for every claim, cross-checks facts between off
 sources, flags scams and uncertainty, and leaves every decision to a human. It never
 applies, emails, messages, uploads or posts anything.
 
+BackToIt was called Opportunity Atlas. The command is now `backtoit`; `atlas` still
+works. The Python package (`opportunity_atlas`), the `ATLAS_*` settings and the database
+file `var/atlas.db` keep their old names, so nothing you already have breaks.
+
 **Status: milestones 1–4, roadmap Phase 1, and the Rwanda-first level-up.** Discovery
 from RSS, HTML, Greenhouse and Lever → scam and security policy → Rwanda relevance →
 eligibility → cross-check → verification → explainable score → checklist with provenance
@@ -82,16 +86,33 @@ The Phase 1 demo (RSS/HTML/Greenhouse/Lever, general international) still runs w
 
 ## Real Rwandan sources
 
-Three real official sources are registered (chosen from the
-[shortlist](https://claude.ai/artifact/64xEji7MM6EuZU1Hk4NYKW)). `seed-demo` replays page
-snapshots saved on 2026-12-07 in `demo/real/` (see `demo/real/FETCHED.md`), so they also
-work offline:
+Fifteen real sources are registered. `seed-demo` replays page snapshots saved in
+`demo/real/` (see `demo/real/FETCHED.md` for each URL, size and time), so they also work
+offline. The first three were saved on 2026-12-07, the other twelve on 2026-12-10.
 
-| Source | What you get | Rwanda relevance | Notes |
-|---|---|---|---|
-| HEC scholarships (hec.gov.rw) | 10 announcements, each linking to an official PDF | Rwandan-eligible abroad; study loans are Rwanda-based | Deadlines are read from each linked PDF (8 of 10; China and JICA are scanned images and say so). As of 2026-12-07 two are open: E-JUST TICAD9 (10 Jan 2027) and Mauritius–Africa MASS (22 Feb 2027) |
-| UR Mastercard Foundation Scholars (mcfsprecruitment.ur.ac.rw) | Postgraduate and undergraduate intakes | Rwanda-based | Both 2026/27 windows ended (25 Aug, 12 Oct), so both show `expired` |
-| National Professional Internship Programme (lmis.ippis.rw) | The programme: Rwandan graduates within 1 year, 6 months, Frw 50,000/month | Rwanda-based | The page links to `http://www.rdb.rw/` without HTTPS, flagged; internship.rw needs a browser and is not crawled yet |
+| Source | Kind | What you get |
+|---|---|---|
+| HEC scholarships (hec.gov.rw) | Web page + PDFs | Government scholarship calls; deadlines read from each linked PDF |
+| UR Mastercard Foundation Scholars recruitment | Web page | Postgraduate and undergraduate intakes |
+| National Professional Internship Programme (lmis.ippis.rw) | Web page | The national graduate internship programme |
+| UNHCR Rwanda Help | Feed | Scholarships and calls for refugees in Rwanda |
+| University of Rwanda announcements | Feed | Calls for applications only; results and shortlists are filtered out |
+| UGHE careers | Web page | Internships and fellowships, applied for on pih.org |
+| One Acre Fund Rwanda | Job board | Internships when posted (none today) |
+| Zipline | Job board | Shown only with "include general international" |
+| ReliefWeb, Rwanda internships | Lead only | Points at calls; never the place you apply |
+| Job in Rwanda | Lead only | Internships and trainee posts (none today) |
+| CMU-Africa Mastercard Foundation Scholars | Web page | The scholarship programme page |
+| UR Mastercard Foundation Scholars programme site | Web page | The programme page |
+| Chevening | Web page | UK master's scholarships open to Rwandans |
+| Commonwealth Master's Scholarships | Web page | UK master's scholarships open to Rwandans |
+| AIMS Rwanda news | Feed | Calls for applications (none today) |
+
+The One Acre Fund and Zipline boards are not marked `board_verified`. A check on
+2026-12-11 found no official page linking to either board: One Acre Fund's own Rwanda
+vacancies apply through a different Greenhouse board ("oneacrefund"), and Zipline lists
+roles on zipline.com/open-roles. Their listings therefore stay uncertain. Sites left out, and why (robots.txt,
+blocked, broken certificate, JavaScript only), are listed in `demo/real/FETCHED.md`.
 
 To fetch them live instead: `uv run backtoit discover --source rw-hec-scholarships` (one
 request per 30 s per host, robots.txt enforced including `*` and `$` wildcards).
@@ -99,12 +120,12 @@ request per 30 s per host, robots.txt enforced including `*` and `$` wildcards).
 ## Troubleshooting
 
 * **Update first.** `git pull` then `uv sync`. Commands from older versions of this README
-  (`atlas discover --offline` with no `--fixtures`) no longer load the demo; use
-  `atlas seed-demo`.
-* **`atlas serve` prints the address and then waits.** That is normal: leave it running and
+  (`backtoit discover --offline` with no `--fixtures`) no longer load the demo; use
+  `backtoit seed-demo`.
+* **`backtoit serve` prints the address and then waits.** That is normal: leave it running and
   open the printed address (`http://127.0.0.1:8765/review`) in a browser on the same
   computer. Press Ctrl+C to stop it.
-* **Empty page?** Run `uv run backtoit seed-demo` first, then restart `atlas serve`.
+* **Empty page?** Run `uv run backtoit seed-demo` first, then restart `backtoit serve`.
 * **Port already in use?** `uv run backtoit serve --port 8766`.
 * **Windows PowerShell:** set variables with `$env:ATLAS_DATABASE_PATH = "var\atlas.db"`
   instead of `export`. Inside WSL, the Windows browser can open `http://localhost:8765/review`.
@@ -169,6 +190,28 @@ inline code, no eval). It never sends data and never inserts page text as HTML.
 To check every interaction in a real browser (Node + Playwright):
 `node scripts/ui_check.mjs http://127.0.0.1:8765 demo/cv/demo_cv.txt` (use a scratch
 database: it uploads the demo CV).
+
+## Alerts and deadline reminders
+
+The dashboard's **Alerts** panel lists deadlines within 7 days (2 days or less is
+marked urgent) and new matches you have not seen. "Seen" hides one; "Mark all as seen"
+hides them all. **Add deadlines to my calendar** downloads a `.ics` file: import it
+into your phone or computer calendar and it reminds you 7 days and 2 days before each
+deadline. The same list in a terminal:
+
+```bash
+uv run backtoit alerts                       # print alerts
+uv run backtoit alerts --ics deadlines.ics   # also write the calendar file
+```
+
+BackToIt sends no emails or messages; your calendar does the reminding.
+
+## Front page and "How it works"
+
+`http://127.0.0.1:8765/` is the front page: what closes next, the promises, the steps
+and every source with its health. `/how-it-works` walks through the seven stages. Both
+use the studio house style (the same signature as The Safehouse): black, soft white and
+grey only, mono capitals, hairlines, square corners. Dark mode follows your system.
 
 ## The review page
 

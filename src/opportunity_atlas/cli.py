@@ -1,4 +1,4 @@
-"""Command-line entry point: `atlas migrate|discover|seed-demo|list|review|serve`.
+"""Command-line entry point: `backtoit migrate|discover|seed-demo|list|review|alerts|serve`.
 
 Nothing here submits applications, sends mail, uploads documents or notifies anyone.
 An approval only records that a human considers a listing ready for manual action.
@@ -158,7 +158,7 @@ def _crawl(
 def _use_project_root() -> None:
     """Relative paths (config/, demo/, var/) are relative to the repository root.
 
-    Running `atlas` from another folder used to crash with FileNotFoundError, so move to
+    Running `backtoit` from another folder used to crash with FileNotFoundError, so move to
     the checkout when the current folder is not one.
     """
     if Path("config/sources.toml").exists():
@@ -194,7 +194,7 @@ def _cmd_discover(args: argparse.Namespace, s: Settings) -> int:
         if not args.fixtures:
             print(
                 "error: `discover --offline` needs --fixtures FILE (a URL -> saved file map).\n"
-                "For the offline Rwanda demo run `atlas seed-demo` instead.",
+                "For the offline Rwanda demo run `backtoit seed-demo` instead.",
                 file=sys.stderr,
             )
             repo.close()
@@ -400,6 +400,59 @@ def _cmd_list(args: argparse.Namespace, s: Settings) -> int:
     return 0
 
 
+def _cmd_alerts(args: argparse.Namespace, s: Settings) -> int:
+    """Deadlines within 7 days and new matches, for the confirmed profile.
+
+    Prints them; nothing is sent anywhere. ``--ics FILE`` also writes a calendar file
+    with reminders 7 and 2 days before each deadline, to import into a calendar app.
+    """
+    from opportunity_atlas.alerts import calendar, compute_alerts, digest
+    from opportunity_atlas.domain.profile import CandidateProfile
+    from opportunity_atlas.matching.cv_match import match_all
+
+    repo = SQLiteRepository(s.database_path)
+    try:
+        cv = repo.latest_cv()
+        opps = repo.list_opportunities()
+        marks = repo.alert_marks()
+    finally:
+        repo.close()
+    if not cv or not cv.get("confirmed_profile_json"):
+        print(
+            "No confirmed profile yet. Open the dashboard, upload your CV and confirm it.",
+            file=sys.stderr,
+        )
+        return 1
+    profile = CandidateProfile.model_validate_json(str(cv["confirmed_profile_json"]))
+    dates = [o.derived_as_of for o in opps if o.derived_as_of]
+    as_of = max(dates) if dates else datetime.now(UTC).date()
+    results = match_all(opps, profile, as_of)
+    alerts = compute_alerts(results, marks)
+    if args.json:
+        for a in alerts:
+            print(
+                json.dumps(
+                    {
+                        "kind": a.kind.value,
+                        "headline": a.headline,
+                        "opportunity_id": a.opportunity_id,
+                        "title": a.title,
+                        "organization": a.organization,
+                        "deadline": a.deadline.isoformat() if a.deadline else None,
+                        "days_left": a.days_left,
+                        "score": a.score,
+                    }
+                )
+            )
+    else:
+        print(digest(alerts))
+    if args.ics:
+        links = {o.id: o.canonical_url for o in opps}
+        Path(args.ics).write_text(calendar(results, links), encoding="utf-8")
+        print(f"Calendar file written to {args.ics}. Import it into your calendar app.")
+    return 0
+
+
 def _cmd_review(args: argparse.Namespace, s: Settings) -> int:
     from opportunity_atlas.web.app import _snapshot
 
@@ -450,14 +503,14 @@ def _cmd_serve(args: argparse.Namespace, s: Settings) -> int:
         return 2
     if not s.database_path.exists():
         print(
-            "note: no database yet; run `atlas seed-demo` first to see the demo listings",
+            "note: no database yet; run `backtoit seed-demo` first to see the demo listings",
             file=sys.stderr,
         )
     if _port_in_use(host, args.port):
         print(
-            f"error: port {args.port} is already in use, probably by an `atlas serve` you\n"
+            f"error: port {args.port} is already in use, probably by an `backtoit serve` you\n"
             f"started earlier. Open http://{host}:{args.port}/review, or stop the other one\n"
-            f"with Ctrl+C in its terminal, or run: atlas serve --port {args.port + 1}",
+            f"with Ctrl+C in its terminal, or run: backtoit serve --port {args.port + 1}",
             file=sys.stderr,
         )
         return 2
@@ -510,6 +563,11 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("action", choices=["approve", "reject", "mark_uncertain"])
     r.add_argument("--actor", required=True)
     r.add_argument("--note")
+    al = sub.add_parser(
+        "alerts", help="deadlines within 7 days and new matches (printed, never sent)"
+    )
+    al.add_argument("--json", action="store_true", help="one JSON object per alert")
+    al.add_argument("--ics", metavar="FILE", help="also write a calendar file with reminders")
     sv = sub.add_parser("serve", help="offline review page at /review (localhost)")
     sv.add_argument("--host", default="127.0.0.1")
     sv.add_argument("--port", type=int, default=8765)
@@ -535,6 +593,7 @@ def main(argv: list[str] | None = None) -> int:
         "seed-demo": _cmd_seed_demo,
         "list": _cmd_list,
         "review": _cmd_review,
+        "alerts": _cmd_alerts,
         "serve": _cmd_serve,
         "daily": _cmd_daily,
         "schedule": _cmd_schedule,
@@ -543,7 +602,7 @@ def main(argv: list[str] | None = None) -> int:
         return handler(args, s)
     except FileNotFoundError as exc:
         print(
-            f"error: file not found: {exc.filename}. Run atlas from the project folder "
+            f"error: file not found: {exc.filename}. Run backtoit from the project folder "
             "(the one with pyproject.toml) after `git pull` and `uv sync`.",
             file=sys.stderr,
         )

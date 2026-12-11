@@ -48,7 +48,7 @@
       <td>{% for s in v.o.decision.signals %}<span class="{{ s.severity.value }}">{{ s.code|replace("_", " ") }}</span>{% if not loop.last %}, {% endif %}{% else %}<span class="muted">none</span>{% endfor %}</td>
     </tr>
   {% else %}
-    <tr><td colspan="7" class="muted">No listings in this view. Run <span class="quote">atlas seed-demo</span> to load the offline Rwanda fixtures.</td></tr>
+    <tr><td colspan="7" class="muted">No listings in this view. Run <span class="quote">backtoit seed-demo</span> to load the offline Rwanda fixtures.</td></tr>
   {% endfor %}
   </tbody>
 </table>

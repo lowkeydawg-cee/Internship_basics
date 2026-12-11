@@ -22,13 +22,15 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from jinja2 import Environment, PackageLoader, select_autoescape
 
+from opportunity_atlas.alerts import calendar, compute_alerts, worth_tracking
+from opportunity_atlas.config import Settings
 from opportunity_atlas.cv.confirm import build_profile, defaults_from
 from opportunity_atlas.cv.extract import ALLOWED_SUFFIXES, MAX_CV_BYTES, cv_text
 from opportunity_atlas.cv.reader import CvReading, read_cv
-from opportunity_atlas.domain.models import Opportunity, ReviewStatus
+from opportunity_atlas.domain.models import Opportunity, ReviewStatus, Source
 from opportunity_atlas.domain.profile import CandidateProfile
 from opportunity_atlas.matching.crosscheck import CrossCheckResult
-from opportunity_atlas.matching.cv_match import match_all
+from opportunity_atlas.matching.cv_match import MatchResult, match_all
 from opportunity_atlas.matching.eligibility import EligibilityResult
 from opportunity_atlas.matching.rwanda import (
     DEFAULT_FEED,
@@ -39,11 +41,20 @@ from opportunity_atlas.matching.rwanda import (
 from opportunity_atlas.matching.score import ScoreResult
 from opportunity_atlas.matching.verification import VerificationResult
 from opportunity_atlas.net.urls import UnsafeUrlError, canonicalize_url
-from opportunity_atlas.sources import is_demo
+from opportunity_atlas.sources import is_demo, load_registry
 from opportunity_atlas.storage.repository import SQLiteRepository
 
+FONTS = frozenset(
+    {
+        "IBMPlexMono-Regular.woff2",
+        "IBMPlexMono-Medium.woff2",
+        "IBMPlexMono-SemiBold.woff2",
+        "Manrope-Variable.woff2",
+    }
+)
+
 CSP = (
-    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "
+    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; "
     "form-action 'self'; "
     "frame-ancestors 'none'; base-uri 'none'"
 )
@@ -149,9 +160,65 @@ def create_app(
         response.headers["Cache-Control"] = "no-store"
         return response
 
-    @app.get("/")
-    def root() -> RedirectResponse:
-        return RedirectResponse("/review", status_code=307)
+    def _registry() -> dict[str, Source]:
+        try:
+            return load_registry(Settings.from_env().sources_file, strict=False)
+        except (OSError, ValueError):
+            return {}
+
+    @app.get("/", response_class=HTMLResponse)
+    def home() -> HTMLResponse:
+        """Front page: what BackToIt is, what closes next, and where it reads from."""
+        r = repo()
+        try:
+            opps = [o for o in r.list_opportunities() if keep(o.source_id, show_demo)]
+            health = {h.source_id: h for h in r.latest_health() if keep(h.source_id, show_demo)}
+        finally:
+            r.close()
+        today = as_of(opps)
+        board = []
+        for v in (view_model(o) for o in opps):
+            o = v["o"]
+            rel = v["relevance"]
+            if (
+                o.deadline is None
+                or o.deadline < today
+                or v["badge"] in ("rejected", "expired", "closed")
+                or not v["is_primary"]
+                or rel is None
+                or rel.category not in DEFAULT_FEED
+            ):
+                continue
+            board.append({**v, "days": (o.deadline - today).days})
+        board.sort(key=lambda v: (v["days"], v["o"].title))
+        registry = _registry()
+        real = [src for src in registry.values() if not is_demo(src.id)]
+        open_count = sum(
+            1
+            for o in opps
+            if o.closed_at is None
+            and o.status not in (ReviewStatus.REJECTED, ReviewStatus.EXPIRED)
+            and (o.deadline is None or o.deadline >= today)
+        )
+        last_read = max((h.retrieved_at for h in health.values()), default=None)
+        html = env.get_template("home.html").render(
+            nav="home",
+            board=board[:5],
+            sources=real,
+            health=health,
+            source_count=len(real),
+            official_count=sum(1 for src in real if src.role.value != "discovery_lead"),
+            open_count=open_count,
+            last_read=last_read,
+            today=today,
+        )
+        return HTMLResponse(html)
+
+    @app.get("/how-it-works", response_class=HTMLResponse)
+    def how_it_works() -> HTMLResponse:
+        source_count = sum(1 for sid in _registry() if not is_demo(sid))
+        html = env.get_template("how.html").render(nav="how", source_count=source_count or 15)
+        return HTMLResponse(html)
 
     @app.get("/results")
     @app.get("/profile")
@@ -164,6 +231,14 @@ def create_app(
         # Same-origin script only: no inline code, no eval, no third-party libraries.
         text = resources.files("opportunity_atlas.web").joinpath("dashboard.js").read_text("utf-8")
         return PlainTextResponse(text, media_type="text/javascript")
+
+    @app.get("/fonts/{name}")
+    def font(name: str) -> Response:
+        # Bundled open-licence fonts (SIL OFL), served from this app; no font CDN.
+        if name not in FONTS:
+            raise HTTPException(status_code=404)
+        data = resources.files("opportunity_atlas.web").joinpath("fonts", name).read_bytes()
+        return Response(data, media_type="font/woff2")
 
     @app.get("/review/static.css")
     def css() -> PlainTextResponse:
@@ -193,6 +268,7 @@ def create_app(
         for v in rows:
             counts[v["badge"]] = counts.get(v["badge"], 0) + 1
         html = env.get_template("list.html").render(
+            nav="review",
             rows=rows,
             scope=scope,
             show=show,
@@ -299,6 +375,7 @@ def create_app(
                 previous = last
                 r.set_state("dashboard_previous_visit", last)
             r.set_state("dashboard_last_view", now.isoformat())
+            marks = r.alert_marks()
         finally:
             r.close()
         opps = [o for o in all_opps if keep(o.source_id, with_demo)]
@@ -336,6 +413,7 @@ def create_app(
             else None
         )
         results = match_all(opps, profile, as_of(opps)) if profile else []
+        alerts = compute_alerts(results, marks)
         summary = {
             "open": sum(1 for x in results if x.open and x.in_default_feed),
             "verified": sum(1 for x in results if x.open and x.verification.level == "verified"),
@@ -355,6 +433,7 @@ def create_app(
             key=lambda x: (x.days_left, x.title),
         )[:8]
         html = env.get_template("dashboard.html").render(
+            nav="dashboard",
             cv=cv,
             reading=reading,
             defaults=defaults_from(reading) if reading else None,
@@ -363,6 +442,10 @@ def create_app(
             visible=visible,
             shown_count=len(visible),
             radar=radar,
+            alerts=alerts,
+            tracked=sum(
+                1 for x in results if worth_tracking(x) and x.deadline and (x.days_left or 0) >= 0
+            ),
             total=len(results),
             summary=summary,
             show=show,
@@ -444,6 +527,55 @@ def create_app(
         finally:
             r.close()
         return RedirectResponse("/dashboard?msg=confirmed#results", status_code=303)
+
+    def _profile_results() -> tuple[list[MatchResult], list[Opportunity]]:
+        r = repo()
+        try:
+            cv = r.latest_cv()
+            opps = [o for o in r.list_opportunities() if keep(o.source_id, show_demo)]
+        finally:
+            r.close()
+        if not cv or not cv.get("confirmed_profile_json"):
+            return [], opps
+        profile = CandidateProfile.model_validate_json(str(cv["confirmed_profile_json"]))
+        return match_all(opps, profile, as_of(opps)), opps
+
+    @app.post("/dashboard/alerts/seen")
+    def alerts_seen(
+        csrf: str = Form(...), opportunity_id: str = Form(""), kind: str = Form("")
+    ) -> RedirectResponse:
+        """Mark one alert as dealt with, or every alert shown when no id is given."""
+        if not hmac.compare_digest(csrf, token):
+            raise HTTPException(status_code=403, detail="invalid form token")
+        results, _ = _profile_results()
+        r = repo()
+        try:
+            current = compute_alerts(results, r.alert_marks())
+            wanted = [
+                a.mark
+                for a in current
+                if not opportunity_id
+                or (a.opportunity_id == opportunity_id and a.kind.value == kind)
+            ]
+            r.mark_alerts(wanted)
+        finally:
+            r.close()
+        return RedirectResponse("/dashboard#alerts", status_code=303)
+
+    @app.get("/dashboard/deadlines.ics")
+    def deadlines_ics() -> Response:
+        """Calendar file with every tracked deadline and reminders 7 and 2 days before."""
+        results, opps = _profile_results()
+        links: dict[str, str] = {}
+        for o in opps:
+            link = _safe_link(o.candidate.apply_url.value)
+            if link:
+                links[o.id] = link
+        return Response(
+            calendar(results, links),
+            media_type="text/calendar; charset=utf-8",
+            headers={"Content-Disposition": 'attachment; filename="backtoit-deadlines.ics"'},
+        )
 
     @app.post("/dashboard/forget")
     def forget_cv(csrf: str = Form(...)) -> RedirectResponse:
