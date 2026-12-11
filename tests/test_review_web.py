@@ -93,10 +93,17 @@ def test_security_headers(client: TestClient) -> None:
     assert "<script" not in r.text.lower()
 
 
-def test_root_redirects_to_review(client: TestClient) -> None:
-    r = client.get("/")
-    assert r.status_code in (302, 303, 307)
-    assert r.headers["location"] == "/review"
+def test_front_page_and_how_it_works(client: TestClient) -> None:
+    home = client.get("/")
+    assert home.status_code == 200
+    assert "Find it. Check it. Apply yourself." in home.text
+    assert 'href="/how-it-works"' in home.text
+    assert 'href="/dashboard"' in home.text
+    assert "<script" not in home.text.lower()
+    how = client.get("/how-it-works")
+    assert how.status_code == 200
+    assert "What BackToIt never does." in how.text
+    assert 'aria-current="page"' in how.text
 
 
 def test_default_feed_excludes_general_international(client: TestClient) -> None:

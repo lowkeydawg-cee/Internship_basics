@@ -22,13 +22,15 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from jinja2 import Environment, PackageLoader, select_autoescape
 
+from opportunity_atlas.alerts import calendar, compute_alerts, worth_tracking
+from opportunity_atlas.config import Settings
 from opportunity_atlas.cv.confirm import build_profile, defaults_from
 from opportunity_atlas.cv.extract import ALLOWED_SUFFIXES, MAX_CV_BYTES, cv_text
 from opportunity_atlas.cv.reader import CvReading, read_cv
-from opportunity_atlas.domain.models import Opportunity, ReviewStatus
+from opportunity_atlas.domain.models import Opportunity, ReviewStatus, Source
 from opportunity_atlas.domain.profile import CandidateProfile
 from opportunity_atlas.matching.crosscheck import CrossCheckResult
-from opportunity_atlas.matching.cv_match import match_all
+from opportunity_atlas.matching.cv_match import MatchResult, match_all
 from opportunity_atlas.matching.eligibility import EligibilityResult
 from opportunity_atlas.matching.rwanda import (
     DEFAULT_FEED,
@@ -39,10 +41,12 @@ from opportunity_atlas.matching.rwanda import (
 from opportunity_atlas.matching.score import ScoreResult
 from opportunity_atlas.matching.verification import VerificationResult
 from opportunity_atlas.net.urls import UnsafeUrlError, canonicalize_url
+from opportunity_atlas.sources import load_registry
 from opportunity_atlas.storage.repository import SQLiteRepository
 
 CSP = (
-    "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; "
+    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "
+    "form-action 'self'; "
     "frame-ancestors 'none'; base-uri 'none'"
 )
 ACTIONS = {"approve", "reject", "mark_uncertain"}
@@ -113,7 +117,7 @@ def create_app(db_path: Path | str, csrf_token: str | None = None) -> FastAPI:
         autoescape=select_autoescape(default=True, default_for_string=True),
     )
     env.globals["LABELS"] = LABELS
-    app = FastAPI(title="Opportunity Atlas review", docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="BackToIt review", docs_url=None, redoc_url=None, openapi_url=None)
 
     def repo() -> SQLiteRepository:
         return SQLiteRepository(db_path)
@@ -130,9 +134,64 @@ def create_app(db_path: Path | str, csrf_token: str | None = None) -> FastAPI:
         response.headers["Cache-Control"] = "no-store"
         return response
 
-    @app.get("/")
-    def root() -> RedirectResponse:
-        return RedirectResponse("/review", status_code=307)
+    def _registry() -> dict[str, Source]:
+        try:
+            return load_registry(Settings.from_env().sources_file, strict=False)
+        except (OSError, ValueError):
+            return {}
+
+    @app.get("/", response_class=HTMLResponse)
+    def home() -> HTMLResponse:
+        """Front page: what BackToIt is, what closes next, and where it reads from."""
+        r = repo()
+        try:
+            opps = r.list_opportunities()
+            health = {h.source_id: h for h in r.latest_health()}
+        finally:
+            r.close()
+        today = as_of(opps)
+        board = []
+        for v in (view_model(o) for o in opps):
+            o = v["o"]
+            rel = v["relevance"]
+            if (
+                o.deadline is None
+                or o.deadline < today
+                or v["badge"] in ("rejected", "expired", "closed")
+                or not v["is_primary"]
+                or rel is None
+                or rel.category not in DEFAULT_FEED
+            ):
+                continue
+            board.append({**v, "days": (o.deadline - today).days})
+        board.sort(key=lambda v: (v["days"], v["o"].title))
+        registry = _registry()
+        real = [src for src in registry.values() if not src.id.startswith("demo-")]
+        open_count = sum(
+            1
+            for o in opps
+            if o.closed_at is None
+            and o.status not in (ReviewStatus.REJECTED, ReviewStatus.EXPIRED)
+            and (o.deadline is None or o.deadline >= today)
+        )
+        last_read = max((h.retrieved_at for h in health.values()), default=None)
+        html = env.get_template("home.html").render(
+            nav="home",
+            board=board[:5],
+            sources=real,
+            health=health,
+            source_count=len(real),
+            open_count=open_count,
+            last_read=last_read,
+            today=today,
+        )
+        return HTMLResponse(html)
+
+    @app.get("/how-it-works", response_class=HTMLResponse)
+    def how_it_works() -> HTMLResponse:
+        source_count = sum(1 for sid in _registry() if not sid.startswith("demo-"))
+        html = env.get_template("how.html").render(nav="how", source_count=source_count or 15)
+        return HTMLResponse(html)
 
     @app.get("/results")
     @app.get("/profile")
@@ -144,6 +203,12 @@ def create_app(db_path: Path | str, csrf_token: str | None = None) -> FastAPI:
     def css() -> PlainTextResponse:
         text = resources.files("opportunity_atlas.web").joinpath("static.css").read_text("utf-8")
         return PlainTextResponse(text, media_type="text/css")
+
+    @app.get("/review/dashboard.js")
+    def dashboard_js() -> Response:
+        # The only script: served from this app, so the CSP allows it and nothing else.
+        text = resources.files("opportunity_atlas.web").joinpath("dashboard.js").read_text("utf-8")
+        return Response(text, media_type="text/javascript")
 
     @app.get("/review", response_class=HTMLResponse)
     def review_list(scope: str = "rwanda", show: str = "primary") -> HTMLResponse:
@@ -163,6 +228,7 @@ def create_app(db_path: Path | str, csrf_token: str | None = None) -> FastAPI:
         for v in rows:
             counts[v["badge"]] = counts.get(v["badge"], 0) + 1
         html = env.get_template("list.html").render(
+            nav="review",
             rows=rows,
             scope=scope,
             show=show,
@@ -253,6 +319,7 @@ def create_app(db_path: Path | str, csrf_token: str | None = None) -> FastAPI:
         try:
             cv = r.latest_cv()
             opps = r.list_opportunities()
+            marks = r.alert_marks()
         finally:
             r.close()
         reading = CvReading.model_validate_json(str(cv["reading_json"])) if cv else None
@@ -262,6 +329,7 @@ def create_app(db_path: Path | str, csrf_token: str | None = None) -> FastAPI:
             else None
         )
         results = match_all(opps, profile, as_of(opps)) if profile else []
+        alerts = compute_alerts(results, marks)
         summary = {
             "open": sum(1 for x in results if x.open and x.in_default_feed),
             "verified": sum(1 for x in results if x.open and x.verification.level == "verified"),
@@ -275,11 +343,19 @@ def create_app(db_path: Path | str, csrf_token: str | None = None) -> FastAPI:
             if (scope == "all" or x.in_default_feed) and (show == "all" or x.open)
         ]
         html = env.get_template("dashboard.html").render(
+            nav="dashboard",
             cv=cv,
             reading=reading,
             defaults=defaults_from(reading) if reading else None,
             profile=profile,
             results=shown,
+            all_results=results,
+            alerts=alerts,
+            card_ids={x.opportunity_id: i for i, x in enumerate(results, start=1)},
+            tracked=sum(
+                1 for x in results if worth_tracking(x) and x.deadline and (x.days_left or 0) >= 0
+            ),
+            shown_ids={x.opportunity_id for x in shown},
             total=len(results),
             summary=summary,
             show=show,
@@ -354,6 +430,55 @@ def create_app(db_path: Path | str, csrf_token: str | None = None) -> FastAPI:
             r.close()
         return RedirectResponse("/dashboard?msg=confirmed#results", status_code=303)
 
+    def _profile_results() -> tuple[list[MatchResult], list[Opportunity]]:
+        r = repo()
+        try:
+            cv = r.latest_cv()
+            opps = r.list_opportunities()
+        finally:
+            r.close()
+        if not cv or not cv.get("confirmed_profile_json"):
+            return [], opps
+        profile = CandidateProfile.model_validate_json(str(cv["confirmed_profile_json"]))
+        return match_all(opps, profile, as_of(opps)), opps
+
+    @app.post("/dashboard/alerts/seen")
+    def alerts_seen(
+        csrf: str = Form(...), opportunity_id: str = Form(""), kind: str = Form("")
+    ) -> RedirectResponse:
+        """Mark one alert as dealt with, or every alert shown when no id is given."""
+        if not hmac.compare_digest(csrf, token):
+            raise HTTPException(status_code=403, detail="invalid form token")
+        results, _ = _profile_results()
+        r = repo()
+        try:
+            current = compute_alerts(results, r.alert_marks())
+            wanted = [
+                a.mark
+                for a in current
+                if not opportunity_id
+                or (a.opportunity_id == opportunity_id and a.kind.value == kind)
+            ]
+            r.mark_alerts(wanted)
+        finally:
+            r.close()
+        return RedirectResponse("/dashboard#alerts", status_code=303)
+
+    @app.get("/dashboard/deadlines.ics")
+    def deadlines_ics() -> Response:
+        """Calendar file with every tracked deadline and reminders 7 and 2 days before."""
+        results, opps = _profile_results()
+        links: dict[str, str] = {}
+        for o in opps:
+            link = _safe_link(o.candidate.apply_url.value)
+            if link:
+                links[o.id] = link
+        return Response(
+            calendar(results, links),
+            media_type="text/calendar; charset=utf-8",
+            headers={"Content-Disposition": 'attachment; filename="backtoit-deadlines.ics"'},
+        )
+
     @app.post("/dashboard/forget")
     def forget_cv(csrf: str = Form(...)) -> RedirectResponse:
         if not hmac.compare_digest(csrf, token):
@@ -369,7 +494,7 @@ def create_app(db_path: Path | str, csrf_token: str | None = None) -> FastAPI:
 
 
 _DASH_MESSAGES = dict(
-    uploaded="CV read. Check what Atlas found below, correct anything wrong, then confirm.",
+    uploaded="CV read. Check what BackToIt found below, correct anything wrong, then confirm.",
     upload_failed="The CV was not read:",
     profile_invalid="Not saved:",
     confirmed="Profile confirmed. Results below are matched against it.",

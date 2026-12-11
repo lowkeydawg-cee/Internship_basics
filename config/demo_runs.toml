@@ -23,6 +23,19 @@ as_of = 2026-12-07
 "https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/KINGDOM_OF_MOROCCO_-__GOVERNMENT_OF_RWANDA_SCHOLARSHIPS.pdf" = "demo/real/hec_morocco.pdf"
 "https://mcfsprecruitment.ur.ac.rw/" = "demo/real/mcfsprec_home.html"
 "https://lmis.ippis.rw/programme/national-professional-internship-programme/ab5a3667-ef97-4e8f-a19a-bbf05a77b1c0/" = "demo/real/lmis_internship_programme.html"
+# Real sources added 2026-12-10 (snapshots fetched 2026-12-10)
+"https://help.unhcr.org/rwanda/feed/" = "demo/real/unhcr_rwanda_feed.xml"
+"https://www.ur.ac.rw/spip.php?page=backend" = "demo/real/ur_backend.xml"
+"https://ughe.org/careers/" = "demo/real/ughe_careers.html"
+"https://boards-api.greenhouse.io/v1/boards/oneacrefundrwanda/jobs?content=true" = "demo/real/oaf_rwanda_greenhouse.json"
+"https://boards-api.greenhouse.io/v1/boards/flyzipline/jobs?content=true" = "demo/real/zipline_greenhouse.json"
+"https://reliefweb.int/jobs/rss.xml?search=intern&advanced-search=%28C198%29" = "demo/real/reliefweb_rwanda_intern.xml"
+"https://www.jobinrwanda.com/" = "demo/real/jobinrwanda_home.html"
+"https://africa.engineering.cmu.edu/impact/mastercard-foundation-scholars.html" = "demo/real/cmu_africa_mcf.html"
+"https://mcfsp.ur.ac.rw/" = "demo/real/mcfsp_home.html"
+"https://www.chevening.org/scholarships/" = "demo/real/chevening_scholarships.html"
+"https://cscuk.fcdo.gov.uk/scholarships/commonwealth-masters-scholarships/" = "demo/real/cscuk_masters.html"
+"https://aims.ac.rw/feed/" = "demo/real/aims_feed.xml"
 
 [[run]]
 "https://www.atlas-demo-poly.ac.rw/opportunities" = "demo/rwanda/poly_run2.html"
@@ -43,6 +56,19 @@ as_of = 2026-12-07
 "https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/KINGDOM_OF_MOROCCO_-__GOVERNMENT_OF_RWANDA_SCHOLARSHIPS.pdf" = "demo/real/hec_morocco.pdf"
 "https://mcfsprecruitment.ur.ac.rw/" = "demo/real/mcfsprec_home.html"
 "https://lmis.ippis.rw/programme/national-professional-internship-programme/ab5a3667-ef97-4e8f-a19a-bbf05a77b1c0/" = "demo/real/lmis_internship_programme.html"
+# Real sources added 2026-12-10 (snapshots fetched 2026-12-10)
+"https://help.unhcr.org/rwanda/feed/" = "demo/real/unhcr_rwanda_feed.xml"
+"https://www.ur.ac.rw/spip.php?page=backend" = "demo/real/ur_backend.xml"
+"https://ughe.org/careers/" = "demo/real/ughe_careers.html"
+"https://boards-api.greenhouse.io/v1/boards/oneacrefundrwanda/jobs?content=true" = "demo/real/oaf_rwanda_greenhouse.json"
+"https://boards-api.greenhouse.io/v1/boards/flyzipline/jobs?content=true" = "demo/real/zipline_greenhouse.json"
+"https://reliefweb.int/jobs/rss.xml?search=intern&advanced-search=%28C198%29" = "demo/real/reliefweb_rwanda_intern.xml"
+"https://www.jobinrwanda.com/" = "demo/real/jobinrwanda_home.html"
+"https://africa.engineering.cmu.edu/impact/mastercard-foundation-scholars.html" = "demo/real/cmu_africa_mcf.html"
+"https://mcfsp.ur.ac.rw/" = "demo/real/mcfsp_home.html"
+"https://www.chevening.org/scholarships/" = "demo/real/chevening_scholarships.html"
+"https://cscuk.fcdo.gov.uk/scholarships/commonwealth-masters-scholarships/" = "demo/real/cscuk_masters.html"
+"https://aims.ac.rw/feed/" = "demo/real/aims_feed.xml"
 
 [[run]]
 "https://www.atlas-demo-poly.ac.rw/opportunities" = "demo/rwanda/poly_run2.html"
@@ -63,6 +89,19 @@ as_of = 2026-12-07
 "https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/KINGDOM_OF_MOROCCO_-__GOVERNMENT_OF_RWANDA_SCHOLARSHIPS.pdf" = "demo/real/hec_morocco.pdf"
 "https://mcfsprecruitment.ur.ac.rw/" = "demo/real/mcfsprec_home.html"
 "https://lmis.ippis.rw/programme/national-professional-internship-programme/ab5a3667-ef97-4e8f-a19a-bbf05a77b1c0/" = "demo/real/lmis_internship_programme.html"
+# Real sources added 2026-12-10 (snapshots fetched 2026-12-10)
+"https://help.unhcr.org/rwanda/feed/" = "demo/real/unhcr_rwanda_feed.xml"
+"https://www.ur.ac.rw/spip.php?page=backend" = "demo/real/ur_backend.xml"
+"https://ughe.org/careers/" = "demo/real/ughe_careers.html"
+"https://boards-api.greenhouse.io/v1/boards/oneacrefundrwanda/jobs?content=true" = "demo/real/oaf_rwanda_greenhouse.json"
+"https://boards-api.greenhouse.io/v1/boards/flyzipline/jobs?content=true" = "demo/real/zipline_greenhouse.json"
+"https://reliefweb.int/jobs/rss.xml?search=intern&advanced-search=%28C198%29" = "demo/real/reliefweb_rwanda_intern.xml"
+"https://www.jobinrwanda.com/" = "demo/real/jobinrwanda_home.html"
+"https://africa.engineering.cmu.edu/impact/mastercard-foundation-scholars.html" = "demo/real/cmu_africa_mcf.html"
+"https://mcfsp.ur.ac.rw/" = "demo/real/mcfsp_home.html"
+"https://www.chevening.org/scholarships/" = "demo/real/chevening_scholarships.html"
+"https://cscuk.fcdo.gov.uk/scholarships/commonwealth-masters-scholarships/" = "demo/real/cscuk_masters.html"
+"https://aims.ac.rw/feed/" = "demo/real/aims_feed.xml"
 
 # Run 4 exercises source health (fictional sources only; the real ones stay the same):
 # poly refuses us in robots.txt (blocked), the ministry page was redesigned
@@ -87,3 +126,16 @@ as_of = 2026-12-07
 "https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/KINGDOM_OF_MOROCCO_-__GOVERNMENT_OF_RWANDA_SCHOLARSHIPS.pdf" = "demo/real/hec_morocco.pdf"
 "https://mcfsprecruitment.ur.ac.rw/" = "demo/real/mcfsprec_home.html"
 "https://lmis.ippis.rw/programme/national-professional-internship-programme/ab5a3667-ef97-4e8f-a19a-bbf05a77b1c0/" = "demo/real/lmis_internship_programme.html"
+# Real sources added 2026-12-10 (snapshots fetched 2026-12-10)
+"https://help.unhcr.org/rwanda/feed/" = "demo/real/unhcr_rwanda_feed.xml"
+"https://www.ur.ac.rw/spip.php?page=backend" = "demo/real/ur_backend.xml"
+"https://ughe.org/careers/" = "demo/real/ughe_careers.html"
+"https://boards-api.greenhouse.io/v1/boards/oneacrefundrwanda/jobs?content=true" = "demo/real/oaf_rwanda_greenhouse.json"
+"https://boards-api.greenhouse.io/v1/boards/flyzipline/jobs?content=true" = "demo/real/zipline_greenhouse.json"
+"https://reliefweb.int/jobs/rss.xml?search=intern&advanced-search=%28C198%29" = "demo/real/reliefweb_rwanda_intern.xml"
+"https://www.jobinrwanda.com/" = "demo/real/jobinrwanda_home.html"
+"https://africa.engineering.cmu.edu/impact/mastercard-foundation-scholars.html" = "demo/real/cmu_africa_mcf.html"
+"https://mcfsp.ur.ac.rw/" = "demo/real/mcfsp_home.html"
+"https://www.chevening.org/scholarships/" = "demo/real/chevening_scholarships.html"
+"https://cscuk.fcdo.gov.uk/scholarships/commonwealth-masters-scholarships/" = "demo/real/cscuk_masters.html"
+"https://aims.ac.rw/feed/" = "demo/real/aims_feed.xml"

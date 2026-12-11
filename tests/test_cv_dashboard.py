@@ -313,7 +313,7 @@ def test_full_flow_upload_confirm_results_forget(client: TestClient) -> None:
     )
     assert r.status_code == 303
     page = client.get("/dashboard").text
-    assert "What Atlas read" in page
+    assert "What BackToIt read" in page
     assert "Nationality: Rwandan" in page
     assert "788 000 111" not in page  # contact details never shown
     assert "Confirm your profile" in page
@@ -375,3 +375,53 @@ def test_invalid_profile_is_not_saved(client: TestClient) -> None:
     r = client.post("/dashboard/profile", data={"csrf": TOKEN, "citizenships": "Rwanda"})
     assert "Not saved" in r.text
     assert re.search(r"Confirm profile</button>", r.text)  # still unconfirmed
+
+
+def test_dashboard_is_interactive_without_weakening_the_csp(client: TestClient) -> None:
+    client.post(
+        "/dashboard/cv",
+        data={"csrf": TOKEN},
+        files={"file": ("demo_cv.txt", DEMO_CV, "text/plain")},
+    )
+    client.post(
+        "/dashboard/profile",
+        data={"csrf": TOKEN, "degree_level": "bachelor", "citizenships": "RW", "skill": "Python"},
+    )
+    r = client.get("/dashboard")
+    csp = r.headers["Content-Security-Policy"]
+    assert "script-src 'self'" in csp
+    assert "unsafe-inline" not in csp
+    assert "unsafe-eval" not in csp
+    page = r.text
+    # One external script from this app; no inline scripts or handlers.
+    assert page.count("<script") == 1
+    assert '<script src="/review/dashboard.js" defer></script>' in page
+    assert not re.search(r"\son[a-z]+=", page)
+    # Every result carries what the browser filters on; the server view still works.
+    assert 'id="runway"' in page
+    assert 'id="toolbar"' in page
+    assert re.search(r'data-level="(verified|partial|conflict|rejected|closed|unknown)"', page)
+    assert 'data-set="level=verified&amp;intl=true"' in page
+    assert "server-hidden" in page  # listings outside the default view are hidden, not dropped
+    assert "server-filters" in page  # plain links remain for browsers without JavaScript
+
+
+def test_dashboard_script_sends_nothing_anywhere(client: TestClient) -> None:
+    r = client.get("/review/dashboard.js")
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("text/javascript")
+    js = r.text
+    for forbidden in (
+        "fetch(",
+        "XMLHttpRequest",
+        "sendBeacon",
+        "WebSocket",
+        "localStorage",
+        "sessionStorage",
+        "document.cookie",
+        "eval(",
+        "innerHTML",
+        "http://",
+        "https://",
+    ):
+        assert forbidden not in js, forbidden

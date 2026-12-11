@@ -550,7 +550,8 @@ def test_demo_records_every_state_and_closes_nothing_in_the_bad_run(demo_db: Pat
             for rid in last_runs
         ]
         assert all(row["closed"] == 0 for row in rows)
-        assert len(r.health_history()) == 4 * 7  # 4 runs x 7 sources, none overwritten
+        # 4 runs x 19 sources (4 fictional, 15 real), none overwritten
+        assert len(r.health_history()) == 4 * 19
     finally:
         r.close()
 

@@ -1,6 +1,6 @@
 # Architecture
 
-Opportunity Atlas is a pipeline of small, deterministic stages with one human gate.
+BackToIt is a pipeline of small, deterministic stages with one human gate.
 LLM calls (later milestones) are confined to judgment-heavy steps and always return
 typed JSON that is validated before use.
 
@@ -26,12 +26,12 @@ config/sources.toml ──► Source registry (curated, official_domains per sou
          Derive, after all sources: expiry · cross-check between official sources ·
          verification checks · explainable score · checklist document with provenance
                               ▼
-         Offline review page /review  or  `atlas review` ── the only path to APPROVED
+         Offline review page /review  or  `backtoit review` ── the only path to APPROVED
          (approval = ready for manual action; snapshot + SHA-256 logged)
 ```
 
 The live fetcher runs behind `SsrfGuard` (registry allowlist, public IPs only) and the
-path allowlist. `atlas seed-demo` replays saved fixtures with no network.
+path allowlist. `backtoit seed-demo` replays saved fixtures with no network.
 
 Eligibility runs after policy when a profile is configured and is stored per listing.
 Closed-listing detection runs at the end of each successful, non-empty crawl.

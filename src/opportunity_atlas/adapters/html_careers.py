@@ -61,8 +61,13 @@ def parse_career_page(source: Source, html: str, page_url: str) -> list[ListingC
     out: list[ListingCandidate] = []
     for i, el in enumerate(soup.select(selector), start=1):
         base = f"{selector}:nth-of-type({i})"
-        title_hit = _first(el, "[data-field=title]", "h1", "h2", "h3")
-        link_hit = _first(el, "a[data-field=apply]", "a[href]")
+        # Cards on job boards often carry the title only as the link text.
+        title_hit = _first(el, "[data-field=title]", "h1", "h2", "h3", "h4") or (
+            (el, "") if el.name == "a" and el.get("href") else _first(el, "a[href]")
+        )
+        link_hit = _first(el, "a[data-field=apply]", "a[href]") or (
+            (el, "") if el.name == "a" and el.get("href") else None
+        )
         text = clean_text(el.get_text("\n"), keep_lines=True)
         title = _title_text(title_hit[0]) if title_hit else None
         href = link_hit[0].get("href") if link_hit else None
@@ -99,11 +104,13 @@ def parse_career_page(source: Source, html: str, page_url: str) -> list[ListingC
                     page_url,
                     title,
                     quote=title,
-                    selector=f"{base} {title_hit[1]}" if title_hit else None,
+                    selector=f"{base} {title_hit[1]}".strip() if title_hit else None,
                 ),
                 organization=claim(page_url, org, quote=org_quote, selector=org_sel),
                 apply_url=claim(
-                    page_url, apply_url, selector=f"{base} {link_hit[1]}" if link_hit else None
+                    page_url,
+                    apply_url,
+                    selector=f"{base} {link_hit[1]}".strip() if link_hit else None,
                 ),
                 deadline_text=claim(page_url, dl_val, quote=dl_quote, selector=dl_sel),
                 location=claim(

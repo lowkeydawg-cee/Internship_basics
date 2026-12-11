@@ -1,10 +1,12 @@
 {% extends "base.html" %}
-{% block title %}CV dashboard · Opportunity Atlas{% endblock %}
+{% block title %}CV dashboard · BackToIt{% endblock %}
+{% block body_class %}dash{% endblock %}
+{% block scripts %}<script src="/review/dashboard.js" defer></script>{% endblock %}
 {% macro mark(m) -%}<span class="mark m-{{ m }}">{{ {"pass": "✓", "warn": "!", "fail": "✗", "info": "i"}[m] }}</span>{%- endmacro %}
 {% block content %}
 <ol class="steps">
   <li class="{{ 'done' if cv else 'now' }}"><a href="#upload">1 · Upload CV</a></li>
-  <li class="{{ 'done' if profile else ('now' if cv else '') }}"><a href="#read">2 · What Atlas read</a></li>
+  <li class="{{ 'done' if profile else ('now' if cv else '') }}"><a href="#read">2 · What BackToIt read</a></li>
   <li class="{{ 'now' if profile else '' }}"><a href="#results">3 · Reasoning and results</a></li>
   <li class="{{ 'now' if profile else '' }}"><a href="#how-verified">4 · How verified</a></li>
 </ol>
@@ -14,17 +16,21 @@
 <p class="muted">Read on this computer only. Nothing is uploaded to any website, emailed or sent to an AI model. E-mail addresses, phone numbers and ID numbers are removed before the text is stored. A new upload replaces the old one.</p>
 <form class="upload" method="post" action="/dashboard/cv" enctype="multipart/form-data">
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  <input type="file" name="file" accept="{{ accept }}" required>
+  <label class="dropzone" data-max-bytes="{{ max_mb * 1000000 }}" data-accept="{{ accept }}">
+    <input type="file" name="file" accept="{{ accept }}" required>
+    <span class="dz-title">Drop your CV here, or choose a file</span>
+    <span class="dz-hint">PDF (with text, not a scan), DOCX or TXT, up to {{ max_mb }} MB.</span>
+    <span class="dz-file" aria-live="polite"></span>
+  </label>
   <button class="primary">Read my CV</button>
-  <span class="muted">PDF (with text, not a scan), DOCX or TXT, up to {{ max_mb }} MB.</span>
 </form>
 {% if cv %}<p class="muted">Current CV: <span class="quote">{{ cv.filename }}</span> · {{ (cv.size_bytes / 1024)|round(0)|int }} KB · uploaded {{ cv.uploaded_at[:16]|replace("T", " ") }} UTC · SHA-256 <span class="quote">{{ cv.sha256[:16] }}…</span></p>
 <form method="post" action="/dashboard/forget"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Delete my CV from this computer</button></form>{% endif %}
 </section>
 
 {% if reading %}
-<section class="card" id="read"><h2>2 · What Atlas read from your CV</h2>
-<p class="muted">Every suggestion below comes from a pattern you can check against the quoted CV line ({{ reading.version }}, no AI model). Nothing is used until you confirm it. Atlas never guesses citizenship from an address.</p>
+<section class="card" id="read"><h2>2 · What BackToIt read from your CV</h2>
+<p class="muted">Every suggestion below comes from a pattern you can check against the quoted CV line ({{ reading.version }}, no AI model). Nothing is used until you confirm it. BackToIt never guesses citizenship from an address.</p>
 {% for w in reading.warnings %}<div class="banner">{{ w }}</div>{% endfor %}
 <table><thead><tr><th>Field</th><th>Suggested value</th><th>How sure</th><th>From this CV line</th><th>Why</th></tr></thead><tbody>
 {% for f in reading.facts %}<tr>
@@ -69,7 +75,7 @@
     {% set kinds = p.wanted_kinds|map(attribute="value")|list if p else ["internship", "scholarship"] %}
     {% for k in ["internship", "scholarship"] %}<label class="inline"><input type="checkbox" name="wanted_kinds" value="{{ k }}" {{ 'checked' if k in kinds }}> {{ k }}s</label>{% endfor %}
   </fieldset>
-  <fieldset><legend>Skills found on your CV <span class="muted">(untick any that are wrong)</span></legend>
+  <fieldset class="skills"><legend>Skills found on your CV <span class="muted">(untick any that are wrong)</span> <span class="skill-count" aria-live="polite"></span></legend>
     {% set mine = p.skills|map(attribute="name")|list if p else defaults.skills|map("first")|list %}
     {% for name, quote in defaults.skills %}<label class="inline" title="{{ quote }}"><input type="checkbox" name="skill" value="{{ name }}" {{ 'checked' if name in mine }}> {{ name }}</label>{% else %}<span class="muted">none found</span>{% endfor %}
   </fieldset>
@@ -82,25 +88,118 @@
 {% endif %}
 
 {% if profile %}
+<section class="card alerts" id="alerts" aria-labelledby="alerts-h">
+  <div class="alerts-head">
+    <h2 id="alerts-h">Alerts</h2>
+    <p class="muted">{% if alerts %}{{ alerts|length }} need{{ 's' if alerts|length == 1 }} you: deadlines within 7 days and new matches you have not seen.{% else %}Nothing closes within 7 days and there are no new matches. You are up to date.{% endif %}</p>
+  </div>
+  {% if alerts %}
+  <ul class="alert-list">
+    {% for a in alerts %}
+    <li class="alert a-{{ a.kind.value }}">
+      <span class="alert-when">{{ a.headline }}</span>
+      <a class="alert-title" href="#r-{{ card_ids.get(a.opportunity_id, '') }}" data-jump="r-{{ card_ids.get(a.opportunity_id, '') }}">{{ a.title }}</a>
+      <span class="alert-meta">{{ a.organization or 'Organization not stated' }}{% if a.deadline %} · deadline {{ a.deadline }}{% endif %} · score {{ a.score }}/100</span>
+      <form method="post" action="/dashboard/alerts/seen" class="alert-done">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="opportunity_id" value="{{ a.opportunity_id }}">
+        <input type="hidden" name="kind" value="{{ a.kind.value }}">
+        <button type="submit" class="link">{{ 'Seen' if a.kind.value == 'new_match' else 'Dismiss' }}</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <div class="alerts-foot">
+    {% if alerts %}
+    <form method="post" action="/dashboard/alerts/seen">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit" class="btn-quiet">Mark all as seen</button>
+    </form>
+    {% endif %}
+    <a class="btn-quiet" href="/dashboard/deadlines.ics" download>Add {{ tracked }} deadline{{ 's' if tracked != 1 }} to my calendar</a>
+    <p class="muted small">The calendar file reminds you 7 days and 2 days before each deadline. Your phone or computer calendar does the reminding: BackToIt never sends emails or messages. In a terminal, <span class="quote">uv run backtoit alerts</span> prints the same list.</p>
+  </div>
+</section>
+
 <section class="card" id="results"><h2>3 · Reasoning and results</h2>
 <p class="muted">Matched against your confirmed profile, as of {{ as_of }}. Ranked: open listings first, then by the explainable score, then by how many of your skills the listing names. A high score is a reason to read the official call, not a decision.</p>
-<div class="tiles">
-  <div class="tile"><b>{{ summary.open }}</b><span>open in the Rwanda feed</span></div>
-  <div class="tile ok"><b>{{ summary.verified }}</b><span>open and fully verified</span></div>
-  <div class="tile warn"><b>{{ summary.conflict }}</b><span>sources disagree</span></div>
-  <div class="tile bad"><b>{{ summary.blocked }}</b><span>a rule blocks you</span></div>
-  <div class="tile muted"><b>{{ summary.closed }}</b><span>closed, expired or rejected</span></div>
+
+<div class="runway" id="runway" hidden>
+  <div class="runway-head">
+    <h3>Deadlines ahead</h3>
+    <p class="muted runway-next"></p>
+  </div>
+  <div class="runway-track" role="list" aria-label="Open listings placed by days left until the deadline"></div>
+  <div class="runway-scale" aria-hidden="true"><span>today</span><span class="rs-mid"></span><span class="rs-end"></span></div>
+  <p class="muted runway-legend"><span class="dot d-verified"></span> verified <span class="dot d-partial"></span> partly verified <span class="dot d-conflict"></span> sources disagree. Select a dot to jump to the listing.</p>
 </div>
-<div class="filters">
+
+<div class="tiles">
+  <button type="button" class="tile" data-set="show=open">
+    <b>{{ summary.open }}</b><span>open in the Rwanda feed</span></button>
+  <button type="button" class="tile ok" data-set="level=verified&amp;intl=true">
+    <b>{{ summary.verified }}</b><span>open and fully verified</span></button>
+  <button type="button" class="tile warn" data-set="level=conflict&amp;show=all&amp;intl=true">
+    <b>{{ summary.conflict }}</b><span>sources disagree</span></button>
+  <button type="button" class="tile bad" data-set="elig=blocked&amp;show=all&amp;intl=true">
+    <b>{{ summary.blocked }}</b><span>a rule blocks you</span></button>
+  <button type="button" class="tile muted" data-set="show=closed&amp;intl=true">
+    <b>{{ summary.closed }}</b><span>closed, expired or rejected</span></button>
+</div>
+
+<div class="filters server-filters">
   <span>Show:
     {% if show == "all" %}<a href="/dashboard?show=open&amp;scope={{ scope }}#results">open only</a> · <strong>everything</strong>{% else %}<strong>open only</strong> · <a href="/dashboard?show=all&amp;scope={{ scope }}#results">everything (incl. expired, closed, rejected)</a>{% endif %}</span>
   <span>Scope:
     {% if scope == "all" %}<a href="/dashboard?show={{ show }}&amp;scope=rwanda#results">Rwanda feed</a> · <strong>include general international</strong>{% else %}<strong>Rwanda feed</strong> · <a href="/dashboard?show={{ show }}&amp;scope=all#results">include general international</a>{% endif %}</span>
 </div>
-{% for r in results %}
-<article class="result {{ 'closed' if not r.open }}">
+
+<form class="toolbar" id="toolbar" hidden role="search" aria-label="Filter results" autocomplete="off"
+  data-show="{{ 'all' if show == 'all' else 'open' }}" data-intl="{{ 'yes' if scope == 'all' else 'no' }}">
+  <label class="search"><span>Search</span>
+    <input type="search" name="q" placeholder="Title, organization, skill…  (press /)" autocomplete="off"></label>
+  <label><span>Sort</span>
+    <select name="sort">
+      <option value="rank">Best match first</option>
+      <option value="deadline">Deadline soonest</option>
+      <option value="score">Highest score</option>
+    </select></label>
+  <fieldset class="seg" data-group="show"><legend>Status</legend>
+    <label><input type="radio" name="show" value="open" {{ 'checked' if show != 'all' }}><span>Open</span></label>
+    <label><input type="radio" name="show" value="all" {{ 'checked' if show == 'all' }}><span>All</span></label>
+    <label><input type="radio" name="show" value="closed"><span>Closed</span></label>
+  </fieldset>
+  <fieldset class="seg" data-group="level"><legend>Verification</legend>
+    <label><input type="radio" name="level" value="" checked><span>Any</span></label>
+    <label><input type="radio" name="level" value="verified"><span>Verified</span></label>
+    <label><input type="radio" name="level" value="partial"><span>Partly</span></label>
+    <label><input type="radio" name="level" value="conflict"><span>Disagree</span></label>
+  </fieldset>
+  <fieldset class="seg" data-group="elig"><legend>Eligibility</legend>
+    <label><input type="radio" name="elig" value="" checked><span>Any</span></label>
+    <label><input type="radio" name="elig" value="no_blocker_found"><span>No blocker</span></label>
+    <label><input type="radio" name="elig" value="unclear"><span>Unclear</span></label>
+    <label><input type="radio" name="elig" value="blocked"><span>Blocked</span></label>
+  </fieldset>
+  <label class="check"><input type="checkbox" name="intl" {{ 'checked' if scope == 'all' }}><span>Include general international</span></label>
+  <div class="toolbar-foot">
+    <p class="count" aria-live="polite"></p>
+    <button type="button" class="link" data-action="expand">Open all reasoning</button>
+    <button type="button" class="link" data-action="collapse">Close all</button>
+    <button type="button" class="link" data-action="reset">Reset filters</button>
+  </div>
+</form>
+
+<div class="results" id="result-list">
+{% for r in all_results %}
+<article class="result {{ 'closed' if not r.open }}{{ ' server-hidden' if r.opportunity_id not in shown_ids }}" id="r-{{ loop.index }}"
+  data-rank="{{ loop.index }}" data-score="{{ r.score.total }}" data-open="{{ 'yes' if r.open else 'no' }}"
+  data-days="{{ r.days_left if r.days_left is not none else '' }}" data-level="{{ r.verification.level }}"
+  data-elig="{{ r.eligibility.outcome.value }}" data-feed="{{ 'yes' if r.in_default_feed else 'no' }}"
+  data-title="{{ r.title }}" data-search="{{ [r.title, r.organization or '', r.source_id, r.relevance, r.overlap|join(' ')]|join(' ')|lower }}">
   <div class="result-head">
-    <div class="scorebox"><b>{{ r.score.total }}</b><span>/100</span></div>
+    <div class="scorebox" title="Explainable score out of 100"><b>{{ r.score.total }}</b><span>/100</span></div>
     <div class="result-title">
       <a href="/review/{{ r.opportunity_id|urlencode }}">{{ r.title }}</a>
       <div class="muted">{{ r.organization or "organization not stated" }} · {{ r.relevance }} · {{ r.source_id }}</div>
@@ -108,7 +207,7 @@
         <span class="badge v-{{ r.verification.level }}">{{ r.verification.label }}</span>
         {% if r.deadline %}<span class="badge {{ 'fail' if r.days_left is not none and r.days_left < 0 else ('warn' if r.days_left is not none and r.days_left <= 14 else 'pass') }}">{% if r.days_left is not none and r.days_left < 0 %}deadline passed {{ r.deadline }}{% else %}{{ r.days_left }} days left · {{ r.deadline }}{% endif %}</span>{% else %}<span class="badge warn">deadline unknown</span>{% endif %}
         <span class="badge {{ {'blocked': 'fail', 'unclear': 'warn'}.get(r.eligibility.outcome.value, 'pass') }}">eligibility: {{ r.eligibility.outcome.value|replace("_", " ") }}</span>
-        {% for t in r.overlap %}<span class="badge info">{{ t }}</span>{% endfor %}
+        {% for t in r.overlap %}<button type="button" class="badge info skill-chip" data-skill="{{ t }}" title="Show every listing that names {{ t }}">{{ t }}</button>{% endfor %}
       </div>
     </div>
   </div>
@@ -116,21 +215,22 @@
     <table class="reasoning"><tbody>
     {% for s in r.steps %}<tr><td>{{ mark(s.mark.value) }}</td><td>{{ s.name }}</td><td>{{ s.text }}{% if s.quote %}<br><span class="quote">“{{ s.quote }}”</span>{% endif %}</td></tr>{% endfor %}
     </tbody></table>
-    {% if r.score.components %}<p class="muted">Score: {% for c in r.score.components %}{{ c.name|replace("_", " ") }} {{ c.points }}/{{ c.max_points }}{% if not loop.last %} · {% endif %}{% endfor %}. {{ r.score.recommendation_reason }}</p>{% endif %}
+    {% if r.score.components %}<div class="score-bars">{% for c in r.score.components %}<div class="sb"><span>{{ c.name|replace("_", " ") }}</span><meter min="0" max="{{ c.max_points }}" value="{{ c.points }}"></meter><span>{{ c.points }}/{{ c.max_points }}</span></div>{% endfor %}</div>
+    <p class="muted">{{ r.score.recommendation_reason }}</p>{% endif %}
     {% if r.verification.deadline_source %}<p class="muted">Deadline source: {{ r.verification.deadline_source }}</p>{% endif %}
   </details>
 </article>
-{% else %}
-<p class="muted">No listings in this view. {% if total == 0 %}Run <span class="quote">uv run atlas seed-demo</span> to load the listings.{% else %}Try “everything” or “include general international”.{% endif %}</p>
 {% endfor %}
+</div>
+<p class="muted empty-note" id="empty-note" {{ '' if not shown_ids else 'hidden' }}>No listings in this view. {% if total == 0 %}Run <span class="quote">uv run backtoit seed-demo</span> to load the listings.{% else %}Try “everything” or “include general international”.{% endif %}</p>
 </section>
 
 <section class="card" id="how-verified"><h2>4 · How verified is the information?</h2>
 <p class="muted">Each result above carries one of these levels. The checks themselves are listed on each listing's review page.</p>
 <table><thead><tr><th>Level</th><th>What it means</th></tr></thead><tbody>
-<tr><td><span class="badge v-verified">Verified</span></td><td>Every check passed: the organization's own official source, checked by a person within a year; the apply link on the official domain (Public Suffix List) over HTTPS; no security findings; title, link and deadline quoted; deadline read from an official page or announcement PDF; no disagreement with a second official source.</td></tr>
-<tr><td><span class="badge v-partial">Partly verified</span></td><td>Some checks could not pass, most often because the deadline is not stated or the announcement is a scanned PDF. The failed checks are named in the reasoning.</td></tr>
-<tr><td><span class="badge v-conflict">Sources disagree</span></td><td>Two official sources state different deadlines, eligibility, funding, fees or links. No confident recommendation until you check both yourself.</td></tr>
+<tr><td><button type="button" class="legend-filter" data-set="level=verified&amp;show=all" title="Show only these results"><span class="badge v-verified">Verified</span></button></td><td>Every check passed: the organization's own official source, checked by a person within a year; the apply link on the official domain (Public Suffix List) over HTTPS; no security findings; title, link and deadline quoted; deadline read from an official page or announcement PDF; no disagreement with a second official source.</td></tr>
+<tr><td><button type="button" class="legend-filter" data-set="level=partial&amp;show=all" title="Show only these results"><span class="badge v-partial">Partly verified</span></button></td><td>Some checks could not pass, most often because the deadline is not stated or the announcement is a scanned PDF. The failed checks are named in the reasoning.</td></tr>
+<tr><td><button type="button" class="legend-filter" data-set="level=conflict&amp;show=all" title="Show only these results"><span class="badge v-conflict">Sources disagree</span></button></td><td>Two official sources state different deadlines, eligibility, funding, fees or links. No confident recommendation until you check both yourself.</td></tr>
 <tr><td><span class="badge v-rejected">Failed security checks</span></td><td>Fee requests, lookalike domains, credential requests or similar scam signals. Do not use.</td></tr>
 <tr><td><span class="badge v-closed">Closed</span></td><td>No longer on the official page.</td></tr>
 </tbody></table>

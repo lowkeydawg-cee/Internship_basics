@@ -3,17 +3,34 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}Opportunity Atlas review{% endblock %}</title>
+<meta name="color-scheme" content="light dark">
+<title>{% block title %}BackToIt review{% endblock %}</title>
+<meta name="description" content="BackToIt finds internships and scholarships for students in Rwanda, keeps the official words behind every fact, stops scams and matches what is open to your CV. It never applies for you.">
 <link rel="stylesheet" href="/review/static.css">
 </head>
-<body>
-<header>
-  <h1><a href="/review">Opportunity Atlas</a></h1>
-  <nav><a href="/review">Review listings</a> · <a href="/dashboard">CV dashboard</a></nav>
-  <p>Offline preview. Nothing here applies, emails, messages, uploads or posts. "Ready for manual action" only records your decision.</p>
+<body class="{% block body_class %}{% endblock %}">
+{% set here = nav | default('') %}
+<header class="site-head">
+  <div class="bar">
+    <a class="wordmark" href="/" aria-label="BackToIt, home">BackToIt<span class="cursor" aria-hidden="true"></span></a>
+    <nav class="site-nav" aria-label="Main">
+      <a href="/how-it-works"{% if here == 'how' %} aria-current="page"{% endif %}>How it works</a>
+      <a href="/dashboard"{% if here == 'dashboard' %} aria-current="page"{% endif %}>CV dashboard</a>
+      <a href="/review"{% if here == 'review' %} aria-current="page"{% endif %}>Review listings</a>
+    </nav>
+  </div>
 </header>
+<div class="site-note"><p>Runs on this computer. Nothing here applies, emails, messages, uploads or posts.{% block note_extra %} "Ready for manual action" only records your decision.{% endblock %}</p></div>
 <main>
 {% block content %}{% endblock %}
 </main>
+<footer class="site-foot">
+  <div class="bar">
+    <a class="wordmark" href="/">BackToIt<span class="cursor" aria-hidden="true"></span></a>
+    <p>Internships and scholarships for students in Rwanda. You apply yourself, on the official page.</p>
+    <p><a href="/how-it-works">How it works</a> · <a href="/review">Source health</a></p>
+  </div>
+</footer>
+{% block scripts %}{% endblock %}
 </body>
 </html>

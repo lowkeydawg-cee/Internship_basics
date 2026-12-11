@@ -349,6 +349,20 @@ class SQLiteRepository:
         with self.conn:
             return self.conn.execute("DELETE FROM cv_uploads").rowcount
 
+    def alert_marks(self) -> set[tuple[str, str]]:
+        """(opportunity_id, kind) pairs the student has seen or dismissed."""
+        rows = self.conn.execute("SELECT opportunity_id, kind FROM alert_marks").fetchall()
+        return {(str(r["opportunity_id"]), str(r["kind"])) for r in rows}
+
+    def mark_alerts(self, pairs: list[tuple[str, str]]) -> int:
+        with self.conn:
+            cur = self.conn.executemany(
+                "INSERT OR IGNORE INTO alert_marks (opportunity_id, kind, marked_at)"
+                " VALUES (?, ?, ?)",
+                [(oid, kind, _now()) for oid, kind in pairs],
+            )
+        return cur.rowcount
+
     def get_by_fingerprint(self, fingerprint: str) -> Opportunity | None:
         row = self.conn.execute(
             "SELECT * FROM opportunities WHERE fingerprint=?", (fingerprint,)
