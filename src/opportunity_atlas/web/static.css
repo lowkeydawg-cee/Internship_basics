@@ -572,3 +572,11 @@ button.level-btn.active { outline: 2px solid var(--ink); outline-offset: 2px; }
   .shown { margin-left: 0; }
   .toolbar { position: static; }
 }
+
+/* opportunity type: words carry it; the shape only helps scanning */
+.badge.t-professional { background: var(--ink); color: var(--void); }
+.badge.t-academic { box-shadow: inset 4px 0 0 var(--ink); padding-left: 10px; }
+.badge.t-research, .badge.t-fellowship { border-style: double; border-width: 3px; padding: 0 6px; }
+.badge.t-scholarship, .badge.t-study { border-color: var(--stone); }
+.badge.t-unclear { border-style: dashed; }
+.badge.misfit { text-decoration: underline dotted; text-underline-offset: 3px; }

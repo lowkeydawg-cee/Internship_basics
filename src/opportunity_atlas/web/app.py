@@ -33,6 +33,7 @@ from opportunity_atlas.domain.profile import CandidateProfile
 from opportunity_atlas.matching.crosscheck import CrossCheckResult
 from opportunity_atlas.matching.cv_match import MatchResult, match_all
 from opportunity_atlas.matching.eligibility import EligibilityResult
+from opportunity_atlas.matching.opportunity_type import TYPE_HELP, TYPE_LABELS, classify
 from opportunity_atlas.matching.rwanda import (
     DEFAULT_FEED,
     LABELS,
@@ -120,6 +121,7 @@ def view_model(o: Opportunity) -> dict[str, Any]:
         "elig": elig,
         "apply_link": _safe_link(o.candidate.apply_url.value),
         "is_primary": cross is None or cross.primary_id in (None, o.id),
+        "kind": classify(o.candidate),
     }
 
 
@@ -167,6 +169,8 @@ def create_app(
         autoescape=select_autoescape(default=True, default_for_string=True),
     )
     env.globals["LABELS"] = LABELS
+    env.globals["TYPE_HELP"] = TYPE_HELP
+    env.globals["TYPE_LABELS"] = {t.value: label for t, label in TYPE_LABELS.items()}
     app = FastAPI(title="BackToIt review", docs_url=None, redoc_url=None, openapi_url=None)
 
     def repo() -> SQLiteRepository:

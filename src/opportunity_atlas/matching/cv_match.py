@@ -19,6 +19,12 @@ from opportunity_atlas.domain.models import Opportunity, ReviewStatus
 from opportunity_atlas.domain.profile import CandidateProfile
 from opportunity_atlas.matching.crosscheck import CrossCheckResult
 from opportunity_atlas.matching.eligibility import Eligibility, EligibilityResult, check
+from opportunity_atlas.matching.opportunity_type import (
+    TYPE_HELP,
+    TypeDecision,
+    classify,
+    profile_fit,
+)
 from opportunity_atlas.matching.rwanda import DEFAULT_FEED, LABELS, RelevanceDecision
 from opportunity_atlas.matching.score import Recommendation, ScoreResult, score
 from opportunity_atlas.matching.verification import VerificationResult, VerificationState
@@ -68,6 +74,8 @@ class MatchResult(BaseModel):
     verification: VerificationLevel
     overlap: tuple[str, ...]
     steps: tuple[Step, ...]
+    kind: TypeDecision
+    kind_fits: bool | None = None
 
 
 _STOP = {"and", "of", "the", "in", "&", "science", "studies", "general"}
@@ -184,6 +192,41 @@ def match_one(o: Opportunity, profile: CandidateProfile, as_of: date) -> MatchRe
             )
         )
 
+    kind = classify(o.candidate)
+    steps.append(
+        Step(
+            name="Type",
+            mark=Mark.WARN if kind.type.value == "unclear" else Mark.INFO,
+            text=f"{kind.label}: {TYPE_HELP[kind.type]}"
+            + (f" ({kind.reason})" if kind.reason and kind.evidence else ""),
+            quote=kind.evidence[0].quote if kind.evidence else None,
+        )
+    )
+    fits, why = profile_fit(kind, profile.graduation_year, as_of)
+    if why:
+        steps.append(
+            Step(
+                name="Type fits you?",
+                mark={True: Mark.OK, False: Mark.WARN, None: Mark.INFO}[fits],
+                text=why,
+            )
+        )
+    practical = [
+        f"{label}: {fact.value}"
+        for label, fact in (("pay", kind.paid), ("length", kind.duration), ("where", kind.mode))
+        if fact is not None
+    ]
+    if practical:
+        quotes = [f.quote for f in (kind.paid, kind.duration, kind.mode) if f is not None]
+        steps.append(
+            Step(
+                name="Practical details",
+                mark=Mark.INFO,
+                text="; ".join(practical),
+                quote=" … ".join(dict.fromkeys(quotes)),
+            )
+        )
+
     elig = check(o.candidate, profile)
     if not elig.findings:
         steps.append(
@@ -253,6 +296,8 @@ def match_one(o: Opportunity, profile: CandidateProfile, as_of: date) -> MatchRe
         verification=level,
         overlap=overlap,
         steps=tuple(steps),
+        kind=kind,
+        kind_fits=fits,
     )
 
 

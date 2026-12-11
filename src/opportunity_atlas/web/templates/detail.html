@@ -29,6 +29,14 @@
 {% if v.o.uncertainties %}<p class="muted">Recorded uncertainties:</p><ul>{% for u in v.o.uncertainties %}<li>{{ u }}</li>{% endfor %}</ul>{% endif %}
 </section>
 
+<section class="card" id="type"><h2>What kind of opportunity</h2>
+<dl class="facts"><dt>Type</dt><dd><span class="badge t-{{ v.kind.type.value }}">{{ v.kind.label }}</span> <span class="muted">{{ TYPE_HELP[v.kind.type] }}</span></dd>
+<dt>Why</dt><dd>{{ v.kind.reason }}</dd>
+<dt>Evidence</dt><dd>{% for e in v.kind.evidence %}<span class="quote">“{{ e.quote }}”</span> <span class="muted">({{ e.label }})</span><br>{% else %}<span class="muted">no phrase found; read the call</span>{% endfor %}</dd>
+{% for name, f in (("Pay", v.kind.paid), ("Length", v.kind.duration), ("Where", v.kind.mode)) %}<dt>{{ name }}</dt><dd>{% if f %}{{ f.value }} <span class="quote">“{{ f.quote }}”</span>{% else %}<span class="muted">not stated</span>{% endif %}</dd>{% endfor %}</dl>
+<p class="muted small">Read from the listing's own words by fixed phrases (no AI). Academic internships are for people still studying; professional internships are for graduates.</p>
+</section>
+
 <section class="card" id="relevance"><h2>Rwanda relevance</h2>
 {% if v.relevance %}
 <dl class="facts"><dt>Decision</dt><dd><strong>{{ v.relevance_label }}</strong>{% if v.relevance.category.value == "general_international" %} <span class="muted">(outside the default feed)</span>{% endif %}</dd>
