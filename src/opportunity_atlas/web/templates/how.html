@@ -70,6 +70,17 @@
   <div class="where"><h3>On screen</h3><p>CV dashboard, steps 1 to 3: upload, "What BackToIt read", then "Reasoning and results".</p></div>
 </article>
 
+<section class="section types" id="types">
+  <div class="section-head">
+    <h2>Academic or professional? Every listing gets a type.</h2>
+    <p class="muted">Decided from the listing's own words, with the quote. If a listing does not say who it is for, BackToIt says so instead of guessing.</p>
+  </div>
+  <dl class="type-grid">
+    {% for t in types %}<div><dt>{{ t.label }}</dt><dd>{{ t.help }}</dd></div>{% endfor %}
+  </dl>
+  <p class="muted small">Each listing also shows what it states about who it is for, pay, length, on-site or remote, and the season. If your CV says you are still studying, a professional internship is flagged; if you have graduated, an academic one is.</p>
+</section>
+
 <article class="stage" id="remind">
   <span class="n">06</span>
   <div>

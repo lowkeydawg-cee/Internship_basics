@@ -160,3 +160,22 @@ def test_cli_offline_demo(
     capsys.readouterr()
     assert main(["list", "--include-international"]) == 0
     assert len(capsys.readouterr().out.strip().splitlines()) == 17
+
+
+def test_renumbered_migrations_are_not_run_twice() -> None:
+    """A database that ran the alert migrations under their old numbers keeps working."""
+    conn = sqlite3.connect(":memory:")
+    migrate.upgrade(conn)
+    with conn:
+        conn.execute("DELETE FROM schema_migrations WHERE version='0006_app_state'")
+        conn.execute("DROP TABLE app_state")
+        conn.execute(
+            "UPDATE schema_migrations SET version='0006_alerts' WHERE version='0007_alerts'"
+        )
+        conn.execute(
+            "UPDATE schema_migrations SET version='0007_phone_alerts'"
+            " WHERE version='0008_phone_alerts'"
+        )
+    assert migrate.upgrade(conn) == ["0006_app_state"]
+    assert {"0007_alerts", "0008_phone_alerts"} <= set(migrate.applied(conn))
+    assert "0006_alerts" not in migrate.applied(conn)

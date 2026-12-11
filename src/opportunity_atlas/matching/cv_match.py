@@ -10,15 +10,23 @@ applies or sends anything.
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from datetime import date
 from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict
 
-from opportunity_atlas.domain.models import Opportunity, ReviewStatus
+from opportunity_atlas.domain.models import Opportunity, ReviewStatus, Source
 from opportunity_atlas.domain.profile import CandidateProfile
 from opportunity_atlas.matching.crosscheck import CrossCheckResult
 from opportunity_atlas.matching.eligibility import Eligibility, EligibilityResult, check
+from opportunity_atlas.matching.opportunity_type import (
+    TYPE_HELP,
+    TypeDecision,
+    classify_type,
+    stage_fit,
+    stage_of,
+)
 from opportunity_atlas.matching.rwanda import DEFAULT_FEED, LABELS, RelevanceDecision
 from opportunity_atlas.matching.score import Recommendation, ScoreResult, score
 from opportunity_atlas.matching.verification import VerificationResult, VerificationState
@@ -68,6 +76,7 @@ class MatchResult(BaseModel):
     verification: VerificationLevel
     overlap: tuple[str, ...]
     steps: tuple[Step, ...]
+    kind: TypeDecision | None = None
 
 
 _STOP = {"and", "of", "the", "in", "&", "science", "studies", "general"}
@@ -126,7 +135,13 @@ def verification_level(o: Opportunity, ver: VerificationResult | None) -> Verifi
     )
 
 
-def match_one(o: Opportunity, profile: CandidateProfile, as_of: date) -> MatchResult:
+def _lower_first(text: str) -> str:
+    return text[:1].lower() + text[1:]
+
+
+def match_one(
+    o: Opportunity, profile: CandidateProfile, as_of: date, source: Source | None = None
+) -> MatchResult:
     steps: list[Step] = []
     relevance = RelevanceDecision.model_validate_json(o.relevance_json or "{}")
     ver = (
@@ -139,6 +154,17 @@ def match_one(o: Opportunity, profile: CandidateProfile, as_of: date) -> MatchRe
             mark=Mark.OK if in_feed else Mark.INFO,
             text=f"{LABELS[relevance.category]}: {relevance.note}",
             quote=relevance.quote,
+        )
+    )
+
+    kind = classify_type(o.candidate, source)
+    fit = stage_fit(kind, stage_of(profile.graduation_year, as_of.year))
+    steps.append(
+        Step(
+            name="Type",
+            mark=Mark(fit[0]) if fit else Mark.INFO,
+            text=f"{kind.label}: {fit[1] if fit else _lower_first(TYPE_HELP[kind.type])}",
+            quote=kind.quote if kind.quote != o.title else None,
         )
     )
 
@@ -253,6 +279,7 @@ def match_one(o: Opportunity, profile: CandidateProfile, as_of: date) -> MatchRe
         verification=level,
         overlap=overlap,
         steps=tuple(steps),
+        kind=kind,
     )
 
 
@@ -265,7 +292,10 @@ def is_duplicate(o: Opportunity) -> bool:
 
 
 def match_all(
-    opportunities: list[Opportunity], profile: CandidateProfile, as_of: date
+    opportunities: list[Opportunity],
+    profile: CandidateProfile,
+    as_of: date,
+    sources: Mapping[str, Source] | None = None,
 ) -> list[MatchResult]:
     """Usable listings first, then by score, then by how many of your terms they name.
 
@@ -273,7 +303,7 @@ def match_all(
     keeps every copy and its cross-check.
     """
     results = [
-        match_one(o, profile, as_of)
+        match_one(o, profile, as_of, (sources or {}).get(o.source_id))
         for o in opportunities
         if o.relevance_json and not is_duplicate(o)
     ]

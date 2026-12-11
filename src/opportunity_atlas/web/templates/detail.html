@@ -29,6 +29,15 @@
 {% if v.o.uncertainties %}<p class="muted">Recorded uncertainties:</p><ul>{% for u in v.o.uncertainties %}<li>{{ u }}</li>{% endfor %}</ul>{% endif %}
 </section>
 
+<section class="card" id="type"><h2>Type</h2>
+<dl class="facts"><dt>Decision</dt><dd><strong>{{ v.kind.label }}</strong> <span class="muted">· {{ TYPE_HELP[v.kind.type] }}</span></dd>
+<dt>Why</dt><dd>{{ v.kind.note }} <span class="muted">(rule: {{ v.kind.rule|replace("_", " ") }})</span></dd>
+<dt>Evidence</dt><dd>{% if v.kind.quote %}<span class="quote">“{{ v.kind.quote }}”</span> <span class="muted">({{ v.kind.field }})</span>{% else %}<span class="muted">none quoted</span>{% endif %}</dd>
+{% for f in v.kind.facts %}<dt>{{ {'audience': 'Who it is for', 'pay': 'Pay', 'duration': 'Length', 'mode': 'Where', 'season': 'When'}.get(f.name, f.name) }}</dt><dd>{{ f.value }}{% if f.quote and f.quote != v.o.title %}<br><span class="quote">“{{ f.quote }}”</span>{% endif %}</dd>{% endfor %}
+</dl>
+<p class="muted small">Decided by fixed rules from the listing's own words; facts the listing does not state are left out, not guessed.</p>
+</section>
+
 <section class="card" id="relevance"><h2>Rwanda relevance</h2>
 {% if v.relevance %}
 <dl class="facts"><dt>Decision</dt><dd><strong>{{ v.relevance_label }}</strong>{% if v.relevance.category.value == "general_international" %} <span class="muted">(outside the default feed)</span>{% endif %}</dd>

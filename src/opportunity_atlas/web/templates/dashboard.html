@@ -201,6 +201,14 @@
     <button type="button" class="chip" data-f="elig" data-v="unclear" aria-pressed="false">Unclear</button>
     <button type="button" class="chip" data-f="elig" data-v="blocked" aria-pressed="false">Blocked</button>
   </div>
+  <div class="chipset" role="group" aria-label="Type">
+    <span class="chip-label">Type</span>
+    <button type="button" class="chip" data-f="kind" data-v="academic_internship" aria-pressed="false" title="For students still enrolled: credit, attachments, placements during the degree">Academic internship ({{ kind_counts.academic_internship }})</button>
+    <button type="button" class="chip" data-f="kind" data-v="professional_internship" aria-pressed="false" title="For people who have graduated: a first work experience after the degree">Professional internship ({{ kind_counts.professional_internship }})</button>
+    <button type="button" class="chip" data-f="kind" data-v="internship" aria-pressed="false" title="Every internship, including those that do not say who they are for">Any internship ({{ kind_counts.internship }})</button>
+    <button type="button" class="chip" data-f="kind" data-v="work" aria-pressed="false" title="Fellowships, graduate trainee programmes, research posts, apprenticeships, volunteering">Fellowships and other work ({{ kind_counts.work }})</button>
+    <button type="button" class="chip" data-f="kind" data-v="study" aria-pressed="false" title="Scholarships, study loans, admissions, training and mentorship">Scholarships and study ({{ kind_counts.study }})</button>
+  </div>
   <div class="chipset" role="group" aria-label="More filters">
     <button type="button" class="chip" data-f="fresh" aria-pressed="false">New since your last visit ({{ results|selectattr('opportunity_id', 'in', new_ids)|list|length }})</button>
     <button type="button" class="chip" data-f="soon" aria-pressed="false">Closes within 14 days</button>
@@ -233,8 +241,9 @@
 <article class="result {{ 'closed' if not r.open }}" id="r-{{ r.opportunity_id|replace(':', '-') }}"
   data-id="{{ r.opportunity_id }}" data-title="{{ r.title }}" data-score="{{ r.score.total }}" data-days="{{ r.days_left if r.days_left is not none else '' }}"
   data-verif="{{ r.verification.level }}" data-vpassed="{{ r.verification.passed }}" data-elig="{{ r.eligibility.outcome.value }}"
+  data-kinds="{{ r.kind.type.value ~ ' ' ~ r.kind.group if r.kind else 'other' }}"
   data-new="{{ 'yes' if r.opportunity_id in new_ids else 'no' }}" data-open="{{ 'yes' if r.open else 'no' }}" data-feed="{{ 'yes' if r.in_default_feed else 'no' }}"
-  data-text="{{ (r.title ~ ' ' ~ (r.organization or '') ~ ' ' ~ r.relevance ~ ' ' ~ r.overlap|join(' '))|lower }}"
+  data-text="{{ (r.title ~ ' ' ~ (r.organization or '') ~ ' ' ~ r.relevance ~ ' ' ~ r.overlap|join(' ') ~ ' ' ~ (r.kind.label if r.kind else ''))|lower }}"
   {{ 'hidden' if r.opportunity_id not in visible }}>
   <div class="result-head">
     <div class="scorebox" data-dial="{{ r.score.total }}"><b>{{ r.score.total }}</b><span>/100</span><meter min="0" max="100" low="40" high="70" optimum="100" value="{{ r.score.total }}">{{ r.score.total }}/100</meter></div>
@@ -242,9 +251,11 @@
       {% if r.opportunity_id in new_ids %}<span class="badge new">New</span> {% endif %}<a href="/review/{{ r.opportunity_id|urlencode }}">{{ r.title }}</a>
       <div class="muted">{{ r.organization or "organization not stated" }} · {{ r.relevance }} · {{ r.source_id }}</div>
       <div class="chips">
+        {% if r.kind %}<span class="badge kind k-{{ r.kind.group }}" title="{{ TYPE_HELP[r.kind.type] }}">{{ r.kind.label }}</span>{% endif %}
         <span class="badge v-{{ r.verification.level }}">{{ r.verification.label }}</span>
         {% if r.deadline %}<span class="badge {{ 'fail' if r.days_left is not none and r.days_left < 0 else ('warn' if r.days_left is not none and r.days_left <= 14 else 'pass') }}">{% if r.days_left is not none and r.days_left < 0 %}deadline passed {{ r.deadline }}{% else %}{{ r.days_left }} days left · {{ r.deadline }}{% endif %}</span>{% else %}<span class="badge warn">deadline unknown</span>{% endif %}
         <span class="badge {{ {'blocked': 'fail', 'unclear': 'warn'}.get(r.eligibility.outcome.value, 'pass') }}">eligibility: {{ r.eligibility.outcome.value|replace("_", " ") }}</span>
+        {% if r.kind %}{% for f in r.kind.facts if f.name != 'audience' %}<span class="badge fact" title="{{ f.quote or '' }}">{{ f.value }}</span>{% endfor %}{% endif %}
         {% for t in r.overlap %}<button type="button" class="badge info skill-chip" data-skill="{{ t|lower }}" title="Show every listing that names {{ t }}">{{ t }}</button>{% endfor %}
       </div>
     </div>

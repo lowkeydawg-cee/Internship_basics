@@ -33,6 +33,13 @@ from opportunity_atlas.domain.profile import CandidateProfile
 from opportunity_atlas.matching.crosscheck import CrossCheckResult
 from opportunity_atlas.matching.cv_match import MatchResult, match_all
 from opportunity_atlas.matching.eligibility import EligibilityResult
+from opportunity_atlas.matching.opportunity_type import (
+    GROUPS,
+    TYPE_HELP,
+    TYPE_LABELS,
+    OpportunityType,
+    classify_type,
+)
 from opportunity_atlas.matching.rwanda import (
     DEFAULT_FEED,
     LABELS,
@@ -120,6 +127,7 @@ def view_model(o: Opportunity) -> dict[str, Any]:
         "elig": elig,
         "apply_link": _safe_link(o.candidate.apply_url.value),
         "is_primary": cross is None or cross.primary_id in (None, o.id),
+        "kind": classify_type(o.candidate),
     }
 
 
@@ -167,6 +175,7 @@ def create_app(
         autoescape=select_autoescape(default=True, default_for_string=True),
     )
     env.globals["LABELS"] = LABELS
+    env.globals["TYPE_HELP"] = TYPE_HELP
     app = FastAPI(title="BackToIt review", docs_url=None, redoc_url=None, openapi_url=None)
 
     def repo() -> SQLiteRepository:
@@ -241,7 +250,10 @@ def create_app(
     @app.get("/how-it-works", response_class=HTMLResponse)
     def how_it_works() -> HTMLResponse:
         source_count = sum(1 for sid in _registry() if not is_demo(sid))
-        html = env.get_template("how.html").render(nav="how", source_count=source_count or 15)
+        types = [{"label": TYPE_LABELS[t], "help": TYPE_HELP[t]} for t in OpportunityType]
+        html = env.get_template("how.html").render(
+            nav="how", source_count=source_count or 15, types=types
+        )
         return HTMLResponse(html)
 
     @app.get("/results")
@@ -438,7 +450,7 @@ def create_app(
             if cv and cv.get("confirmed_profile_json")
             else None
         )
-        results = match_all(opps, profile, as_of(opps)) if profile else []
+        results = match_all(opps, profile, as_of(opps), _registry()) if profile else []
         alerts = compute_alerts(results, marks)
         summary = {
             "open": sum(1 for x in results if x.open and x.in_default_feed),
@@ -460,6 +472,7 @@ def create_app(
         )[:8]
         html = env.get_template("dashboard.html").render(
             nav="dashboard",
+            kind_counts=_kind_counts(results),
             cv=cv,
             reading=reading,
             defaults=defaults_from(reading) if reading else None,
@@ -566,7 +579,7 @@ def create_app(
         if not cv or not cv.get("confirmed_profile_json"):
             return [], opps
         profile = CandidateProfile.model_validate_json(str(cv["confirmed_profile_json"]))
-        return match_all(opps, profile, as_of(opps)), opps
+        return match_all(opps, profile, as_of(opps), _registry()), opps
 
     @app.post("/dashboard/alerts/seen")
     def alerts_seen(
@@ -622,7 +635,7 @@ def create_app(
         profile = CandidateProfile.model_validate_json(str(cv["confirmed_profile_json"]))
         # Deadlines count down in real time, even if the sources were last read days ago.
         today = max(as_of(opps), datetime.now(UTC).date())
-        alerts = compute_alerts(match_all(opps, profile, today), marks)
+        alerts = compute_alerts(match_all(opps, profile, today, _registry()), marks)
         links = {o.id: _safe_link(o.candidate.apply_url.value) for o in opps}
         sent = push_alerts(alerts, pushed, links, settings[0], settings[1], post)
         if sent:
@@ -721,6 +734,18 @@ def create_app(
         return RedirectResponse("/dashboard?msg=forgotten", status_code=303)
 
     return app
+
+
+def _kind_counts(results: list[MatchResult]) -> dict[str, int]:
+    """Open listings in the Rwanda feed, per type and per group, for the filter chips."""
+    counts = {t.value: 0 for t in OpportunityType} | {g: 0 for g in GROUPS}
+    for r in results:
+        if r.kind is None or not r.open or not r.in_default_feed:
+            continue
+        counts[r.kind.type.value] += 1
+        if r.kind.group in counts:
+            counts[r.kind.group] += 1
+    return counts
 
 
 _DASH_MESSAGES = dict(

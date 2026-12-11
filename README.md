@@ -191,6 +191,20 @@ To check every interaction in a real browser (Node + Playwright):
 `node scripts/ui_check.mjs http://127.0.0.1:8765 demo/cv/demo_cv.txt` (use a scratch
 database: it uploads the demo CV).
 
+## Opportunity types
+
+Every listing gets one type, decided by fixed rules from its own words and shown with
+the quote: **academic internship** (for students still enrolled: credit, industrial
+attachment, "currently pursuing"), **professional internship** (for graduates, like the
+National Professional Internship Programme), internship open to both, internship that
+does not say, graduate trainee programme, apprenticeship / TVET, research position,
+fellowship, scholarship, study loan (including Kinyarwanda "inguzanyo yo kwiga"), study
+admission, training or mentorship, volunteering, other. Listings also show what they
+state about who they are for, pay, length, on-site or remote, and season; nothing
+unstated is guessed. The dashboard filters by type, each listing page explains the
+decision, and matching flags a professional internship for a student (or an academic
+one for a graduate) using the graduation year in your confirmed CV.
+
 ## Alerts and deadline reminders
 
 The dashboard's **Alerts** panel lists deadlines within 7 days (2 days or less is

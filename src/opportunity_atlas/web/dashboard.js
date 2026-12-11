@@ -83,13 +83,13 @@
     var starCount = $("#star-count");
     var expand = $("#expand-all");
     var stars = loadStars();
-    var FILTER_KEYS = ["q", "v", "e", "new", "soon", "star", "closed", "intl", "sort"];
+    var FILTER_KEYS = ["q", "v", "e", "t", "new", "soon", "star", "closed", "intl", "sort"];
 
     toolbar.hidden = false;
     var nojs = $("#nojs-filters");
     if (nojs) { nojs.hidden = true; }
 
-    var state = { verif: {}, elig: {}, fresh: false, soon: false, starred: false, closed: false, intl: false };
+    var state = { verif: {}, elig: {}, kind: {}, fresh: false, soon: false, starred: false, closed: false, intl: false };
     $all(".chip", toolbar).forEach(function (c) {
       var f = c.getAttribute("data-f");
       if ((f === "closed" || f === "intl") && c.getAttribute("aria-pressed") === "true") { state[f] = true; }
@@ -102,6 +102,7 @@
       if (u.has("q") && q) { q.value = u.get("q").slice(0, 100); }
       (u.get("v") || "").split(",").forEach(function (x) { if (x) { state.verif[x] = true; } });
       (u.get("e") || "").split(",").forEach(function (x) { if (x) { state.elig[x] = true; } });
+      (u.get("t") || "").split(",").forEach(function (x) { if (x) { state.kind[x] = true; } });
       ["soon", "closed", "intl"].forEach(function (k) { if (u.get(k) === "1") { state[k] = true; } });
       if (u.get("star") === "1") { state.starred = true; }
       if (u.get("new") === "1") { state.fresh = true; }
@@ -119,6 +120,8 @@
       var e = Object.keys(state.elig).filter(function (k) { return state.elig[k]; });
       if (v.length) { u.set("v", v.join(",")); }
       if (e.length) { u.set("e", e.join(",")); }
+      var t = Object.keys(state.kind).filter(function (k) { return state.kind[k]; });
+      if (t.length) { u.set("t", t.join(",")); }
       if (state.fresh) { u.set("new", "1"); }
       if (state.soon) { u.set("soon", "1"); }
       if (state.starred) { u.set("star", "1"); }
@@ -141,6 +144,11 @@
       if (!state.intl && d.feed !== "yes") { return false; }
       if (anyOn(state.verif) && !state.verif[d.verif]) { return false; }
       if (anyOn(state.elig) && !state.elig[d.elig]) { return false; }
+      if (anyOn(state.kind)) {
+        // A card matches when any chosen type is its own type or its group.
+        var kinds = (d.kinds || "").split(" ");
+        if (!kinds.some(function (k) { return !!state.kind[k]; })) { return false; }
+      }
       if (state.fresh && d.new !== "yes") { return false; }
       if (state.soon) {
         var days = num(d.days, -1);
@@ -216,7 +224,7 @@
     }
 
     function reset() {
-      state.verif = {}; state.elig = {}; state.fresh = false; state.soon = false; state.starred = false;
+      state.verif = {}; state.elig = {}; state.kind = {}; state.fresh = false; state.soon = false; state.starred = false;
       state.closed = false; state.intl = false;
       if (q) { q.value = ""; }
     }
