@@ -2,14 +2,34 @@
 {% block title %}CV dashboard · BackToIt{% endblock %}
 {% macro mark(m) -%}<span class="mark m-{{ m }}">{{ {"pass": "✓", "warn": "!", "fail": "✗", "info": "i"}[m] }}</span>{%- endmacro %}
 {% block content %}
+{% set v = view | default('all') %}
+{% set on_cv = v in ('all', 'cv') %}
+{% set on_matches = v in ('all', 'matches') %}
+{% set on_alerts = v in ('all', 'alerts') %}
+{% if v == 'all' %}
 <ol class="steps">
   <li class="{{ 'done' if cv else 'now' }}"><a href="#upload">1 · Upload CV</a></li>
   <li class="{{ 'done' if profile else ('now' if cv else '') }}"><a href="#read">2 · What BackToIt read</a></li>
   <li class="{{ 'now' if profile else '' }}"><a href="#results">3 · Reasoning and results</a></li>
   <li class="{{ 'now' if profile else '' }}"><a href="#how-verified">4 · How verified</a></li>
 </ol>
+{% else %}
+<header class="screen-head">
+  {% if v == 'cv' %}
+  <p class="crumb">Your CV / {{ 'Confirmed' if profile else ('Check what was read' if cv else 'Nothing uploaded yet') }} <span class="cursor" aria-hidden="true"></span></p>
+  <h1 class="screen-title">Bring your CV.<br><span>Check every line.</span></h1>
+  {% elif v == 'matches' %}
+  <p class="crumb">Matches / {{ shown_count if profile else 0 }} in view <span class="cursor" aria-hidden="true"></span></p>
+  <h1 class="screen-title">What fits you.<br><span>And why it fits.</span></h1>
+  {% else %}
+  <p class="crumb">Alerts / {{ alerts | length if profile and alerts else 0 }} to act on <span class="cursor" aria-hidden="true"></span></p>
+  <h1 class="screen-title">Never miss a close.<br><span>Even on your phone.</span></h1>
+  {% endif %}
+</header>
+{% endif %}
 {% if msg %}<div class="banner {{ 'notice' if msg_key in ('uploaded', 'confirmed', 'forgotten', 'phone_on', 'phone_off', 'phone_tested', 'phone_sent', 'phone_nothing') else '' }}">{{ msg }}</div>{% endif %}
 
+{% if v == 'all' or (v == 'matches' and profile) %}
 <section class="card fresh" id="freshness">
   <h2>Data freshness</h2>
   {% if stale_days is not none %}<div class="banner">Real listings were last checked {{ stale_days }} day{{ 's' if stale_days != 1 }} ago, so deadlines may have changed. Run <span class="quote">uv run backtoit daily</span>, or turn on daily runs with <span class="quote">uv run backtoit schedule --install</span>.</div>{% endif %}
@@ -18,7 +38,9 @@
   <ul class="checked">{% for c in checked %}<li><span class="quote">{{ c.source_id }}</span> {{ c.started_at.strftime("%d %b %H:%M") }} UTC {% if c.health %}<span class="badge h-{{ c.health }}">{{ c.health|replace("_", " ") }}</span>{% else %}<span class="badge info">{{ c.status }}</span>{% endif %}</li>{% endfor %}</ul>
   {% else %}<p class="muted">No source has been checked yet. Run <span class="quote">uv run backtoit daily</span>.</p>{% endif %}
 </section>
+{% endif %}
 
+{% if on_cv %}
 <section class="card" id="upload"><h2>1 · Upload your CV</h2>
 <p class="muted">Read on this computer only. Nothing is uploaded to any website, emailed or sent to an AI model. E-mail addresses, phone numbers and ID numbers are removed before the text is stored. A new upload replaces the old one.</p>
 <form class="upload" id="cv-form" method="post" action="/dashboard/cv" enctype="multipart/form-data" data-max-bytes="{{ max_mb * 1000000 }}" data-accept="{{ accept }}">
@@ -94,8 +116,11 @@
 </form>
 </section>
 {% endif %}
+{% if v == 'cv' and profile %}<a class="next-screen" href="/matches">See your matches</a>{% endif %}
+{% endif %}
 
 {% if profile %}
+{% if on_alerts %}
 <section class="card alerts" id="alerts" aria-labelledby="alerts-h">
   <div class="alerts-head">
     <h2 id="alerts-h">Alerts</h2>
@@ -106,7 +131,7 @@
     {% for a in alerts %}
     <li class="alert a-{{ a.kind.value }}">
       <span class="alert-when">{{ a.headline }}</span>
-      <a class="alert-title" href="#r-{{ a.opportunity_id|replace(':', '-') }}" data-jump="{{ a.opportunity_id }}">{{ a.title }}</a>
+      <a class="alert-title" href="{{ '/matches' if v == 'alerts' else '' }}#r-{{ a.opportunity_id|replace(':', '-') }}" data-jump="{{ a.opportunity_id }}">{{ a.title }}</a>
       <span class="alert-meta">{{ a.organization or 'Organization not stated' }}{% if a.deadline %} · deadline {{ a.deadline }}{% endif %} · score {{ a.score }}/100</span>
       <form method="post" action="/dashboard/alerts/seen" class="alert-done">
         <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -155,7 +180,9 @@
     {% endif %}
   </div>
 </section>
+{% endif %}
 
+{% if on_matches %}
 <section class="card" id="results"><h2>3 · Reasoning and results</h2>
 <p class="muted">Matched against your confirmed profile, as of {{ as_of }}. Ranked: open listings first, then by the explainable score, then by how many of your skills the listing names. A high score is a reason to read the official call, not a decision.</p>
 <div class="tiles">
@@ -281,8 +308,15 @@
 <tr><td><span class="badge v-closed">Closed</span></td><td>No longer on the official page.</td></tr>
 </tbody></table>
 </section>
-{% elif reading %}
+{% endif %}
+{% elif v == 'all' and reading %}
 <section class="card" id="results"><h2>3 · Reasoning and results</h2><p class="muted">Confirm your profile above to see matched results with their reasoning.</p></section>
+{% elif v in ('matches', 'alerts') %}
+<section class="card empty-screen">
+  <h2>{{ 'Matches' if v == 'matches' else 'Alerts' }} start with your CV</h2>
+  <p class="muted">{{ 'Upload your CV and confirm what BackToIt read. Your matches then appear here, each with its reasons.' if v == 'matches' else 'Upload your CV and confirm what BackToIt read. Deadlines for the listings you match then show here, and on your phone if you turn that on.' }}</p>
+  <a class="btn solid" href="/cv">{{ 'Upload your CV' if not cv else 'Confirm your profile' }}</a>
+</section>
 {% endif %}
 {% endblock %}
 {% block scripts %}<script src="/dashboard/app.js" defer></script>{% endblock %}

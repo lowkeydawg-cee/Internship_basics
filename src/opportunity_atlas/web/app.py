@@ -387,6 +387,26 @@ def create_app(
     def dashboard(
         show: str = "open", scope: str = "rwanda", msg: str | None = None, demo: str | None = None
     ) -> HTMLResponse:
+        """Every part on one page: CV, alerts and matches."""
+        return _dashboard("all", show, scope, msg, demo)
+
+    @app.get("/cv", response_class=HTMLResponse)
+    def cv_screen(msg: str | None = None, demo: str | None = None) -> HTMLResponse:
+        return _dashboard("cv", "open", "rwanda", msg, demo)
+
+    @app.get("/matches", response_class=HTMLResponse)
+    def matches_screen(
+        show: str = "open", scope: str = "rwanda", msg: str | None = None, demo: str | None = None
+    ) -> HTMLResponse:
+        return _dashboard("matches", show, scope, msg, demo)
+
+    @app.get("/alerts", response_class=HTMLResponse)
+    def alerts_screen(msg: str | None = None, demo: str | None = None) -> HTMLResponse:
+        return _dashboard("alerts", "open", "rwanda", msg, demo)
+
+    def _dashboard(
+        view: str, show: str, scope: str, msg: str | None, demo: str | None
+    ) -> HTMLResponse:
         with_demo = demo_on(demo)
         now = datetime.now(UTC)
         r = repo()
@@ -464,7 +484,8 @@ def create_app(
             key=lambda x: (x.days_left, x.title),
         )[:8]
         html = env.get_template("dashboard.html").render(
-            nav="dashboard",
+            nav="dashboard" if view == "all" else view,
+            view=view,
             cv=cv,
             reading=reading,
             defaults=defaults_from(reading) if reading else None,
@@ -500,7 +521,7 @@ def create_app(
             stale_days=stale_days,
             demo_shown=with_demo,
             demo_hidden=demo_hidden,
-            page_path="/dashboard",
+            page_path="/dashboard" if view == "all" else f"/{view}",
         )
         return HTMLResponse(html)
 
@@ -514,7 +535,7 @@ def create_app(
         extracted = cv_text(file.filename or "", data)
         if extracted.error or extracted.text is None:
             last_error[0] = extracted.error or "the CV could not be read"
-            return RedirectResponse("/dashboard?msg=upload_failed", status_code=303)
+            return RedirectResponse("/cv?msg=upload_failed", status_code=303)
         reading = read_cv(extracted.text)
         r = repo()
         try:
@@ -530,7 +551,7 @@ def create_app(
             )
         finally:
             r.close()
-        return RedirectResponse("/dashboard?msg=uploaded#read", status_code=303)
+        return RedirectResponse("/cv?msg=uploaded#read", status_code=303)
 
     @app.post("/dashboard/profile")
     async def confirm_profile(request: Request) -> RedirectResponse:
@@ -550,16 +571,16 @@ def create_app(
         try:
             cv = r.latest_cv()
             if cv is None:
-                return RedirectResponse("/dashboard?msg=no_cv", status_code=303)
+                return RedirectResponse("/cv?msg=no_cv", status_code=303)
             reading = CvReading.model_validate_json(str(cv["reading_json"]))
             profile, problem = build_profile(values, reading)
             if profile is None:
                 last_error[0] = problem or "invalid value"
-                return RedirectResponse("/dashboard?msg=profile_invalid#read", status_code=303)
+                return RedirectResponse("/cv?msg=profile_invalid#read", status_code=303)
             r.confirm_cv_profile(str(cv["id"]), profile.model_dump_json())
         finally:
             r.close()
-        return RedirectResponse("/dashboard?msg=confirmed#results", status_code=303)
+        return RedirectResponse("/matches?msg=confirmed#results", status_code=303)
 
     def _profile_results() -> tuple[list[MatchResult], list[Opportunity]]:
         r = repo()
@@ -593,7 +614,7 @@ def create_app(
             r.mark_alerts(wanted)
         finally:
             r.close()
-        return RedirectResponse("/dashboard#alerts", status_code=303)
+        return RedirectResponse("/alerts", status_code=303)
 
     @app.get("/dashboard/deadlines.ics")
     def deadlines_ics() -> Response:
@@ -652,7 +673,7 @@ def create_app(
             r.save_phone_settings(server, topic, True)
         finally:
             r.close()
-        return RedirectResponse("/dashboard?msg=phone_on#phone", status_code=303)
+        return RedirectResponse("/alerts?msg=phone_on#phone", status_code=303)
 
     @app.post("/dashboard/phone/off")
     def phone_off(csrf: str = Form(...)) -> RedirectResponse:
@@ -664,7 +685,7 @@ def create_app(
                 r.save_phone_settings(current[0], current[1], False)
         finally:
             r.close()
-        return RedirectResponse("/dashboard?msg=phone_off#phone", status_code=303)
+        return RedirectResponse("/alerts?msg=phone_off#phone", status_code=303)
 
     @app.post("/dashboard/phone/test")
     def phone_test(csrf: str = Form(...)) -> RedirectResponse:
@@ -675,12 +696,12 @@ def create_app(
         finally:
             r.close()
         if not current or not current[2]:
-            return RedirectResponse("/dashboard?msg=phone_off#phone", status_code=303)
+            return RedirectResponse("/alerts?msg=phone_off#phone", status_code=303)
         try:
             send(current[0], current[1], welcome_message(), post)
         except PhoneAlertError:
-            return RedirectResponse("/dashboard?msg=phone_failed#phone", status_code=303)
-        return RedirectResponse("/dashboard?msg=phone_tested#phone", status_code=303)
+            return RedirectResponse("/alerts?msg=phone_failed#phone", status_code=303)
+        return RedirectResponse("/alerts?msg=phone_tested#phone", status_code=303)
 
     @app.post("/dashboard/phone/send")
     def phone_send(csrf: str = Form(...)) -> RedirectResponse:
@@ -688,9 +709,9 @@ def create_app(
         try:
             n = _push_pending()
         except PhoneAlertError:
-            return RedirectResponse("/dashboard?msg=phone_failed#phone", status_code=303)
+            return RedirectResponse("/alerts?msg=phone_failed#phone", status_code=303)
         return RedirectResponse(
-            f"/dashboard?msg={'phone_sent' if n else 'phone_nothing'}#phone", status_code=303
+            f"/alerts?msg={'phone_sent' if n else 'phone_nothing'}#phone", status_code=303
         )
 
     if push_every_seconds:
@@ -723,7 +744,7 @@ def create_app(
             r.forget_cv()
         finally:
             r.close()
-        return RedirectResponse("/dashboard?msg=forgotten", status_code=303)
+        return RedirectResponse("/cv?msg=forgotten", status_code=303)
 
     return app
 
