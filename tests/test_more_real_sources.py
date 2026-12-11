@@ -23,7 +23,7 @@ NEW = {
     "rw-unhcr-help": ("unhcr_rwanda_feed.xml", 10),
     "rw-ur-announcements": ("ur_backend.xml", 2),
     "rw-ughe-careers": ("ughe_careers.html", 2),
-    "rw-oaf-greenhouse": ("oaf_rwanda_greenhouse.json", 0),
+    "rw-oaf-greenhouse": ("oaf_greenhouse.json", 2),
     "rw-zipline-greenhouse": ("zipline_greenhouse.json", 15),
     "lead-reliefweb-rwanda": ("reliefweb_rwanda_intern.xml", 1),
     "lead-jobinrwanda": ("jobinrwanda_home.html", 0),
@@ -84,10 +84,23 @@ def test_leads_are_never_authoritative(registry: dict[str, Source]) -> None:
     assert registry["lead-jobinrwanda"].role is SourceRole.DISCOVERY_LEAD
 
 
-def test_unverified_boards_hold_listings_back(registry: dict[str, Source]) -> None:
-    for sid in ("rw-oaf-greenhouse", "rw-zipline-greenhouse"):
+def test_job_boards_are_verified_from_the_official_site(registry: dict[str, Source]) -> None:
+    evidence = {
+        "rw-oaf-greenhouse": "https://oneacrefund.org/",
+        "rw-zipline-greenhouse": "https://www.zipline.com/",
+    }
+    for sid, site in evidence.items():
         assert registry[sid].kind is SourceKind.GREENHOUSE
-        assert not registry[sid].board_verified
+        assert registry[sid].board_verified
+        assert (registry[sid].board_verified_evidence or "").startswith(site)
+    assert "/boards/oneacrefund/" in str(registry["rw-oaf-greenhouse"].url)
+
+
+def test_one_acre_fund_kigali_intern_is_rwanda_based(registry: dict[str, Source]) -> None:
+    found = {o.title.strip(): o for o in _crawl(registry["rw-oaf-greenhouse"], registry)}
+    assert "Learning and Development Intern" in found
+    kigali = found["Learning and Development Intern"]
+    assert kigali.relevance_category == "rwanda_based"
 
 
 def test_university_feed_keeps_calls_and_drops_results(registry: dict[str, Source]) -> None:

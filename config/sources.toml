@@ -189,20 +189,22 @@ last_manual_verification = 2026-12-10
 
 [[source]]
 id = "rw-oaf-greenhouse"
-name = "One Acre Fund Rwanda job board"
+name = "One Acre Fund job board (internships)"
 kind = "greenhouse"
-url = "https://boards-api.greenhouse.io/v1/boards/oneacrefundrwanda/jobs?content=true"
-organization = "One Acre Fund Rwanda"
-organization_identity = "Agricultural non-profit with a large Rwanda programme (Tubura); public Greenhouse board 'oneacrefundrwanda'"
-country = "RW"
-rwanda_relevance_evidence = "Rwanda-specific board; regularly posts paid internships in Kigali and the districts"
+url = "https://boards-api.greenhouse.io/v1/boards/oneacrefund/jobs?content=true"
+organization = "One Acre Fund"
+organization_identity = "Agricultural non-profit with a large Rwanda programme (Tubura); public Greenhouse board 'oneacrefund', the board embedded on oneacrefund.org vacancy pages"
+rwanda_relevance_evidence = "Runs one of its largest country programmes in Rwanda and posts Kigali internships; the board covers every country, so Rwanda relevance is decided per listing"
 official_domains = ["oneacrefund.org", "greenhouse.io"]
 title_pattern = "(?i)\\b(intern|interns|internee|internship|co-?op|placement|apprentice(ship)?|fellow(ship)?)\\b"
-# Not yet confirmed that oneacrefund.org links to this board: listings stay uncertain
-# until a person checks and sets board_verified with the linking page as evidence.
+# Checked 2026-12-11: oneacrefund.org vacancy pages embed boards.greenhouse.io/embed/job_app?for=oneacrefund,
+# and every job on this board links back to oneacrefund.org/vacancies. The 'oneacrefundrwanda' board used
+# before is not linked from oneacrefund.org, so it was dropped.
+board_verified = true
+board_verified_evidence = "https://oneacrefund.org/vacancies/rwanda-legal-and-compliance-associate"
 allow_empty = true
 min_interval_seconds = 30
-last_manual_verification = 2026-12-10
+last_manual_verification = 2026-12-11
 
 [[source]]
 id = "rw-zipline-greenhouse"
@@ -213,9 +215,13 @@ organization = "Zipline"
 organization_identity = "Drone delivery company; public Greenhouse board 'flyzipline'"
 rwanda_relevance_evidence = "Runs medical drone delivery for Rwanda's health system from Muhanga and Kayonza; most internships are in the US, so Rwanda relevance is decided per listing"
 official_domains = ["zipline.com", "flyzipline.com", "greenhouse.io"]
+# Checked 2026-12-11: zipline.com/open-roles lists the same job ids as this board (e.g. 7895360003),
+# and the board sends applicants to zipline.com/open-roles.
+board_verified = true
+board_verified_evidence = "https://www.zipline.com/open-roles"
 allow_empty = true
 min_interval_seconds = 30
-last_manual_verification = 2026-12-10
+last_manual_verification = 2026-12-11
 
 [[source]]
 id = "lead-reliefweb-rwanda"

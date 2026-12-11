@@ -289,8 +289,9 @@ def _cmd_list(args: argparse.Namespace, s: Settings) -> int:
 def _cmd_alerts(args: argparse.Namespace, s: Settings) -> int:
     """Deadlines within 7 days and new matches, for the confirmed profile.
 
-    Prints them; nothing is sent anywhere. ``--ics FILE`` also writes a calendar file
-    with reminders 7 and 2 days before each deadline, to import into a calendar app.
+    Prints them. ``--ics FILE`` also writes a calendar file with reminders 7 and 2 days
+    before each deadline. ``--push`` sends each alert not sent before to the phone, if
+    phone alerts are on (public listing details only).
     """
     from opportunity_atlas.alerts import calendar, compute_alerts, digest
     from opportunity_atlas.domain.profile import CandidateProfile
@@ -336,6 +337,32 @@ def _cmd_alerts(args: argparse.Namespace, s: Settings) -> int:
         links = {o.id: o.canonical_url for o in opps}
         Path(args.ics).write_text(calendar(results, links), encoding="utf-8")
         print(f"Calendar file written to {args.ics}. Import it into your calendar app.")
+    if args.push:
+        from opportunity_atlas.notify import PhoneAlertError, http_poster, push_alerts
+        from opportunity_atlas.web.app import _safe_link
+
+        repo = SQLiteRepository(s.database_path)
+        try:
+            phone = repo.phone_settings()
+            pushed = repo.alert_pushes()
+            if not phone or not phone[2]:
+                print(
+                    "Phone alerts are off. Turn them on in the dashboard under Alerts.",
+                    file=sys.stderr,
+                )
+                return 1
+            today = max(as_of, datetime.now(UTC).date())
+            live = compute_alerts(match_all(opps, profile, today), marks)
+            push_links = {o.id: _safe_link(o.candidate.apply_url.value) for o in opps}
+            try:
+                sent = push_alerts(live, pushed, push_links, phone[0], phone[1], http_poster())
+            except PhoneAlertError as e:
+                print(f"error: {e}", file=sys.stderr)
+                return 1
+            repo.record_pushes(sent)
+        finally:
+            repo.close()
+        print(f"Sent {len(sent)} alert{'s' if len(sent) != 1 else ''} to your phone.")
     return 0
 
 
@@ -406,7 +433,8 @@ def _cmd_serve(args: argparse.Namespace, s: Settings) -> int:
         f"(review page: /review; press Ctrl+C to stop)",
         flush=True,
     )
-    uvicorn.run(create_app(s.database_path), host=host, port=args.port, log_level="warning")
+    app = create_app(s.database_path, push_every_seconds=3600)
+    uvicorn.run(app, host=host, port=args.port, log_level="warning")
     return 0
 
 
@@ -445,10 +473,15 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--actor", required=True)
     r.add_argument("--note")
     al = sub.add_parser(
-        "alerts", help="deadlines within 7 days and new matches (printed, never sent)"
+        "alerts", help="deadlines within 7 days and new matches; --push sends them to your phone"
     )
     al.add_argument("--json", action="store_true", help="one JSON object per alert")
     al.add_argument("--ics", metavar="FILE", help="also write a calendar file with reminders")
+    al.add_argument(
+        "--push",
+        action="store_true",
+        help="send alerts not sent before to your phone (turn phone alerts on in the dashboard)",
+    )
     sv = sub.add_parser("serve", help="offline review page at /review (localhost)")
     sv.add_argument("--host", default="127.0.0.1")
     sv.add_argument("--port", type=int, default=8765)

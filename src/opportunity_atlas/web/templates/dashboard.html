@@ -10,7 +10,7 @@
   <li class="{{ 'now' if profile else '' }}"><a href="#results">3 · Reasoning and results</a></li>
   <li class="{{ 'now' if profile else '' }}"><a href="#how-verified">4 · How verified</a></li>
 </ol>
-{% if msg %}<div class="banner {{ 'notice' if msg_key in ('uploaded', 'confirmed', 'forgotten') else '' }}">{{ msg }}</div>{% endif %}
+{% if msg %}<div class="banner {{ 'notice' if msg_key in ('uploaded', 'confirmed', 'forgotten', 'phone_on', 'phone_off', 'phone_tested', 'phone_sent', 'phone_nothing') else '' }}">{{ msg }}</div>{% endif %}
 
 <section class="card" id="upload"><h2>1 · Upload your CV</h2>
 <p class="muted">Read on this computer only. Nothing is uploaded to any website, emailed or sent to an AI model. E-mail addresses, phone numbers and ID numbers are removed before the text is stored. A new upload replaces the old one.</p>
@@ -118,7 +118,33 @@
     </form>
     {% endif %}
     <a class="btn-quiet" href="/dashboard/deadlines.ics" download>Add {{ tracked }} deadline{{ 's' if tracked != 1 }} to my calendar</a>
-    <p class="muted small">The calendar file reminds you 7 days and 2 days before each deadline. Your phone or computer calendar does the reminding: BackToIt never sends emails or messages. In a terminal, <span class="quote">uv run backtoit alerts</span> prints the same list.</p>
+    <p class="muted small">The calendar file reminds you 7 days and 2 days before each deadline, even with BackToIt closed. In a terminal, <span class="quote">uv run backtoit alerts</span> prints the same list.</p>
+  </div>
+
+  <div class="phone" id="phone">
+    {% if phone and phone[2] %}
+    <div class="phone-head">
+      <h3>Phone alerts <span class="badge b-verified">on</span></h3>
+      <p class="muted small">While BackToIt is running it checks every hour and sends each alert to your phone once: urgent deadlines loud, new matches quiet.</p>
+    </div>
+    <ol class="phone-steps">
+      <li><span class="n">01</span><p>Install the free <b>ntfy</b> app on your phone (Play Store, F-Droid or App Store). No account needed.</p></li>
+      <li><span class="n">02</span><p>Tap <b>+</b> and subscribe to this topic:</p><p class="topic">{{ phone[1] }}</p><p class="muted small">Keep it private: anyone who knows it can read your alerts.</p></li>
+      <li><span class="n">03</span><p>Send a test. It arrives in a few seconds.</p>
+        <form method="post" action="/dashboard/phone/test"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" class="btn-quiet">Send a test</button></form></li>
+    </ol>
+    <div class="alerts-foot">
+      <form method="post" action="/dashboard/phone/send"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" class="btn-quiet">Send alerts to my phone now</button></form>
+      <form method="post" action="/dashboard/phone/off"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" class="link">Turn phone alerts off</button></form>
+      <p class="muted small">{{ pushed|length }} alert{{ 's' if pushed|length != 1 }} sent so far. Only the listing's public title, organization, deadline and official link are sent, through ntfy.sh. Your CV and profile never leave this computer.</p>
+    </div>
+    {% else %}
+    <div class="phone-head">
+      <h3>Phone alerts <span class="badge b-closed">off</span></h3>
+      <p class="muted small">Get a push notification on your phone 7 days and 2 days before each deadline, and when a new match appears. Free, no account, no phone number. Only the listing's public title, organization, deadline and link are sent; your CV never leaves this computer.</p>
+    </div>
+    <form method="post" action="/dashboard/phone/on"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" class="primary">Turn on phone alerts</button></form>
+    {% endif %}
   </div>
 </section>
 

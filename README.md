@@ -3,7 +3,8 @@
 Finds **Rwanda-related** internships and scholarships from a short list of curated
 official sources, keeps evidence for every claim, cross-checks facts between official
 sources, flags scams and uncertainty, and leaves every decision to a human. It never
-applies, emails, messages, uploads or posts anything.
+applies, emails, uploads or posts anything. Phone alerts are opt-in and carry only public
+listing details.
 
 BackToIt was called Opportunity Atlas. The command is now `backtoit`; `atlas` still
 works. The Python package (`opportunity_atlas`), the `ATLAS_*` settings and the database
@@ -96,7 +97,7 @@ offline. The first three were saved on 2026-12-07, the other twelve on 2026-12-1
 | UNHCR Rwanda Help | Feed | Scholarships and calls for refugees in Rwanda |
 | University of Rwanda announcements | Feed | Calls for applications only; results and shortlists are filtered out |
 | UGHE careers | Web page | Internships and fellowships, applied for on pih.org |
-| One Acre Fund Rwanda | Job board | Internships when posted (none today) |
+| One Acre Fund | Job board | Internships in Rwanda (the Kigali Learning and Development Intern today); other countries are hidden |
 | Zipline | Job board | Shown only with "include general international" |
 | ReliefWeb, Rwanda internships | Lead only | Points at calls; never the place you apply |
 | Job in Rwanda | Lead only | Internships and trainee posts (none today) |
@@ -106,8 +107,9 @@ offline. The first three were saved on 2026-12-07, the other twelve on 2026-12-1
 | Commonwealth Master's Scholarships | Web page | UK master's scholarships open to Rwandans |
 | AIMS Rwanda news | Feed | Calls for applications (none today) |
 
-The One Acre Fund and Zipline boards are not yet marked `board_verified`: a person should
-confirm each board belongs to the organization. Sites left out, and why (robots.txt,
+Both job boards were checked on 2026-12-11 and marked `board_verified`: zipline.com/open-roles
+lists the same jobs as the `flyzipline` board, and oneacrefund.org's vacancy pages embed the
+`oneacrefund` board. Sites left out, and why (robots.txt,
 blocked, broken certificate, JavaScript only), are listed in `demo/real/FETCHED.md`.
 
 To fetch them live instead: `uv run backtoit discover --source rw-hec-scholarships` (one
@@ -177,14 +179,26 @@ uv run backtoit alerts                       # print alerts
 uv run backtoit alerts --ics deadlines.ics   # also write the calendar file
 ```
 
-BackToIt sends no emails or messages; your calendar does the reminding.
+### Phone alerts
+
+Off until you turn them on: dashboard, Alerts, **Turn on phone alerts**. Install the free
+ntfy app (Play Store, F-Droid or App Store, no account), subscribe to the private topic
+the dashboard shows, and press **Send a test**. While `backtoit serve` runs it checks
+every hour and sends each alert once (urgent deadlines at high priority, new matches
+quietly; more than 8 at once become one summary). `uv run backtoit alerts --push` sends
+them now, for example from a scheduled task.
+
+Only the listing's public title, organization, deadline and official link go to ntfy.sh.
+Your CV and profile never leave this computer. Anyone who knows the topic can read the
+alerts, so keep it private.
 
 ## Front page and "How it works"
 
 `http://127.0.0.1:8765/` is the front page: what closes next, the promises, the steps
 and every source with its health. `/how-it-works` walks through the seven stages. Both
 use the studio house style (the same signature as The Safehouse): black, soft white and
-grey only, mono capitals, hairlines, square corners. Dark mode follows your system.
+grey only, IBM Plex Mono capitals and Manrope text (self-hosted in `web/fonts/`, SIL Open
+Font License), hairlines, square corners. Dark mode follows your system.
 
 ## The review page
 

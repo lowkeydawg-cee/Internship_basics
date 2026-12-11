@@ -363,6 +363,32 @@ class SQLiteRepository:
             )
         return cur.rowcount
 
+    def phone_settings(self) -> tuple[str, str, bool] | None:
+        """(server, topic, enabled) for phone alerts, or None if never set up."""
+        row = self.conn.execute("SELECT server, topic, enabled FROM phone_alerts").fetchone()
+        return (str(row["server"]), str(row["topic"]), bool(row["enabled"])) if row else None
+
+    def save_phone_settings(self, server: str, topic: str, enabled: bool) -> None:
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO phone_alerts (id, server, topic, enabled, created_at)"
+                " VALUES (1, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET"
+                " server=excluded.server, topic=excluded.topic, enabled=excluded.enabled",
+                (server, topic, int(enabled), _now()),
+            )
+
+    def alert_pushes(self) -> set[tuple[str, str]]:
+        rows = self.conn.execute("SELECT opportunity_id, kind FROM alert_pushes").fetchall()
+        return {(str(r["opportunity_id"]), str(r["kind"])) for r in rows}
+
+    def record_pushes(self, pairs: list[tuple[str, str]]) -> None:
+        with self.conn:
+            self.conn.executemany(
+                "INSERT OR IGNORE INTO alert_pushes (opportunity_id, kind, pushed_at)"
+                " VALUES (?, ?, ?)",
+                [(oid, kind, _now()) for oid, kind in pairs],
+            )
+
     def get_by_fingerprint(self, fingerprint: str) -> Opportunity | None:
         row = self.conn.execute(
             "SELECT * FROM opportunities WHERE fingerprint=?", (fingerprint,)
