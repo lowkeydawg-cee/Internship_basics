@@ -21,6 +21,7 @@ from opportunity_atlas.config import Settings
 from opportunity_atlas.domain.models import ATS_KINDS, ReviewStatus, Source
 from opportunity_atlas.domain.profile import CandidateProfile, load_profile
 from opportunity_atlas.matching.eligibility import Eligibility, EligibilityResult
+from opportunity_atlas.matching.opportunity_type import OpportunityType, classify
 from opportunity_atlas.matching.rwanda import DEFAULT_FEED, RwandaRelevance
 from opportunity_atlas.net.http import (
     AccessControlledError,
@@ -377,6 +378,9 @@ def _cmd_list(args: argparse.Namespace, s: Settings) -> int:
         )
         if args.hide_blocked and elig and elig.outcome is Eligibility.BLOCKED:
             continue
+        kind = classify(o.candidate)
+        if args.type and kind.type.value != args.type:
+            continue
         row = {
             "id": o.id,
             "status": o.status.value,
@@ -384,6 +388,7 @@ def _cmd_list(args: argparse.Namespace, s: Settings) -> int:
             "organization": o.organization,
             "source_id": o.source_id,
             "rwanda_relevance": o.relevance_category,
+            "type": kind.type.value,
             "deadline": o.deadline.isoformat() if o.deadline else None,
             "url": o.canonical_url,
             "signals": [f"{x.severity.value}:{x.code}" for x in o.decision.signals],
@@ -578,6 +583,11 @@ def build_parser() -> argparse.ArgumentParser:
     ls = sub.add_parser("list")
     ls.add_argument("--status", choices=[x.value for x in ReviewStatus])
     ls.add_argument("--open-only", action="store_true", help="hide listings marked closed")
+    ls.add_argument(
+        "--type",
+        choices=[t.value for t in OpportunityType],
+        help="only one kind: academic (for students), professional (for graduates), …",
+    )
     ls.add_argument(
         "--hide-blocked", action="store_true", help="hide listings your profile is blocked from"
     )

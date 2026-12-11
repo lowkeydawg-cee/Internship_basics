@@ -27,7 +27,7 @@
       <td class="muted">{{ h.retrieved_at.strftime("%Y-%m-%d %H:%M") }} UTC</td>
     </tr>
   {% else %}
-    <tr><td colspan="7" class="muted">No crawl has recorded source health yet.</td></tr>
+    <tr><td colspan="8" class="muted">No crawl has recorded source health yet.</td></tr>
   {% endfor %}
   </tbody>
 </table>
@@ -35,11 +35,12 @@
 <p class="counts">{% for k, n in counts|dictsort %}<span class="badge b-{{ k }}">{{ k|replace("_", " ") }}: {{ n }}</span> {% endfor %}</p>
 <div class="card">
 <table>
-  <thead><tr><th>Listing</th><th>Rwanda relevance</th><th>State</th><th>Eligibility</th><th>Score</th><th>Deadline</th><th>Findings</th></tr></thead>
+  <thead><tr><th>Listing</th><th>Type</th><th>Rwanda relevance</th><th>State</th><th>Eligibility</th><th>Score</th><th>Deadline</th><th>Findings</th></tr></thead>
   <tbody>
   {% for v in rows %}
     <tr>
       <td><a href="/review/{{ v.o.id|urlencode }}">{{ v.o.title }}</a><br><span class="muted">{{ v.o.organization or "organization not stated" }} · {{ v.o.source_id }}</span></td>
+      <td><span class="badge t-{{ v.kind.type.value }}" title="{{ TYPE_HELP[v.kind.type] }}">{{ v.kind.label }}</span></td>
       <td>{{ v.relevance_label }}</td>
       <td><span class="badge b-{{ v.badge }}">{{ v.badge|replace("_", " ") }}</span>{% if v.o.cross_check_required %}<br><span class="fail">cross-check required</span>{% endif %}</td>
       <td>{{ v.elig.outcome.value|replace("_", " ") if v.elig else "no profile" }}</td>
@@ -48,7 +49,7 @@
       <td>{% for s in v.o.decision.signals %}<span class="{{ s.severity.value }}">{{ s.code|replace("_", " ") }}</span>{% if not loop.last %}, {% endif %}{% else %}<span class="muted">none</span>{% endfor %}</td>
     </tr>
   {% else %}
-    <tr><td colspan="7" class="muted">No listings in this view. Run <span class="quote">backtoit seed-demo</span> to load the offline Rwanda fixtures.</td></tr>
+    <tr><td colspan="8" class="muted">No listings in this view. Run <span class="quote">backtoit seed-demo</span> to load the offline Rwanda fixtures.</td></tr>
   {% endfor %}
   </tbody>
 </table>

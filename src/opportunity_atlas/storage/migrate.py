@@ -29,7 +29,24 @@ def applied(conn: sqlite3.Connection) -> list[str]:
     return [r[0] for r in conn.execute("SELECT version FROM schema_migrations ORDER BY version")]
 
 
+# Versions that were renumbered after a database may already have recorded them
+# (a laptop build numbered alerts 0006 and phone alerts 0007 before 0006_app_state
+# landed). Same SQL, new name: the row is renamed instead of the step being redone.
+RENAMED = {"0006_alerts": "0007_alerts", "0007_phone_alerts": "0008_phone_alerts"}
+
+
+def _rename_old_versions(conn: sqlite3.Connection) -> None:
+    done = set(applied(conn))
+    with conn:
+        for old, new in RENAMED.items():
+            if old in done and new not in done:
+                conn.execute(
+                    "UPDATE schema_migrations SET version = ? WHERE version = ?", (new, old)
+                )
+
+
 def upgrade(conn: sqlite3.Connection) -> list[str]:
+    _rename_old_versions(conn)
     done = set(applied(conn))
     ran: list[str] = []
     for v in _available():

@@ -170,6 +170,18 @@ check(lv.length > 0 && lv.every((v) => v === "partial"), `clicking 'Partly verif
 await page.click('.level-btn[data-level="partial"]');
 check((await shownCount()) === start, "clicking it again clears the filter");
 
+// 13b. "What kind?" separates academic from professional internships.
+const kinds = ["academic", "professional"];
+for (const k of kinds) {
+  const chip = page.locator(`.chip[data-f="type"][data-v="${k}"]`);
+  if (await chip.count() === 0) { check(false, `a '${k}' type chip is offered`); continue; }
+  await chip.click();
+  const ts = await visibleCards().evaluateAll((els) => els.map((e) => e.dataset.type));
+  check(ts.length > 0 && ts.every((t) => t === k) && page.url().includes(`t=${k}`), `'${k}' shows only ${k} internships (${ts.length}) and is kept in the address`);
+  await chip.click();
+}
+check((await shownCount()) === start, "turning the type filter off shows everything again");
+
 // 14. Round score dial.
 check(await page.locator(".scorebox.dial").count() === (await page.locator(".scorebox").count()), "every result shows a round score dial");
 

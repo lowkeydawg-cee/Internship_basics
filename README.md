@@ -191,6 +191,26 @@ To check every interaction in a real browser (Node + Playwright):
 `node scripts/ui_check.mjs http://127.0.0.1:8765 demo/cv/demo_cv.txt` (use a scratch
 database: it uploads the demo CV).
 
+## What kind of opportunity is it?
+
+Every listing gets one type, read from its own words (fixed phrases, no AI), with the
+sentence that decided it quoted on the review page:
+
+| Type | Means | Example phrases |
+|---|---|---|
+| Academic internship | for people still studying | "currently pursuing a Master's", "students in their final year", "industrial attachment", "letter from your university" |
+| Professional internship | for graduates | "Rwandans who have graduated", "a Bachelor's degree in", "Young Professionals Program" |
+| Internship (not stated) | does not say who it is for | |
+| Research placement, Fellowship, Scholarship, Study programme or loan, Apprenticeship or TVET, Volunteering | from the title first | "Research Assistant", "Fellowship", "Study loan" |
+| Type unclear | signals for both students and graduates, or none | both quotes are shown |
+
+It also reads pay (paid / unpaid), length ("twelve-week", "6 months") and on site / remote /
+hybrid when the listing states them. On the dashboard: a type badge on each result, a
+**What kind?** filter (kept in the page address as `t=`), and a "Type fits you?" step that
+warns (never blocks) when an academic internship meets a profile that has graduated, or a
+professional internship meets one still studying. In a terminal:
+`uv run backtoit list --type academic`.
+
 ## Alerts and deadline reminders
 
 The dashboard's **Alerts** panel lists deadlines within 7 days (2 days or less is
