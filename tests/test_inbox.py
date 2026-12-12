@@ -2,17 +2,29 @@
 
 from __future__ import annotations
 
+import base64
 import json
+import urllib.parse
 from collections.abc import Iterator
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
 from opportunity_atlas.cli import main
-from opportunity_atlas.mail.messages import ImapInbox, MailMessage, parse_message
+from opportunity_atlas.mail.google import (
+    API,
+    SCOPE,
+    TOKEN_URL,
+    GmailInbox,
+    GoogleMailError,
+    OAuthClient,
+    sign_in,
+)
+from opportunity_atlas.mail.messages import MailMessage, parse_message
 from opportunity_atlas.mail.reader import Decision, ReplyKind, Tracked, classify, read_inbox
 from opportunity_atlas.mail.settings import MailSettings, MailSettingsError, load_mail_settings
 from opportunity_atlas.storage.repository import SQLiteRepository
@@ -127,68 +139,123 @@ def test_unrelated_mail_is_not_kept() -> None:
     assert read_inbox([m], [_t("a", "Data Internship")]) == []
 
 
-# --- reading Gmail stays read-only -------------------------------------------------
+# --- Gmail through Google sign-in, read-only ----------------------------------------
 
 
-class FakeImap:
-    def __init__(self) -> None:
-        self.calls: list[tuple[Any, ...]] = []
-        self.raw = (MAIL / "05-scholars-rejection.eml").read_bytes()
-
-    def login(self, user: str, password: str) -> tuple[str, list[bytes]]:
-        self.calls.append(("login", user))
-        return "OK", []
-
-    def select(self, folder: str, readonly: bool = False) -> tuple[str, list[bytes]]:
-        self.calls.append(("select", folder, readonly))
-        return "OK", [b"1"]
-
-    def uid(self, command: str, *args: str) -> tuple[str, list[Any]]:
-        self.calls.append(("uid", command, *args))
-        if command == "SEARCH":
-            return "OK", [b"7"]
-        return "OK", [(b"7 (BODY[] {10}", self.raw), b")"]
-
-    def logout(self) -> None:
-        self.calls.append(("logout",))
+CLIENT = OAuthClient("cid.apps.googleusercontent.com", "client-secret-value")
 
 
-def test_imap_is_examined_read_only_with_peek() -> None:
-    fake = FakeImap()
-    settings = MailSettings("me@gmail.com", "abcdefghijklmnop")
-    msgs = ImapInbox(settings, connect=lambda h, p: fake).messages(since=date(2026, 12, 1))  # type: ignore[arg-type, return-value]
+def _google(requests: list[httpx.Request], scope: str = SCOPE) -> httpx.Client:
+    raw = base64.urlsafe_b64encode((MAIL / "05-scholars-rejection.eml").read_bytes()).decode()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        url = str(request.url)
+        if url.startswith(TOKEN_URL):
+            return httpx.Response(
+                200,
+                json={"access_token": "at", "refresh_token": "rt", "scope": scope},
+            )
+        if url.startswith(API + "/messages?"):
+            return httpx.Response(200, json={"messages": [{"id": "m1"}]})
+        if url.startswith(API + "/messages/m1"):
+            return httpx.Response(200, json={"raw": raw})
+        if url.startswith(API + "/profile"):
+            return httpx.Response(200, json={"emailAddress": "me@gmail.com"})
+        return httpx.Response(404)
+
+    return httpx.Client(transport=httpx.MockTransport(handler))
+
+
+def _browser(follow: dict[str, str] | None = None) -> Any:
+    """Pretend to be the student's browser: Google sends it back with a code."""
+
+    def open_browser(url: str) -> None:
+        q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(url).query))
+        assert q["scope"] == SCOPE
+        assert q["code_challenge_method"] == "S256"
+        assert q["redirect_uri"].startswith("http://127.0.0.1:")
+        back = {"state": q["state"], "code": "the-code", **(follow or {})}
+        httpx.get(q["redirect_uri"] + "?" + urllib.parse.urlencode(back), timeout=5)
+
+    return open_browser
+
+
+def test_sign_in_keeps_only_a_private_read_only_token(tmp_path: Path) -> None:
+    seen: list[httpx.Request] = []
+    token = tmp_path / "var/gmail-token.json"
+    who = sign_in(CLIENT, token, http=_google(seen), open_browser=_browser(), timeout_seconds=10)
+    assert who == "me@gmail.com"
+    saved = json.loads(token.read_text("utf-8"))
+    assert saved["refresh_token"] == "rt"
+    assert "access_token" not in saved
+    assert token.stat().st_mode & 0o777 == 0o600
+    assert "client-secret-value" not in repr(CLIENT)
+
+
+def test_sign_in_refuses_wider_permissions(tmp_path: Path) -> None:
+    wide = SCOPE + " https://www.googleapis.com/auth/gmail.send"
+    token = tmp_path / "token.json"
+    with pytest.raises(GoogleMailError, match="different permissions"):
+        sign_in(
+            CLIENT, token, http=_google([], scope=wide), open_browser=_browser(), timeout_seconds=10
+        )
+    assert not token.exists()
+
+
+def test_sign_in_with_a_wrong_state_is_ignored(tmp_path: Path) -> None:
+    with pytest.raises(GoogleMailError, match="timed out"):
+        sign_in(
+            CLIENT,
+            tmp_path / "t.json",
+            http=_google([]),
+            open_browser=_browser({"state": "forged"}),
+            timeout_seconds=1,
+        )
+
+
+def test_gmail_inbox_only_reads(tmp_path: Path) -> None:
+    token = tmp_path / "t.json"
+    token.write_text(json.dumps({"refresh_token": "rt"}))
+    seen: list[httpx.Request] = []
+    inbox = GmailInbox(CLIENT, token, http=_google(seen))
+    msgs = inbox.messages(since=datetime.now(UTC).date())
     assert [m.subject for m in msgs] == ["Global Graduate Fellowship 2027 - outcome"]
-    assert ("select", "INBOX", True) in fake.calls
-    fetches = [c for c in fake.calls if c[:2] == ("uid", "FETCH")]
-    assert fetches
-    assert all("BODY.PEEK[]" in c[3] for c in fetches)
-    commands = {c[1] for c in fake.calls if c[0] == "uid"}
-    assert commands == {"SEARCH", "FETCH"}  # never STORE, COPY, MOVE or EXPUNGE
-    assert fake.calls[-1] == ("logout",)
+    api_calls = [r for r in seen if str(r.url).startswith(API)]
+    assert api_calls
+    assert {r.method for r in api_calls} == {"GET"}  # never send, modify, trash or delete
+    assert all(r.headers["Authorization"] == "Bearer at" for r in api_calls)
 
 
-def test_mail_settings_keep_the_password_secret(tmp_path: Path) -> None:
-    s = MailSettings("me@gmail.com", "abcdefghijklmnop")
-    assert "abcdefghijklmnop" not in repr(s)
-    with pytest.raises(MailSettingsError):
-        MailSettings("me@gmail.com", "short")
-    with pytest.raises(MailSettingsError):
-        MailSettings("me@gmail.com", "abcdefghijklmnop", host="imap.evil.example")
+def test_gmail_inbox_asks_to_sign_in_again(tmp_path: Path) -> None:
+    with pytest.raises(GoogleMailError, match="--connect"):
+        GmailInbox(CLIENT, tmp_path / "absent.json", http=_google([])).messages(
+            since=date(2026, 12, 1)
+        )
+
+
+def test_mail_settings_and_client_file(tmp_path: Path) -> None:
     f = tmp_path / "mail.toml"
-    f.write_text('[mail]\naddress = "me@gmail.com"\napp_password = "abcd efgh ijkl mnop"\n')
-    loaded = load_mail_settings(f, env={})
+    f.write_text('[mail]\naddress = "me@gmail.com"\nlookback_days = 30\n')
+    loaded = load_mail_settings(f)
     assert loaded is not None
-    assert loaded.app_password == "abcdefghijklmnop"
-    assert load_mail_settings(tmp_path / "absent.toml", env={}) is None
-    from_env = load_mail_settings(
-        f, env={"ATLAS_MAIL_ADDRESS": "x@gmail.com", "ATLAS_MAIL_APP_PASSWORD": "q" * 16}
-    )
-    assert from_env is not None
-    assert from_env.address == "x@gmail.com"
+    assert loaded.lookback_days == 30
+    assert load_mail_settings(tmp_path / "absent.toml") is None
+    with pytest.raises(MailSettingsError):
+        MailSettings("not-an-address")
+    with pytest.raises(GoogleMailError, match="not found"):
+        OAuthClient.from_file(tmp_path / "absent.json")
+    web = tmp_path / "web.json"
+    web.write_text(json.dumps({"web": {"client_id": "x", "client_secret": "y"}}))
+    with pytest.raises(GoogleMailError, match="Desktop app"):
+        OAuthClient.from_file(web)
 
 
-def test_real_mail_file_is_gitignored() -> None:
-    assert "config/mail.toml" in (ROOT / ".gitignore").read_text("utf-8").splitlines()
+def test_private_mail_files_are_gitignored() -> None:
+    ignored = (ROOT / ".gitignore").read_text("utf-8").splitlines()
+    assert "config/mail.toml" in ignored
+    assert "config/google-oauth-client.json" in ignored
+    assert "var/" in ignored  # where the sign-in token lives
 
 
 # --- the demo inbox, end to end ------------------------------------------------------
@@ -203,7 +270,6 @@ def db(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
     mp.setenv("ATLAS_SOURCES_FILE", "config/sources.toml")
     mp.setenv("ATLAS_PROFILE_FILE", str(path.parent / "absent.toml"))
     mp.setenv("ATLAS_MAIL_FILE", str(path.parent / "absent-mail.toml"))
-    mp.delenv("ATLAS_MAIL_APP_PASSWORD", raising=False)
     assert main(["seed-demo"]) == 0
     repo = SQLiteRepository(path)
     for oid in APPLIED:
@@ -252,8 +318,8 @@ def test_inbox_without_settings_explains_setup(
 ) -> None:
     assert main(["inbox"]) == 2
     err = capsys.readouterr().err
-    assert "myaccount.google.com/apppasswords" in err
-    assert "2-Step Verification" in err
+    assert "--connect" in err
+    assert "read-only" in err
 
 
 def test_applied_tab_shows_inbox_and_lets_you_decide(db: Path) -> None:

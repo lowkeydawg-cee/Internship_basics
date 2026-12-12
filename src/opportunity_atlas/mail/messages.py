@@ -1,24 +1,20 @@
-"""Parsed mail messages and the two places they come from: Gmail (IMAP) or a folder."""
+"""Parsed mail messages, and the demo/test inbox that reads them from a folder."""
 
 from __future__ import annotations
 
-import contextlib
 import email
 import email.policy
 import hashlib
-import imaplib
 import re
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime
 from email.message import EmailMessage
 from email.utils import parseaddr, parsedate_to_datetime
 from pathlib import Path
 from typing import Protocol
 
 from bs4 import BeautifulSoup
-
-from opportunity_atlas.mail.settings import MailSettings
 
 MAX_MESSAGES = 400
 MAX_BYTES = 300_000  # only the first part of a large message is read
@@ -111,47 +107,3 @@ class FolderInbox:
             m = parse_message(path.read_bytes())
             if m is not None:
                 yield m
-
-
-class ImapInbox:
-    """Gmail over IMAP, strictly read-only.
-
-    The folder is opened with EXAMINE (``readonly=True``) and bodies are fetched with
-    BODY.PEEK, so nothing is marked as read, moved, flagged or deleted.
-    """
-
-    def __init__(
-        self,
-        settings: MailSettings,
-        connect: Callable[[str, int], imaplib.IMAP4] | None = None,
-    ) -> None:
-        self.settings = settings
-        self._connect = connect or (lambda host, port: imaplib.IMAP4_SSL(host, port, timeout=30))
-
-    def messages(self, since: date) -> list[MailMessage]:
-        s = self.settings
-        since = max(since, datetime.now(UTC).date() - timedelta(days=s.lookback_days))
-        imap = self._connect(s.host, 993)
-        try:
-            imap.login(s.address, s.app_password)
-            status, _ = imap.select(s.folder, readonly=True)
-            if status != "OK":
-                raise RuntimeError(f"could not open mail folder {s.folder!r}")
-            status, data = imap.uid("SEARCH", "SINCE", since.strftime("%d-%b-%Y"))
-            if status != "OK":
-                raise RuntimeError("mail search failed")
-            uids = (data[0] or b"").split()[-MAX_MESSAGES:]
-            out: list[MailMessage] = []
-            for uid in uids:
-                status, parts = imap.uid("FETCH", uid.decode(), f"(BODY.PEEK[]<0.{MAX_BYTES}>)")
-                if status != "OK":
-                    continue
-                for part in parts:
-                    if isinstance(part, tuple) and len(part) == 2:
-                        m = parse_message(part[1])
-                        if m is not None:
-                            out.append(m)
-            return out
-        finally:
-            with contextlib.suppress(imaplib.IMAP4.error, OSError):
-                imap.logout()

@@ -11,3 +11,4 @@ __pycache__/
 var/
 config/profile.toml
 config/mail.toml
+config/google-oauth-client.json

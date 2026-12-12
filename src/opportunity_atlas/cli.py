@@ -263,19 +263,26 @@ def _cmd_daily(args: argparse.Namespace, s: Settings) -> int:
         flush=True,
     )
     mail_file = Path(os.environ.get("ATLAS_MAIL_FILE", "config/mail.toml"))
-    if mail_file.exists() or os.environ.get("ATLAS_MAIL_APP_PASSWORD"):
+    if mail_file.exists():
         # A mail problem is recorded on the Applied tab; it never fails the daily run.
-        _cmd_inbox(argparse.Namespace(from_folder=None, json=True), s)
+        _cmd_inbox(
+            argparse.Namespace(from_folder=None, json=True, connect=False, disconnect=False), s
+        )
     # A source that is blocked or down is recorded in source health; the run itself
     # only fails when nothing could be checked at all.
     return 1 if failed == len(selected) else 0
 
 
 def _cmd_inbox(args: argparse.Namespace, s: Settings) -> int:
-    """Read your inbox (read-only) and update the tracker from replies."""
-    import imaplib
-
-    from opportunity_atlas.mail.messages import FolderInbox, ImapInbox, Inbox
+    """Read your Gmail with Google's read-only permission and update the tracker."""
+    from opportunity_atlas.mail.google import (
+        REVOKE_HELP,
+        GmailInbox,
+        GoogleMailError,
+        OAuthClient,
+        sign_in,
+    )
+    from opportunity_atlas.mail.messages import FolderInbox, Inbox
     from opportunity_atlas.mail.service import check_inbox
     from opportunity_atlas.mail.settings import MailSettingsError, load_mail_settings
 
@@ -291,24 +298,35 @@ def _cmd_inbox(args: argparse.Namespace, s: Settings) -> int:
             return 2
         if ms is None:
             print(
-                "Mail is not set up yet. Copy config/mail.example.toml to config/mail.toml,\n"
-                "put in your Gmail address and the 16-letter app password from\n"
-                "https://myaccount.google.com/apppasswords (needs 2-Step Verification on).\n"
-                "That file stays on this computer: it is never committed or shown.",
+                'Mail is not set up yet. Follow "Replies from your inbox" in the README:\n'
+                "copy config/mail.example.toml to config/mail.toml, save your Google\n"
+                "Desktop OAuth client as config/google-oauth-client.json, then run\n"
+                "`uv run backtoit inbox --connect` to sign in (read-only Gmail access).",
                 file=sys.stderr,
             )
             return 2
+        if args.disconnect:
+            ms.token_file.unlink(missing_ok=True)
+            print(f"Signed out on this computer. To remove access fully, visit {REVOKE_HELP}")
+            return 0
+        try:
+            client = OAuthClient.from_file(ms.client_file)
+            if args.connect:
+                who = sign_in(client, ms.token_file)
+                print(f"Connected{(' as ' + who) if who else ''} with read-only Gmail access.")
+                return 0
+        except GoogleMailError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
         own = ms.address
-        inbox = ImapInbox(ms)
+        inbox = GmailInbox(client, ms.token_file, ms.lookback_days)
     sources = load_registry(s.sources_file, strict=False)
     s.database_path.parent.mkdir(parents=True, exist_ok=True)
     repo = SQLiteRepository(s.database_path)
     try:
         result = check_inbox(repo, inbox, sources, own_address=own)
-    except (imaplib.IMAP4.error, OSError, RuntimeError) as exc:
-        reason = "Gmail refused the sign-in or could not be reached"
-        if "AUTHENTICATIONFAILED" in str(exc) or "Invalid credentials" in str(exc):
-            reason = "Gmail refused the app password (check config/mail.toml)"
+    except (GoogleMailError, OSError) as exc:
+        reason = str(exc) if isinstance(exc, GoogleMailError) else "Gmail could not be reached"
         repo.record_mail([], 0, reason)
         print(f"error: {reason}", file=sys.stderr)
         return 1
@@ -750,6 +768,9 @@ def build_parser() -> argparse.ArgumentParser:
     ib = sub.add_parser("inbox", help="read your Gmail (read-only) and track who replied")
     ib.add_argument("--from-folder", help="read .eml files from a folder instead (demo/mail)")
     ib.add_argument("--json", action="store_true", help="only print the JSON summary")
+    ibx = ib.add_mutually_exclusive_group()
+    ibx.add_argument("--connect", action="store_true", help="sign in with Google (read-only)")
+    ibx.add_argument("--disconnect", action="store_true", help="forget the sign-in here")
     sc = sub.add_parser("schedule", help="show or install a daily timer for `backtoit daily`")
     sc.add_argument("--at", default="06:00", help="time of day, 24-hour clock (default 06:00)")
     act = sc.add_mutually_exclusive_group()

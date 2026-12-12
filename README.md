@@ -293,18 +293,30 @@ open a job board under any company name, so this check matters.
 
 ## Replies from your inbox (read-only)
 
-BackToIt can read your Gmail and keep the Applied tab up to date by itself. It only
-reads: the inbox is opened read-only (IMAP EXAMINE, BODY.PEEK), so nothing is sent,
-deleted, moved or marked as read. Only mail about an application you track is kept, as
-the sender, subject, date and one short quote.
+BackToIt can read your Gmail and keep the Applied tab up to date by itself. It signs
+in with Google's **read-only** Gmail permission (`gmail.readonly`), so Google itself
+blocks sending, deleting or changing mail, and BackToIt only ever makes GET requests.
+Only mail about an application you track is kept, as the sender, subject, date and one
+short quote.
 
-1. Turn on 2-Step Verification for your Google account, then make an app password at
-   https://myaccount.google.com/apppasswords (the page says "not available" until
-   2-Step Verification is on).
-2. `cp config/mail.example.toml config/mail.toml` and fill in your address and the
-   16-letter password. `config/mail.toml` is gitignored; never paste the password into
-   a chat or commit.
-3. `uv run backtoit inbox` (the daily check also runs it once mail is set up).
+One-time setup (about 10 minutes, free):
+
+1. Go to https://console.cloud.google.com/, create a project (e.g. "BackToIt").
+2. APIs & Services > Library: enable the **Gmail API**.
+3. Google Auth Platform (OAuth consent screen): app name "BackToIt", audience
+   **External**, add your own Gmail address under **Test users**.
+4. Data access: add the scope `.../auth/gmail.readonly` only.
+5. Clients > Create client > **Desktop app**. Download the JSON and save it as
+   `config/google-oauth-client.json` (gitignored).
+6. `cp config/mail.example.toml config/mail.toml` and put your address in it.
+7. `uv run backtoit inbox --connect`: sign in in the browser that opens. Google warns
+   that the app is unverified, because you made it yourself; continue.
+8. `uv run backtoit inbox` (the daily check also runs it).
+
+While the app stays in Google's "Testing" status, Google ends the sign-in after 7 days.
+The Applied tab then says so; run `uv run backtoit inbox --connect` again.
+`--disconnect` forgets the sign-in on this computer; remove access fully at
+https://myaccount.google.com/permissions.
 
 For each message it decides which application it is about, what kind of reply it is
 (offer, interview, not selected, they ask for something, or just "we received it"),

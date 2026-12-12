@@ -1,14 +1,11 @@
-# Copy this file to config/mail.toml (which git ignores) and fill it in on your own
-# computer. Never paste the app password into a chat, an issue or a commit.
+# Copy this file to config/mail.toml (gitignored) on your own computer.
 #
-# BackToIt only READS your inbox: it opens it read-only, never sends, deletes, moves or
-# marks anything as read, and keeps only the sender, subject, date and one short quote
-# of mail that is about an application you track.
-#
-# App password: https://myaccount.google.com/apppasswords
-# (it only appears once 2-Step Verification is on for the account).
+# BackToIt reads Gmail with Google's read-only permission (gmail.readonly): Google
+# itself blocks sending, deleting or changing mail. It keeps only the sender, subject,
+# date and one short quote of mail about an application you track. Setup steps are in
+# the README section "Replies from your inbox".
 [mail]
 address = "you@gmail.com"
-app_password = "abcd efgh ijkl mnop"
-# folder = "INBOX"
-# lookback_days = 120
+# client_file = "config/google-oauth-client.json"   # downloaded from Google Cloud
+# token_file = "var/gmail-token.json"                # written by `backtoit inbox --connect`
+# lookback_days = 90
