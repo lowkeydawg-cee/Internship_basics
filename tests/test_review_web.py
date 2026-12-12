@@ -90,9 +90,8 @@ def test_security_headers(client: TestClient) -> None:
     assert r.headers["x-frame-options"] == "DENY"
     assert r.headers["x-content-type-options"] == "nosniff"
     assert r.headers["referrer-policy"] == "no-referrer"
-    assert "<script" not in r.text.lower().replace(
-        '<script src="/theme.js"></script>', ""
-    )  # only the theme script
+    # The only script is the same-origin look switch; no inline code.
+    assert re.findall(r"<script[^>]*>", r.text.lower()) == ['<script src="/theme.js">']
 
 
 def test_front_page_and_how_it_works(client: TestClient) -> None:
@@ -101,7 +100,7 @@ def test_front_page_and_how_it_works(client: TestClient) -> None:
     assert "Find it. Check it. Apply yourself." in home.text
     assert 'href="/how-it-works"' in home.text
     assert 'href="/dashboard"' in home.text
-    assert "<script" not in home.text.lower().replace('<script src="/theme.js"></script>', "")
+    assert re.findall(r"<script[^>]*>", home.text.lower()) == ['<script src="/theme.js">']
     how = client.get("/how-it-works")
     assert how.status_code == 200
     assert "What BackToIt never does." in how.text
@@ -249,17 +248,23 @@ def test_bundled_fonts_are_served_locally_and_nothing_else(tmp_path: Path) -> No
     assert "http" not in css  # no font CDN
 
 
-def test_theme_switch_is_same_origin_and_stays_in_the_browser(tmp_path: Path) -> None:
-    client = TestClient(create_app(tmp_path / "theme.db"))
-    page = client.get("/how-it-works").text
-    assert '<script src="/theme.js"></script>' in page
-    for choice in ("light", "dark", "auto"):
-        assert f'data-theme-choice="{choice}"' in page
+def test_glass_look_is_default_and_the_switch_is_local_only(tmp_path: Path) -> None:
+    from opportunity_atlas.web.app import create_app
+
+    client = TestClient(create_app(tmp_path / "g.db"))
+    html = client.get("/").text
+    assert '<html lang="en" data-look="glass">' in html
+    assert '<script src="/theme.js"></script>' in html
+    for mode in ("auto", "light", "dark"):
+        assert f'data-mode="{mode}"' in html
+    for look in ("glass", "classic"):
+        assert f'data-look="{look}" aria-pressed' in html
     js = client.get("/theme.js")
+    assert js.status_code == 200
     assert js.headers["content-type"].startswith("text/javascript")
-    for banned in ("fetch(", "XMLHttpRequest", "eval(", "innerHTML", "http"):
-        assert banned not in js.text
+    # Choices stay in this browser: no network calls, no eval, no inline HTML.
+    for bad in ("fetch(", "XMLHttpRequest", "eval(", "innerHTML", "http"):
+        assert bad not in js.text
     css = client.get("/review/static.css").text
-    assert ':root[data-theme="dark"]' in css
-    assert "backdrop-filter" in css
-    assert "prefers-reduced-motion" in css
+    assert 'html[data-look="glass"]' in css
+    assert ':root[data-mode="dark"]' in css

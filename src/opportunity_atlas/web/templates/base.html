@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-look="glass">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -21,10 +21,13 @@
       <a href="/dashboard"{% if here in ('dashboard', 'cv', 'matches', 'alerts', 'applications') %} aria-current="page"{% endif %}>CV dashboard</a>
       <a href="/review"{% if here == 'review' %} aria-current="page"{% endif %}>Review listings</a>
     </nav>
-    <div class="theme-switch" id="theme-switch" role="group" aria-label="Theme">
-      <button type="button" data-theme-choice="light" aria-pressed="false">Light</button>
-      <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
-      <button type="button" data-theme-choice="auto" aria-pressed="true">Auto</button>
+    <div class="look-switch" role="group" aria-label="Appearance">
+      <button type="button" data-mode="auto" aria-pressed="true" title="Follow this device">Auto</button>
+      <button type="button" data-mode="light" aria-pressed="false">Light</button>
+      <button type="button" data-mode="dark" aria-pressed="false">Dark</button>
+      <span class="sep" aria-hidden="true"></span>
+      <button type="button" data-look="glass" aria-pressed="true">Glass</button>
+      <button type="button" data-look="classic" aria-pressed="false">Classic</button>
     </div>
   </div>
 </header>

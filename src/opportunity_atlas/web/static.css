@@ -48,25 +48,20 @@
   color-scheme: light;
 }
 
-/* Dark: chosen in the theme switch, or "Auto" on a device set to dark. */
+/* Dark: the system's choice unless the switch in the header says otherwise
+   (html[data-mode] = light | dark; no attribute = follow the system). */
+:root[data-mode="dark"] {
+  --void: #0b0b0a; --panel: #121211; --raised: #191918; --ink: #f2f1eb; --ink-dim: #a4a29b;
+  --hairline: rgba(164, 162, 155, 0.28); color-scheme: dark;
+}
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --void: #07070b;
-    --panel: rgba(30, 30, 38, 0.50);
-    --raised: rgba(44, 44, 54, 0.55);
-    --solid: #1c1c22;
-    --ink: #f5f5f7;
-    --ink-dim: #a9a9b3;
-    --stone: #6e6e78;
-    --hairline: rgba(255, 255, 255, 0.12);
-    --edge: rgba(255, 255, 255, 0.10);
-    --shadow: 0 24px 60px -28px rgba(0, 0, 0, 0.9);
-    --accent: #a598ff;
-    --accent-2: #4fd6c4;
-    --on-accent: #0b0a1a;
-    --wash-1: rgba(110, 86, 255, 0.42);
-    --wash-2: rgba(20, 170, 150, 0.30);
-    --wash-3: rgba(255, 110, 80, 0.18);
+  :root:not([data-mode="light"]) {
+    --void: #0b0b0a;
+    --panel: #121211;
+    --raised: #191918;
+    --ink: #f2f1eb;
+    --ink-dim: #a4a29b;
+    --hairline: rgba(164, 162, 155, 0.28);
     color-scheme: dark;
   }
 }
@@ -692,185 +687,274 @@ body.has-tabs { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
   body.has-tabs .site-nav { display: none; }
 }
 
-
 /* =====================================================================
-   CloudNine glass layer. Comes last so it wins over the layout rules above.
+   GLASS: the CloudNine Feelz look (Project102), now BackToIt's default.
+   html[data-look="glass"]. Frosted panels over a slow purple-and-teal glow, the
+   phone's own font (San Francisco on Apple devices), sentence-case labels, big bold
+   titles, soft corners and pill buttons. Light and dark both. "Classic" (the
+   Safehouse look above) stays one tap away in the header.
+   Status still reads by shape and words, so colour is decoration, never meaning.
    ===================================================================== */
 
-/* The colour wash behind the glass: three soft blobs that drift very slowly. */
-html { background: var(--void); }
-body { background: transparent; position: relative; min-height: 100vh; }
-body::before {
-  content: ""; position: fixed; inset: -20vmax; z-index: -1; pointer-events: none;
-  background:
-    radial-gradient(38vmax 34vmax at 18% 22%, var(--wash-1), transparent 70%),
-    radial-gradient(34vmax 30vmax at 82% 30%, var(--wash-2), transparent 70%),
-    radial-gradient(40vmax 30vmax at 55% 88%, var(--wash-3), transparent 70%);
-  filter: blur(30px) saturate(1.2);
-  animation: wash 38s ease-in-out infinite alternate;
-}
-@keyframes wash {
-  from { transform: translate(-2%, -1%) rotate(-3deg) scale(1); }
-  to { transform: translate(2%, 2%) rotate(3deg) scale(1.08); }
-}
+html[data-look="glass"] {
+  --display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", "Manrope", "Ubuntu Sans", sans-serif;
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "Manrope", "Ubuntu Sans", sans-serif;
+  --mono: var(--sans);
+  --code: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --r-lg: 22px; --r: 16px; --r-sm: 12px;
+  --blur: 24px;
+  --glow-a: #6d5bd0; --glow-b: #1f9e8f; --glow-c: #f2a07b; /* violet, teal, a little peach */
+  --accent: #5b4bd6; --on-accent: #ffffff;
 
-/* Type: Apple's face, sentence case, tight bold headings. */
-body { font-family: var(--sans); letter-spacing: -0.005em; }
-h1, h2, h3, .wordmark, .eyebrow, .site-nav a, .site-note, th, dl.facts dt, .badge, .conf,
-button, .btn, .btn-quiet, .crumb, .screen-title, .tabbar a, .chip-label, .seg legend, .seg label span,
-button.chip, .tile span, .tile b, .alert-when, .radar-days, .board .days, .stage .n, .steps-row .n,
-.phone-steps .n, ol.steps li a, .demo-bar, .rw-tip, .runway-scale, .tl-legend, .score-parts, .scorebox span,
-.pass, .warn, .na, .fail, .reject, .info, .dz-big, .next-screen, .sources .kind, .board-head, .board-foot {
-  text-transform: none !important; letter-spacing: -0.01em;
+  /* light */
+  --void: #eef0f6; --panel: rgba(255, 255, 255, 0.55); --raised: rgba(255, 255, 255, 0.72);
+  --ink: #0b0b12; --ink-dim: #4a4a55; --stone: #8a8a96;
+  --hairline: rgba(20, 20, 40, 0.10);
+  --glass: rgba(255, 255, 255, 0.55); --glass-strong: rgba(255, 255, 255, 0.78);
+  --glass-edge: rgba(255, 255, 255, 0.75);
+  --glass-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 18px 50px -24px rgba(40, 30, 90, 0.35);
+  --glow-opacity: 0.38;
+  color-scheme: light;
 }
-h1, h2, h3 { font-family: var(--display); font-weight: 700; letter-spacing: -0.025em; line-height: 1.05; }
-h1 { letter-spacing: -0.035em; }
-h3 { font-weight: 650; }
-.eyebrow { font-weight: 600; font-size: 13px; color: var(--accent); }
-.eyebrow::before, .eyebrow::after { content: none; }
-th, dl.facts dt { font-weight: 600; font-size: 12px; }
-.quote, pre { font-family: var(--code); border-radius: 8px; }
-.quote { background: var(--panel); border: 1px solid var(--hairline); }
-a { color: inherit; }
-::selection { background: var(--accent); color: var(--on-accent); }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
-.cursor, .crumb .cursor, .wordmark .cursor { display: none !important; }
-
-/* Glass surfaces */
-.site-head, .tabbar, .card, .board, article.result, .tile, .radar, .timeline, .runway, .stage,
-.cells > div, .sources li, .answers details, .hero .facts li, .steps-row li, .never li, .pipeline li,
-.banner, .demo-bar, table:not(.reasoning), .toolbar, .phone, .alerts-foot, .empty-screen, .dropzone, .site-note {
-  background: var(--panel);
-  -webkit-backdrop-filter: blur(var(--blur)) saturate(1.6);
-  backdrop-filter: blur(var(--blur)) saturate(1.6);
-  border: 1px solid var(--hairline);
-  box-shadow: inset 0 1px 0 var(--edge), var(--shadow);
+html[data-look="glass"][data-mode="dark"] {
+  --void: #07070b; --panel: rgba(28, 28, 34, 0.5); --raised: rgba(36, 36, 44, 0.62);
+  --ink: #f5f5f7; --ink-dim: #c7c7cf; --stone: #8e8e98;
+  --hairline: rgba(255, 255, 255, 0.12);
+  --glass: rgba(30, 30, 38, 0.48); --glass-strong: rgba(34, 34, 42, 0.78);
+  --glass-edge: rgba(255, 255, 255, 0.14);
+  --glass-shadow: 0 1px 0 rgba(255, 255, 255, 0.08) inset, 0 24px 60px -28px rgba(0, 0, 0, 0.8);
+  --accent: #8b7cff; --glow-opacity: 0.5;
+  color-scheme: dark;
 }
-.card, .board, article.result, .radar, .timeline, .runway, .stage, .cells > div, .answers details,
-.banner, .toolbar, .phone, .empty-screen, .dropzone, .tile, .sources li, .steps-row li, .never li,
-.pipeline li, .hero .facts li, .alerts-foot, .demo-bar {
-  border-radius: var(--r);
-}
-.card { padding: 26px 28px; }
-.card .card, .card .phone, .card .radar, .card .timeline, .card .runway, .card .toolbar, .card table {
-  box-shadow: inset 0 1px 0 var(--edge); background: var(--raised);
-}
-table:not(.reasoning) { border-radius: var(--r-sm); overflow: hidden; border-collapse: separate; border-spacing: 0; }
-th, td { border-bottom-color: var(--hairline); }
-tr:last-child td { border-bottom: 0; }
-
-/* Header and footer: a frosted bar, like iOS. */
-.site-head { position: sticky; top: 0; border-width: 0 0 1px; border-radius: 0; box-shadow: none; }
-.site-note { border-width: 0 0 1px; border-radius: 0; box-shadow: none; font-size: 12px; }
-.wordmark { font: 700 20px/1 var(--display); letter-spacing: -0.03em; }
-.site-nav a { font-size: 14px; font-weight: 500; border: 0; padding: 8px 12px; border-radius: 999px; color: var(--ink-dim); }
-.site-nav a:hover { color: var(--ink); background: var(--raised); }
-.site-nav a[aria-current="page"] { color: var(--accent); background: var(--raised); }
-.site-foot { border-top: 1px solid var(--hairline); background: var(--panel); -webkit-backdrop-filter: blur(var(--blur)); backdrop-filter: blur(var(--blur)); }
-
-/* Controls: pills. The main action is filled with the accent. */
-button, .btn, .btn-quiet, .next-screen {
-  font: 600 14px/1 var(--sans); border-radius: 999px; border: 1px solid var(--hairline);
-  background: var(--raised); color: var(--ink);
-  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
-  transition: background-color 0.2s, color 0.2s, transform 0.15s, box-shadow 0.2s;
-}
-button:hover, .btn:hover, .btn-quiet:hover, .next-screen:hover { background: var(--solid); color: var(--ink); box-shadow: var(--shadow); }
-button:active, .btn:active { transform: scale(0.97); }
-button.primary, .btn.solid, .band .btn.solid {
-  background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; border-color: transparent;
-}
-:root[data-theme="dark"] button.primary, :root[data-theme="dark"] .btn.solid { color: #0b0a1a; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) button.primary, :root:not([data-theme="light"]) .btn.solid { color: #0b0a1a; }
+  html[data-look="glass"]:not([data-mode="light"]) {
+    --void: #07070b; --panel: rgba(28, 28, 34, 0.5); --raised: rgba(36, 36, 44, 0.62);
+    --ink: #f5f5f7; --ink-dim: #c7c7cf; --stone: #8e8e98;
+    --hairline: rgba(255, 255, 255, 0.12);
+    --glass: rgba(30, 30, 38, 0.48); --glass-strong: rgba(34, 34, 42, 0.78);
+    --glass-edge: rgba(255, 255, 255, 0.14);
+    --glass-shadow: 0 1px 0 rgba(255, 255, 255, 0.08) inset, 0 24px 60px -28px rgba(0, 0, 0, 0.8);
+    --accent: #8b7cff; --glow-opacity: 0.5;
+    color-scheme: dark;
+  }
 }
-button.primary:hover, .btn.solid:hover { opacity: 1; filter: brightness(1.08); }
-button.link { background: none; border: 0; box-shadow: none; color: var(--accent); -webkit-backdrop-filter: none; backdrop-filter: none; }
-input[type=text], input[type=search], input[type=number], textarea, select {
-  border-radius: var(--r-sm); background: var(--raised); border-color: var(--hairline);
-}
-input:focus-visible, select:focus-visible, textarea:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
 
-/* Chips, badges, pills: rounded, the shape still says the state. */
-.badge, button.chip, .pill, button.skill-chip, button.level-btn, button.legend-filter, .seg label span {
-  border-radius: 999px;
+/* ---- the glow behind everything ---- */
+html[data-look="glass"], html[data-look="glass"] body { background: var(--void); }
+html[data-look="glass"] body { position: relative; isolation: isolate; transition: background-color 0.4s, color 0.4s; }
+html[data-look="glass"] body::before, html[data-look="glass"] body::after {
+  content: ""; position: fixed; z-index: -1; width: 70vmax; height: 70vmax; border-radius: 50%;
+  filter: blur(90px); opacity: var(--glow-opacity); pointer-events: none;
 }
-.badge { font: 600 12px/1.5 var(--sans); padding: 2px 10px; border-color: var(--hairline); background: var(--raised); }
-.b-verified, .b-approved, .v-verified, .h-healthy { background: var(--ink); color: var(--void); border-color: var(--ink); }
-button.chip[aria-pressed=true], .pill.on, .pill:has(input:checked), button.skill-chip.active, .seg input:checked + span,
-.tile.active, button.level-btn.active {
+html[data-look="glass"] body::before {
+  left: -22vmax; top: -26vmax;
+  background: radial-gradient(circle at 40% 40%, var(--glow-a), transparent 65%), radial-gradient(circle at 75% 80%, var(--glow-c), transparent 55%);
+  animation: glow-a 28s ease-in-out infinite alternate;
+}
+html[data-look="glass"] body::after {
+  right: -26vmax; bottom: -28vmax;
+  background: radial-gradient(circle at 50% 50%, var(--glow-b), transparent 65%);
+  animation: glow-b 34s ease-in-out infinite alternate;
+}
+@keyframes glow-a { to { transform: translate(16vmax, 12vmax) scale(1.15); } }
+@keyframes glow-b { to { transform: translate(-14vmax, -16vmax) scale(1.1); } }
+
+/* ---- type: Apple-style, sentence case ---- */
+html[data-look="glass"] body { font-family: var(--sans); letter-spacing: -0.011em; }
+/* Classic sets mono capitals with wide tracking in many places; glass undoes all of it. */
+html[data-look="glass"] body * { text-transform: none !important; }
+html[data-look="glass"] body :not(h1, h2, h3, .screen-title, .wordmark, .tile b, .board .days, .radar-days b, .stage .n, .scorebox b, .hero .facts b, code, pre, .quote) {
+  letter-spacing: -0.005em !important;
+}
+html[data-look="glass"] :is(h1, h2, h3, .wordmark, .screen-title, .tile b, .board .days, .radar-days b, .stage .n, .scorebox b, .hero .facts b) {
+  font-family: var(--display); font-weight: 700; letter-spacing: -0.03em;
+}
+html[data-look="glass"] h1 { letter-spacing: -0.045em; line-height: 1.02; }
+html[data-look="glass"] h2 { line-height: 1.1; }
+html[data-look="glass"] :is(.eyebrow, .site-nav a, th, .chip-label, .crumb, .conf, .seg legend, .toolbar > label, .runway-scale, .tl-tick,
+  .shown, .count, .pipeline li, .steps-row .n, .phone-steps .n, dl.facts dt, details summary, .site-note, .radar-days, .scorebox span,
+  .sources .kind, .stage .where h3, form.profile legend, .skill-count, .tabbar a, button, .btn, .btn-quiet, .badge, .pill, .dz-title, .dz-big,
+  .alert-when, .type-grid dt, .pass, .warn, .na, .fail, .reject, .info, .mark) {
+  font-family: var(--sans); letter-spacing: -0.005em;
+}
+html[data-look="glass"] .eyebrow { font-size: 13px; font-weight: 600; color: var(--accent); }
+html[data-look="glass"] .eyebrow::before, html[data-look="glass"] .eyebrow::after { content: none; }
+html[data-look="glass"] :is(.wordmark .cursor, .crumb .cursor) { display: none; }
+html[data-look="glass"] th { font-size: 12px; font-weight: 600; }
+html[data-look="glass"] :is(.quote, pre, code, .phone .topic) { font-family: var(--code); }
+html[data-look="glass"] ::selection { background: var(--accent); color: var(--on-accent); }
+html[data-look="glass"] :focus-visible { outline-color: var(--accent); }
+html[data-look="glass"] a { text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); }
+
+/* ---- glass surfaces ---- */
+html[data-look="glass"] :is(.card, .board, .runway, .radar, .timeline, .toolbar, article.result, .banner, .demo-bar, .alerts,
+  .answers, .pipeline, ol.steps, .dropzone, .empty-screen, .stage .where, .phone .topic, .scorebox, .next-screen, form.profile fieldset) {
+  background: var(--glass); border: 1px solid var(--glass-edge); border-radius: var(--r-lg);
+  -webkit-backdrop-filter: blur(var(--blur)) saturate(1.6); backdrop-filter: blur(var(--blur)) saturate(1.6);
+  box-shadow: var(--glass-shadow);
+}
+html[data-look="glass"] :is(.banner, .demo-bar, .scorebox, .phone .topic, .next-screen, form.profile fieldset, .stage .where) { border-radius: var(--r); }
+html[data-look="glass"] .stage .where { padding: 16px 18px; }
+html[data-look="glass"] article.result { margin-bottom: 12px; padding: 20px 22px; transition: transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.25s; }
+html[data-look="glass"] article.result:hover { border-color: var(--glass-edge); transform: translateY(-2px); box-shadow: var(--glass-shadow), 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
+html[data-look="glass"] .board, html[data-look="glass"] .radar, html[data-look="glass"] .answers, html[data-look="glass"] .pipeline, html[data-look="glass"] ol.steps { overflow: hidden; }
+html[data-look="glass"] :is(.board a, .radar a):hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+html[data-look="glass"] .dropzone { border-style: dashed; border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+html[data-look="glass"] .dropzone.over { background: color-mix(in srgb, var(--accent) 14%, var(--glass)); }
+html[data-look="glass"] .empty-screen { padding: 24px; }
+html[data-look="glass"] .answers { padding: 0 22px; border-top: 1px solid var(--glass-edge); }
+html[data-look="glass"] .answers details:last-child { border-bottom: 0; }
+
+/* Grids that drew 1px hairlines between cells become separate glass cards. */
+html[data-look="glass"] :is(.tiles, .cells, .sources, .never, .type-grid) { gap: 12px; background: transparent; border: 0; }
+html[data-look="glass"] :is(.tiles > *, .cells > div, .sources li, .never li, .type-grid > div) {
+  background: var(--glass); border: 1px solid var(--glass-edge); border-radius: var(--r);
+  -webkit-backdrop-filter: blur(var(--blur)) saturate(1.6); backdrop-filter: blur(var(--blur)) saturate(1.6);
+  box-shadow: var(--glass-shadow);
+}
+html[data-look="glass"] .cells { border-bottom: 0; padding-bottom: 40px; }
+html[data-look="glass"] :is(.never li, .type-grid > div:nth-child(-n+2), .pipeline li:last-child) {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--glow-a) 75%, transparent), color-mix(in srgb, var(--glow-b) 70%, transparent));
+  color: #fff;
+}
+html[data-look="glass"] :is(.never li span, .type-grid > div:nth-child(-n+2) dd) { color: rgba(255, 255, 255, 0.82); }
+html[data-look="glass"] .type-grid > div:nth-child(-n+2) dt { color: #fff; }
+html[data-look="glass"] .tile { transition: transform 0.2s, background-color 0.2s; }
+html[data-look="glass"] .tile:hover { background: var(--glass-strong); transform: translateY(-2px); }
+html[data-look="glass"] .tile.active { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+html[data-look="glass"] .steps-row li, html[data-look="glass"] .phone-steps li { border-left-color: var(--glass-edge); }
+
+/* Big feature band: a glowing gradient card instead of a black slab. */
+html[data-look="glass"] .band {
+  margin: 0; border-radius: 28px; color: #fff;
+  background: linear-gradient(135deg, var(--glow-a), color-mix(in srgb, var(--glow-b) 85%, #000) 70%, var(--glow-c));
+  box-shadow: 0 30px 80px -40px color-mix(in srgb, var(--glow-a) 80%, transparent);
+}
+html[data-look="glass"] .band .btn { border-color: rgba(255, 255, 255, 0.7); color: #fff; }
+html[data-look="glass"] .band .btn.solid { background: #fff; color: #17122e; border-color: #fff; }
+html[data-look="glass"] .band .btn:hover { background: rgba(255, 255, 255, 0.92); color: #17122e; }
+
+/* ---- header, note, footer, tab bar: frosted bars ---- */
+html[data-look="glass"] .site-head {
+  background: color-mix(in srgb, var(--void) 62%, transparent); border-bottom-color: var(--hairline);
+  -webkit-backdrop-filter: blur(28px) saturate(1.8); backdrop-filter: blur(28px) saturate(1.8);
+}
+html[data-look="glass"] .wordmark { font-size: 20px; text-transform: none; letter-spacing: -0.035em; }
+html[data-look="glass"] .wordmark::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-left: 3px; border-radius: 50%; background: linear-gradient(135deg, var(--glow-a), var(--glow-b)); vertical-align: 0.1em; }
+html[data-look="glass"] .site-nav { gap: 6px; }
+html[data-look="glass"] .site-nav a { font-size: 14px; font-weight: 500; padding: 8px 14px; border-radius: 999px; border: 0; }
+html[data-look="glass"] .site-nav a:hover { background: var(--glass); color: var(--ink); }
+html[data-look="glass"] .site-nav a[aria-current="page"] { background: var(--glass-strong); color: var(--ink); box-shadow: var(--glass-shadow); }
+html[data-look="glass"] .site-note { background: transparent; border-bottom: 0; font-size: 12px; }
+html[data-look="glass"] .site-note p { padding-top: 10px; }
+html[data-look="glass"] .site-foot { border-top-color: var(--hairline); }
+html[data-look="glass"] .tabbar {
+  left: 50%; right: auto; bottom: calc(12px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  width: min(560px, calc(100% - 24px)); border-radius: 999px; border: 1px solid var(--glass-edge);
+  background: var(--glass-strong); box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(28px) saturate(1.8); backdrop-filter: blur(28px) saturate(1.8);
+}
+html[data-look="glass"] .tabbar a { font-size: 11px; font-weight: 600; border-radius: 999px; }
+html[data-look="glass"] .tabbar a::before { display: none; }
+html[data-look="glass"] .tabbar a[aria-current="page"] { color: var(--accent); }
+html[data-look="glass"] .tabbar svg { stroke-linecap: round; stroke-linejoin: round; }
+html[data-look="glass"] body.has-tabs { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+
+/* ---- controls: pills and soft fields ---- */
+html[data-look="glass"] :is(button, .btn, .btn-quiet) {
+  border-radius: 999px; font-size: 15px; font-weight: 600; border-color: var(--glass-edge);
+  background: var(--glass); color: var(--ink);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+  transition: transform 0.15s, background-color 0.2s, box-shadow 0.2s;
+}
+html[data-look="glass"] :is(button, .btn, .btn-quiet):hover { background: var(--glass-strong); color: var(--ink); }
+html[data-look="glass"] :is(button, .btn):active { transform: scale(0.97); }
+html[data-look="glass"] :is(button.primary, .btn.solid) {
+  background: linear-gradient(120deg, var(--glow-a), var(--glow-b)); color: var(--on-accent); border-color: transparent;
+  box-shadow: 0 10px 30px -12px color-mix(in srgb, var(--accent) 80%, transparent);
+}
+html[data-look="glass"] :is(button.primary, .btn.solid):hover { background: linear-gradient(120deg, var(--glow-a), var(--glow-b)); color: var(--on-accent); filter: brightness(1.08); opacity: 1; }
+html[data-look="glass"] .btn-quiet { font-size: 14px; }
+html[data-look="glass"] button.link { background: none; border: 0; font-size: 14px; color: var(--accent); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-look="glass"] :is(button.chip, button.skill-chip, button.level-btn, button.star) { font-size: 13px; margin: 0 6px 6px 0; }
+html[data-look="glass"] :is(button.chip[aria-pressed=true], button.skill-chip.active, button.star[aria-pressed=true], .pill.on, .pill:has(input:checked), .seg input:checked + span) {
   background: var(--accent); color: var(--on-accent); border-color: transparent;
 }
-
-/* Dark call-to-action band: now a glowing accent panel. */
-.band { background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 88%, #000), color-mix(in srgb, var(--accent-2) 80%, #000)); color: #fff; border-radius: 28px; }
-.band h2, .band p { color: #fff; }
-.band .btn { color: #fff; border-color: rgba(255, 255, 255, 0.5); background: rgba(255, 255, 255, 0.12); }
-.band .btn.solid { background: #fff; color: #111; }
-
-/* Screens (CV, Matches, Alerts) */
-.screen-head { border-bottom: 0; }
-.crumb { font: 600 13px/1.4 var(--sans); color: var(--accent); }
-.screen-title { font-family: var(--display); font-weight: 800; letter-spacing: -0.04em; line-height: 1; }
-.screen-title span {
-  color: transparent; background: linear-gradient(90deg, var(--accent), var(--accent-2));
-  -webkit-background-clip: text; background-clip: text;
+html[data-look="glass"] .chipset, html[data-look="glass"] .pills { gap: 0; }
+html[data-look="glass"] .seg label { margin: 0 6px 6px 0; }
+html[data-look="glass"] .seg label span, html[data-look="glass"] .pill { border-radius: 999px; font-size: 13px; background: var(--glass); border-color: var(--glass-edge); margin: 0 6px 6px 0; }
+html[data-look="glass"] :is(input[type=text], input[type=search], input[type=number], input[type=email], input[type=url], textarea, select) {
+  border-radius: var(--r-sm); background: var(--glass-strong); border-color: var(--glass-edge);
 }
-.page-in { animation: glass-in 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-@keyframes glass-in { from { opacity: 0; transform: translateY(8px) scale(0.99); } } /* no blur: cheap on budget phones */
+html[data-look="glass"] :is(input, select, textarea):focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); }
+html[data-look="glass"] :is(meter, progress, input[type=checkbox], input[type=radio], input[type=range]) { accent-color: var(--accent); }
+html[data-look="glass"] fieldset.skills label.inline { border-radius: 999px; background: var(--glass); border-color: var(--glass-edge); }
+html[data-look="glass"] fieldset.skills label.inline:has(input:checked) { border-color: var(--accent); }
 
-/* Tab bar: a floating frosted dock. */
-.tabbar {
-  left: 50%; right: auto; bottom: calc(12px + env(safe-area-inset-bottom)); transform: translateX(-50%);
-  width: min(600px, calc(100% - 24px)); border-radius: 26px; padding: 4px;
+/* ---- small parts ---- */
+html[data-look="glass"] .badge { border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 600; }
+html[data-look="glass"] :is(.b-verified, .b-approved, .v-verified, .h-healthy, .badge.t-professional, .badge.new) { background: var(--ink); color: var(--void); }
+html[data-look="glass"] .badge.t-academic { box-shadow: inset 4px 0 0 var(--accent); }
+html[data-look="glass"] .mark { border-radius: 6px; }
+html[data-look="glass"] .alert-when { border-radius: 10px; }
+html[data-look="glass"] .quote { border-radius: 6px; background: color-mix(in srgb, var(--ink) 7%, transparent); }
+html[data-look="glass"] pre { border-radius: var(--r-sm); background: color-mix(in srgb, var(--ink) 6%, transparent); }
+html[data-look="glass"] table { border-radius: var(--r-sm); }
+html[data-look="glass"] .rw-tip { border-radius: 10px; }
+html[data-look="glass"] .screen-head { border-bottom-color: var(--hairline); }
+html[data-look="glass"] .screen-title { text-transform: none; letter-spacing: -0.045em; }
+html[data-look="glass"] .screen-title span {
+  background: linear-gradient(120deg, var(--glow-a), var(--glow-b)); -webkit-background-clip: text; background-clip: text; color: transparent;
 }
-.tabbar a { font: 600 11px/1 var(--sans); border-radius: 22px; min-height: 52px; }
-.tabbar a::before { display: none; }
-.tabbar a[aria-current="page"] { color: var(--accent); background: var(--raised); }
-body.has-tabs { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
-
-/* Theme switch in the header */
-.theme-switch { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--raised); border: 1px solid var(--hairline); }
-.theme-switch button {
-  min-height: 30px; padding: 0 12px; font-size: 12px; border: 0; background: transparent; box-shadow: none;
-  -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--ink-dim);
+html[data-look="glass"] .crumb { color: var(--accent); font-weight: 600; }
+html[data-look="glass"] .hero h1 {
+  background: linear-gradient(120deg, var(--ink) 30%, color-mix(in srgb, var(--accent) 85%, var(--ink)) 70%, var(--glow-b));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
 }
-.theme-switch button:hover { background: var(--panel); box-shadow: none; color: var(--ink); }
-.theme-switch button[aria-pressed="true"] { background: var(--solid); color: var(--ink); box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.25); }
-.theme-switch:not(.ready) { display: none; } /* shown only once its script runs */
+/* A cheap page fade (no full-page blur), so older phones stay smooth. */
+html[data-look="glass"] main { animation: glass-in 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes glass-in { from { opacity: 0; transform: translateY(8px); } }
 
-@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-  :root, :root[data-theme] { --panel: var(--solid); --raised: var(--solid); }
+html[data-look="glass"] :is(.board-head, .radar h3) { background: transparent; color: var(--ink-dim); border-bottom: 1px solid var(--hairline); font-family: var(--sans); font-weight: 600; }
+html[data-look="glass"] :is(.hero .facts li, .board .days small, .radar-days) { font-family: var(--sans); font-size: 12px; }
+html[data-look="glass"] ol.steps { border-color: var(--glass-edge); }
+html[data-look="glass"] ol.steps li { border-left-color: var(--hairline); }
+html[data-look="glass"] ol.steps li a { font-family: var(--sans); font-size: 13px; font-weight: 600; }
+html[data-look="glass"] ol.steps li.now a { background: var(--accent); color: var(--on-accent); }
+html[data-look="glass"] ol.steps li.done a::before { color: var(--accent); }
+html[data-look="glass"] .pipeline li { font-family: var(--sans); font-weight: 600; }
+html[data-look="glass"] .pipeline li:last-child::before { color: rgba(255, 255, 255, 0.75); }
+html[data-look="glass"] .demo-bar { font-family: var(--sans); font-size: 13px; }
+
+/* ---- the look switch in the header ---- */
+.look-switch { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--hairline); align-items: center; }
+.look-switch button { min-height: 30px; padding: 0 10px; font-size: 11px; border: 0; }
+.look-switch button[aria-pressed="true"] { background: var(--ink); color: var(--void); }
+.look-switch .sep { width: 1px; align-self: stretch; background: var(--hairline); margin: 4px 2px; }
+html[data-look="glass"] .look-switch { border-radius: 999px; background: var(--glass); border-color: var(--glass-edge); }
+html[data-look="glass"] .look-switch button { min-height: 28px; padding: 0 11px; font-size: 12px; background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-look="glass"] .look-switch button[aria-pressed="true"] { background: var(--glass-strong); color: var(--ink); box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.25); }
+
+/* Switching light/dark: the new theme spreads in a circle from the tap (theme.js). */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+@media (max-width: 720px) {
+  html[data-look="glass"] .site-nav a { padding: 6px 10px; font-size: 13px; }
+  html[data-look="glass"] .band { border-radius: 22px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  body::before { animation: none; }
-  .page-in { animation: none; }
-  button:active, .btn:active { transform: none; }
+  html[data-look="glass"] body::before, html[data-look="glass"] body::after, html[data-look="glass"] main { animation: none; }
 }
+/* Browsers without frosted glass get solid panels, so text stays readable. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html[data-look="glass"] { --glass: var(--glass-strong); }
+}
+/* A phone set to "reduce transparency" gets solid panels too. */
 @media (prefers-reduced-transparency: reduce) {
-  :root, :root[data-theme] { --panel: var(--solid); --raised: var(--solid); }
+  html[data-look="glass"] :is(*) { --glass: color-mix(in srgb, var(--void) 90%, var(--ink) 10%); --glass-strong: color-mix(in srgb, var(--void) 86%, var(--ink) 14%); }
+  html[data-look="glass"] body::before, html[data-look="glass"] body::after { opacity: 0.15; }
 }
-
-/* Bars that used to be solid black: now a soft accent gradient with rounded tops. */
-.board { overflow: hidden; }
-.board-head, .radar h3 {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 16%, transparent), color-mix(in srgb, var(--accent-2) 14%, transparent));
-  color: var(--ink); font-weight: 600; font-size: 13px; border-bottom: 1px solid var(--hairline);
-}
-.radar { overflow: hidden; border-color: var(--hairline); }
-.never li, .pipeline li:last-child, ol.steps li.now a, .a-deadline_2 .alert-when, .badge.new, .badge.t-professional, .m-pass, button.star[aria-pressed=true] {
-  background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; border-color: transparent;
-}
-.never li { border-radius: var(--r); }
-ol.steps { border-radius: var(--r); overflow: hidden; background: var(--panel); -webkit-backdrop-filter: blur(var(--blur)); backdrop-filter: blur(var(--blur)); }
-.a-deadline_2 .alert-when, .badge.new { border-radius: 999px; }
-.type-grid { border-radius: var(--r); overflow: hidden; background: var(--hairline); }
-.type-grid > div { background: var(--raised); }
-.type-grid > div:nth-child(-n+2) { background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 22%, var(--solid)), color-mix(in srgb, var(--accent-2) 16%, var(--solid))); }
-.type-grid > div:nth-child(-n+2) dt { color: var(--ink); }
-.type-grid > div:nth-child(-n+2) dd { color: var(--ink-dim); }
-.rw-tip { border-radius: 10px; }
-.d-verified, .rw-dot.d-verified:hover, .tl-dot.v-verified, .tl-dot.v-verified:hover, .tl-legend .dot.v-verified { background: var(--accent); }
+html[data-look="glass"] td { overflow-wrap: anywhere; }
 
 /* ---------- Apply and the application tracker ---------- */
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

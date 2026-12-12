@@ -265,7 +265,7 @@ def create_app(
 
     @app.get("/theme.js")
     def theme_js() -> PlainTextResponse:
-        # Light, dark or automatic theme; same-origin, no inline code.
+        # The look and light/dark switch; same-origin, loaded in <head> to avoid a flash.
         text = resources.files("opportunity_atlas.web").joinpath("theme.js").read_text("utf-8")
         return PlainTextResponse(text, media_type="text/javascript")
 
