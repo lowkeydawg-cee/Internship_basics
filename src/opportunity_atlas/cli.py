@@ -7,11 +7,15 @@ An approval only records that a human considers a listing ready for manual actio
 from __future__ import annotations
 
 import argparse
+import contextlib
+import dataclasses
+import io
 import json
 import os
 import socket
 import sqlite3
 import sys
+import tempfile
 import tomllib
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
@@ -20,6 +24,7 @@ from pathlib import Path
 from opportunity_atlas.config import Settings
 from opportunity_atlas.domain.models import ATS_KINDS, ReviewStatus, Source
 from opportunity_atlas.domain.profile import CandidateProfile, load_profile
+from opportunity_atlas.evaluation import LABELS_FILE, load_labels, missing_quotes, render, score
 from opportunity_atlas.matching.eligibility import Eligibility, EligibilityResult
 from opportunity_atlas.matching.opportunity_type import OpportunityType, classify
 from opportunity_atlas.matching.rwanda import DEFAULT_FEED, RwandaRelevance
@@ -405,6 +410,41 @@ def _cmd_list(args: argparse.Namespace, s: Settings) -> int:
     return 0
 
 
+def _cmd_eval(args: argparse.Namespace, s: Settings) -> int:
+    """Score BackToIt against the hand-written answers in eval/labels.toml.
+
+    By default this replays the saved snapshots into a throwaway database (offline, the
+    same as `seed-demo`), so the score does not depend on what your own database holds.
+    """
+    labels = load_labels(Path(args.labels))
+    problems = missing_quotes(labels)
+    if problems:
+        print("error: some answers have no quote, or a quote that is not on its page:")
+        for p in problems:
+            print(f"  - {p}")
+        return 2
+    with tempfile.TemporaryDirectory(prefix="backtoit-eval-") as tmp:
+        if args.use_db:
+            db = s.database_path
+        else:
+            db = Path(tmp) / "eval.db"
+            seed = argparse.Namespace(runs=str(DEMO_RUNS), profile=str(DEMO_PROFILE))
+            # The replay prints a line per crawl run; only the scorecard belongs on stdout.
+            with contextlib.redirect_stdout(io.StringIO()):
+                seeded = _cmd_seed_demo(seed, dataclasses.replace(s, database_path=db))
+            if seeded != 0:
+                print("error: replaying the saved snapshots failed", file=sys.stderr)
+                return 2
+        repo = SQLiteRepository(db)
+        try:
+            real = [o for o in repo.list_opportunities() if not is_demo(o.source_id)]
+        finally:
+            repo.close()
+    card = score(labels, real)
+    print(json.dumps(card.to_json(), indent=2) if args.json else render(card))
+    return 0
+
+
 def _cmd_alerts(args: argparse.Namespace, s: Settings) -> int:
     """Deadlines within 7 days and new matches, for the confirmed profile.
 
@@ -611,6 +651,14 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="send alerts not sent before to your phone (turn phone alerts on in the dashboard)",
     )
+    ev = sub.add_parser("eval", help="score BackToIt against hand-checked answers (eval set)")
+    ev.add_argument("--labels", default=str(LABELS_FILE))
+    ev.add_argument("--json", action="store_true", help="machine-readable scorecard")
+    ev.add_argument(
+        "--use-db",
+        action="store_true",
+        help="score your own database instead of a fresh replay of the saved snapshots",
+    )
     sv = sub.add_parser("serve", help="offline review page at /review (localhost)")
     sv.add_argument("--host", default="127.0.0.1")
     sv.add_argument("--port", type=int, default=8765)
@@ -637,6 +685,7 @@ def main(argv: list[str] | None = None) -> int:
         "list": _cmd_list,
         "review": _cmd_review,
         "alerts": _cmd_alerts,
+        "eval": _cmd_eval,
         "serve": _cmd_serve,
         "daily": _cmd_daily,
         "schedule": _cmd_schedule,
