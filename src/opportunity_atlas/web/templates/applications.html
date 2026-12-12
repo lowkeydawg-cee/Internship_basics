@@ -13,6 +13,49 @@
   <a class="btn solid" href="/matches">Go to your matches</a>
 </section>
 {% else %}
+
+<section class="card inbox-card" id="inbox">
+  <h2>From your inbox</h2>
+  {% if not last_check %}
+  <p class="muted">Not connected yet. BackToIt can read your Gmail (read-only: it never sends, deletes or marks anything as read) and move this tracker when someone replies. Set it up with <code>config/mail.toml</code>, then run <code>uv run backtoit inbox</code>, or let the daily check do it.</p>
+  {% else %}
+  <p class="muted">Last checked {{ last_check.checked_at[:16] | replace("T", " ") }} UTC · read {{ last_check.read_count }} messages{% if last_check.error %} · <b class="warn-text">{{ last_check.error }}</b>{% endif %}. Only mail about your applications is kept, as one short quote.</p>
+  {% endif %}
+  {% if fake %}
+  <h3 class="fake-head">Looks fake: do not pay, reply or click</h3>
+  <ul class="mail-list">
+  {% for x in fake %}
+    <li class="mail-item fake">
+      <span class="badge fake-badge">Looks fake</span>
+      <b>{{ x.f.subject }}</b>
+      <div class="muted">from {{ x.f.sender }} · {{ x.f.received_at[:10] }} · pretends to be about {{ x.title }}</div>
+      <blockquote>{{ x.f.quote }}</blockquote>
+      <ul class="reasons">{% for why in x.f.reasons %}<li>{{ why }}</li>{% endfor %}</ul>
+    </li>
+  {% endfor %}
+  </ul>
+  {% endif %}
+  {% if review %}
+  <h3>Check these {{ review | length }}</h3>
+  <ul class="mail-list">
+  {% for x in review %}
+    <li class="mail-item">
+      <span class="badge">{{ kind_labels.get(x.f.kind, x.f.kind) }}</span>
+      <b>{{ x.f.subject }}</b>
+      <div class="muted">from {{ x.f.sender }} · {{ x.f.received_at[:10] }} · probably about {{ x.title }}{% if x.also %} (or {{ x.also | join(", ") }}){% endif %}</div>
+      <blockquote>{{ x.f.quote }}</blockquote>
+      <ul class="reasons">{% for why in x.f.reasons %}<li>{{ why }}</li>{% endfor %}</ul>
+      <form method="post" action="/applications/inbox" class="mail-actions">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="finding_id" value="{{ x.f.id }}">
+        {% if x.f.new_status %}<button name="action" value="apply" class="solid">Yes, mark {{ x.title }} as {{ labels[x.f.new_status] }}</button>{% endif %}
+        <button name="action" value="dismiss">{{ "Not about this one" if x.f.new_status else "Got it" }}</button>
+      </form>
+    </li>
+  {% endfor %}
+  </ul>
+  {% endif %}
+</section>
 <p class="muted app-note">You apply on the official page; BackToIt only keeps track. After {{ follow_up_days }} days with no reply, it suggests a polite follow-up.</p>
 {% for key, title, rows in groups %}{% if rows %}
 <section class="card app-group g-{{ key }}" id="{{ key }}">
@@ -24,6 +67,7 @@
         <span class="badge st-{{ x.a.status }}">{{ x.a.label }}</span>
         <a class="app-title" href="/review/{{ x.id|urlencode }}">{{ x.title }}</a>
         <div class="muted">{{ x.org or "organization not stated" }}{% if x.deadline %} · deadline {{ x.deadline }}{% endif %}{% if x.a.applied_at %} · applied {{ x.a.applied_at[:10] }}{% endif %}{% if x.a.replied_at %} · answer recorded {{ x.a.replied_at[:10] }}{% endif %}</div>
+        {% if x.mail %}<p class="mail-latest"><span class="badge k-{{ x.mail.kind }}">{{ kind_labels.get(x.mail.kind, x.mail.kind) }}</span> {{ x.mail.received_at[:10] }} · {{ x.mail.sender }}: <q>{{ x.mail.quote }}</q></p>{% endif %}
         {% if x.waiting is not none %}<p class="waiting{{ ' nudge' if x.follow_up }}">{% if x.follow_up %}No reply after {{ x.waiting }} days. A short, polite follow-up email to the organisation is reasonable now.{% else %}Waiting {{ x.waiting }} day{{ 's' if x.waiting != 1 }}.{% endif %}</p>{% endif %}
       </div>
       <div class="app-actions">

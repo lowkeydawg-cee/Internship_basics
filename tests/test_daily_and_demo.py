@@ -239,6 +239,11 @@ def test_schedule_install_and_uninstall(tmp_path: Path, monkeypatch: pytest.Monk
     assert (units / "backtoit-daily.timer").exists()
     assert "ExecStart=" in (units / "backtoit-daily.service").read_text("utf-8")
     assert "--user enable --now backtoit-daily.timer" in calls.read_text("utf-8")
+    dash = (units / "backtoit-dashboard.service").read_text("utf-8")
+    assert "run backtoit serve --port 8765" in dash  # localhost only, at log-in
+    assert "--allow-remote" not in dash
+    assert "--user enable --now backtoit-dashboard.service" in calls.read_text("utf-8")
     assert main(["schedule", "--uninstall"]) == 0
     assert not (units / "backtoit-daily.timer").exists()
+    assert not (units / "backtoit-dashboard.service").exists()
     assert "--user disable --now backtoit-daily.timer" in calls.read_text("utf-8")

@@ -65,3 +65,20 @@ class Application:
     def needs_follow_up(self, today: date | None = None) -> bool:
         waited = self.days_waiting(today)
         return waited is not None and waited >= FOLLOW_UP_AFTER_DAYS
+
+
+@dataclass(frozen=True)
+class MailFindingRow:
+    """One stored inbox finding (see opportunity_atlas.mail.reader)."""
+
+    id: str
+    opportunity_id: str | None
+    kind: str
+    decision: str
+    new_status: str | None
+    sender: str
+    subject: str
+    received_at: str
+    quote: str
+    reasons: list[str]
+    also: list[str]

@@ -291,6 +291,35 @@ employer's own careers page, confirm it links to that board, and set
 `board_verified = true` with `board_verified_evidence = "<that page's URL>"`. Anyone can
 open a job board under any company name, so this check matters.
 
+## Replies from your inbox (read-only)
+
+BackToIt can read your Gmail and keep the Applied tab up to date by itself. It only
+reads: the inbox is opened read-only (IMAP EXAMINE, BODY.PEEK), so nothing is sent,
+deleted, moved or marked as read. Only mail about an application you track is kept, as
+the sender, subject, date and one short quote.
+
+1. Turn on 2-Step Verification for your Google account, then make an app password at
+   https://myaccount.google.com/apppasswords (the page says "not available" until
+   2-Step Verification is on).
+2. `cp config/mail.example.toml config/mail.toml` and fill in your address and the
+   16-letter password. `config/mail.toml` is gitignored; never paste the password into
+   a chat or commit.
+3. `uv run backtoit inbox` (the daily check also runs it once mail is set up).
+
+For each message it decides which application it is about, what kind of reply it is
+(offer, interview, not selected, they ask for something, or just "we received it"),
+and whether it looks fake:
+
+- Sure and safe replies from the organisation's own domain move the tracker forward.
+  "We received your application" is noted but is not counted as a reply.
+- Mail that only names the organisation, comes from a personal address, could fit two
+  of your applications, or would take back an offer goes to **Check these**, where you
+  decide with one click.
+- Lookalike sender domains, lookalike links and requests for fees or passwords are
+  shown as **Looks fake** and never change anything.
+
+Try it on the fictional demo inbox: `uv run backtoit inbox --from-folder demo/mail`.
+
 ## Daily runs and fresh data
 
 `uv run backtoit daily` checks every enabled **real** source once (never the fictional
@@ -302,6 +331,10 @@ uv run backtoit schedule            # shows the timer it would install; changes 
 uv run backtoit schedule --install  # daily at 06:00 (or --at 07:30); runs at start-up if missed
 uv run backtoit schedule --uninstall
 ```
+
+`--install` also starts the dashboard when you log in (a `backtoit-dashboard` user
+service on http://127.0.0.1:8765/dashboard, localhost only), and once mail is set up
+the daily run reads your inbox too. `--uninstall` turns both off.
 
 The dashboard's **Data freshness** card shows when each source was last checked and its
 health. A warning appears when real listings are more than 36 hours old. Listings

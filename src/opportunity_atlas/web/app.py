@@ -32,6 +32,7 @@ from opportunity_atlas.cv.extract import ALLOWED_SUFFIXES, MAX_CV_BYTES, cv_text
 from opportunity_atlas.cv.reader import CvReading, read_cv
 from opportunity_atlas.domain.models import Opportunity, ReviewStatus, Source
 from opportunity_atlas.domain.profile import CandidateProfile
+from opportunity_atlas.mail.reader import KIND_LABELS
 from opportunity_atlas.matching.crosscheck import CrossCheckResult
 from opportunity_atlas.matching.cv_match import MatchResult, match_all
 from opportunity_atlas.matching.eligibility import EligibilityResult
@@ -630,6 +631,27 @@ def create_app(
         anchor = "#r-" + opportunity_id.replace(":", "-") if target != "/applications" else ""
         return RedirectResponse(f"{target}{anchor}", status_code=303)
 
+    @app.post("/applications/inbox")
+    def resolve_inbox(
+        csrf: str = Form(...), finding_id: str = Form(...), action: str = Form(...)
+    ) -> RedirectResponse:
+        """You decide on a reply the reader was unsure about: apply its step, or not."""
+        if not hmac.compare_digest(csrf, token):
+            raise HTTPException(status_code=403, detail="invalid form token")
+        if action not in ("apply", "dismiss"):
+            raise HTTPException(status_code=400, detail="unknown action")
+        r = repo()
+        try:
+            f = next((x for x in r.mail_findings() if x.id == finding_id), None)
+            if f is None or f.decision != "review":
+                raise HTTPException(status_code=404, detail="nothing to decide")
+            if action == "apply" and f.opportunity_id and f.new_status in STATUSES:
+                r.set_application(f.opportunity_id, f.new_status)
+            r.resolve_mail(finding_id)
+        finally:
+            r.close()
+        return RedirectResponse("/applications#inbox", status_code=303)
+
     @app.get("/applications", response_class=HTMLResponse)
     def applications_screen() -> HTMLResponse:
         today = datetime.now(UTC).date()
@@ -637,8 +659,27 @@ def create_app(
         try:
             tracked = r.applications()
             by_id = {o.id: o for o in r.list_opportunities()}
+            mail = r.mail_findings()
+            last_check = r.last_mail_check()
         finally:
             r.close()
+        latest: dict[str, Any] = {}
+        for f in mail:  # newest first
+            if f.opportunity_id and f.decision != "suspicious":
+                latest.setdefault(f.opportunity_id, f)
+
+        def _title(oid: str | None) -> str:
+            o = by_id.get(oid or "")
+            return str(o.candidate.title.value or o.title) if o else "a listing"
+
+        review = [
+            {"f": f, "title": _title(f.opportunity_id), "also": [_title(x) for x in f.also]}
+            for f in mail
+            if f.decision == "review"
+        ]
+        fake = [
+            {"f": f, "title": _title(f.opportunity_id)} for f in mail if f.decision == "suspicious"
+        ]
         rows: list[dict[str, Any]] = []
         for app_row in tracked.values():
             o = by_id.get(app_row.opportunity_id)
@@ -654,6 +695,7 @@ def create_app(
                     "deadline": o.deadline,
                     "link": _safe_link(c.apply_url.value),
                     "waiting": app_row.days_waiting(today),
+                    "mail": latest.get(o.id),
                     "follow_up": app_row.needs_follow_up(today),
                 }
             )
@@ -678,6 +720,10 @@ def create_app(
             labels=STATUS_LABELS,
             follow_up_days=FOLLOW_UP_AFTER_DAYS,
             csrf=token,
+            review=review,
+            fake=fake,
+            last_check=last_check,
+            kind_labels={k.value: v for k, v in KIND_LABELS.items()},
         )
         return HTMLResponse(html)
 
