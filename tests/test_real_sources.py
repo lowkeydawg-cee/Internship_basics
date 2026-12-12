@@ -73,7 +73,7 @@ def test_hec_lists_ten_announcements(registry: dict[str, Source]) -> None:
         assert not [s for s in o.decision.signals if s.severity.value == "reject"]
 
 
-def test_hec_relevance_abroad_vs_study_loans(registry: dict[str, Source]) -> None:
+def test_hec_nominations_are_linked_vs_study_loans(registry: dict[str, Source]) -> None:
     opps = _crawl(registry["rw-hec-scholarships"], registry)
     by_title = {o.title: o.relevance_category for o in opps}
     loans = [t for t in by_title if re.search(r"(?i)study loan|inguzanyo", t)]
@@ -82,7 +82,7 @@ def test_hec_relevance_abroad_vs_study_loans(registry: dict[str, Source]) -> Non
         expected = (
             RwandaRelevance.RWANDA_BASED
             if title in loans
-            else RwandaRelevance.RWANDAN_ELIGIBLE_ABROAD
+            else RwandaRelevance.RWANDA_LINKED_INTERNATIONAL
         )
         assert cat == expected.value, title
 
