@@ -344,7 +344,7 @@ uv run backtoit schedule --install  # daily at 06:00 (or --at 07:30); runs at st
 uv run backtoit schedule --uninstall
 ```
 
-`--install` also starts the dashboard when you log in (a `backtoit-dashboard` user
+`--install` also starts the dashboard when you log in (a `backtoit-web` user
 service on http://127.0.0.1:8765/dashboard, localhost only), and once mail is set up
 the daily run reads your inbox too. `--uninstall` turns both off.
 

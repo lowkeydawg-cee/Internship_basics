@@ -239,11 +239,23 @@ def test_schedule_install_and_uninstall(tmp_path: Path, monkeypatch: pytest.Monk
     assert (units / "backtoit-daily.timer").exists()
     assert "ExecStart=" in (units / "backtoit-daily.service").read_text("utf-8")
     assert "--user enable --now backtoit-daily.timer" in calls.read_text("utf-8")
-    dash = (units / "backtoit-dashboard.service").read_text("utf-8")
-    assert "run backtoit serve --port 8765" in dash  # localhost only, at log-in
-    assert "--allow-remote" not in dash
-    assert "--user enable --now backtoit-dashboard.service" in calls.read_text("utf-8")
+    web = (units / "backtoit-web.service").read_text("utf-8")
+    assert "serve --host 127.0.0.1 --port 8765" in web  # never on the network
+    assert "--user enable --now backtoit-web.service" in calls.read_text("utf-8")
     assert main(["schedule", "--uninstall"]) == 0
     assert not (units / "backtoit-daily.timer").exists()
-    assert not (units / "backtoit-dashboard.service").exists()
+    assert not (units / "backtoit-web.service").exists()
     assert "--user disable --now backtoit-daily.timer" in calls.read_text("utf-8")
+    assert "--user disable --now backtoit-web.service" in calls.read_text("utf-8")
+
+
+def test_snap_uv_path_is_made_stable(monkeypatch: pytest.MonkeyPatch) -> None:
+    from opportunity_atlas import cli
+
+    real_exists = Path.exists
+    monkeypatch.setattr(
+        Path, "exists", lambda self: str(self) == "/snap/bin/uv" or real_exists(self)
+    )
+    assert cli._stable_uv("/snap/astral-uv/1864/bin/uv") == "/snap/bin/uv"
+    assert cli._stable_uv("/home/me/.local/bin/uv") == "/home/me/.local/bin/uv"
+    assert cli._stable_uv(None) == "uv"

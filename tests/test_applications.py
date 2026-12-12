@@ -116,3 +116,33 @@ def test_tracker_refuses_bad_input(client: TestClient) -> None:
         follow_redirects=False,
     )
     assert r.headers["location"] == "/applications"
+
+
+def test_apply_button_never_sends_students_to_an_unrelated_home_page() -> None:
+    from types import SimpleNamespace
+
+    from opportunity_atlas.web.app import apply_target
+
+    def cand(link: str | None, source: str) -> SimpleNamespace:
+        return SimpleNamespace(apply_url=SimpleNamespace(value=link), source_url=source)
+
+    call = "https://lmis.ippis.rw/programme/national-professional-internship-programme/ab5"
+    # The real case: the national internship call linked to rdb.rw's home page.
+    assert apply_target(cand("http://www.rdb.rw/", call)) == (call, False)
+    cmu = "https://africa.engineering.cmu.edu/impact/mastercard-foundation-scholars.html"
+    assert apply_target(cand("https://africa.engineering.cmu.edu/index.html", cmu)) == (cmu, False)
+    # A real job page, an article address with a query, or the organisation's own
+    # application portal stays a direct Apply link.
+    job = "https://www.zipline.com/open-roles/7904002003?gh_jid=7904002003"
+    assert apply_target(
+        cand(job, "https://boards-api.greenhouse.io/v1/boards/flyzipline/jobs")
+    ) == (
+        job,
+        True,
+    )
+    ur = "https://www.ur.ac.rw/?Call-for-applications-for-Postgraduate"
+    assert apply_target(cand(ur, "https://www.ur.ac.rw/"))[1] is True
+    portal = apply_target(cand("https://mcfsprecruitment.ur.ac.rw/", "https://mcfsp.ur.ac.rw/"))
+    assert portal[1] is True
+    assert str(portal[0]).startswith("https://mcfsprecruitment.ur.ac.rw")
+    assert apply_target(cand(None, call)) == (call, False)

@@ -18,6 +18,7 @@ from datetime import UTC, date, datetime, timedelta
 from importlib import resources
 from pathlib import Path
 from typing import Annotated, Any
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
@@ -86,6 +87,33 @@ def _safe_link(url: str | None) -> str | None:
         return canonicalize_url(url)
     except UnsafeUrlError:
         return None
+
+
+_HOME_PATHS = {"", "/", "/index.html", "/index.htm", "/index.php", "/home"}
+
+
+def _site(host: str) -> str:
+    return ".".join(host.lower().split(".")[-2:])
+
+
+def apply_target(c: Any) -> tuple[str | None, bool]:
+    """Where the Apply button goes: (url, direct).
+
+    direct is True when the listing's own link points at this opportunity. A bare
+    home page (no path, no query) on another site, or an index page, says nothing
+    about this listing and may not even load (the national internship call linked
+    to rdb.rw's home page). Then the button opens the official call the listing was
+    read from instead, and says so.
+    """
+    link = _safe_link(c.apply_url.value)
+    source = _safe_link(str(c.source_url))
+    if link:
+        u, s = urlsplit(link), urlsplit(source or "")
+        homepage = u.path in _HOME_PATHS and not u.query
+        index_page = u.path.lower().startswith("/index.")
+        if not ((homepage and _site(u.netloc) != _site(s.netloc)) or index_page):
+            return link, True
+    return source, False
 
 
 def _load(model: Any, raw: str | None) -> Any:
@@ -440,7 +468,7 @@ def create_app(
         finally:
             r.close()
         opps = [o for o in all_opps if keep(o.source_id, with_demo)]
-        apply_links = {o.id: _safe_link(o.candidate.apply_url.value) for o in opps}
+        apply_links = {o.id: apply_target(o.candidate) for o in opps}
         demo_hidden = len(all_opps) - len(opps)
         since = datetime.fromisoformat(previous) if previous else None
         new_ids = {
@@ -693,7 +721,8 @@ def create_app(
                     "title": c.title.value or "untitled listing",
                     "org": c.organization.value,
                     "deadline": o.deadline,
-                    "link": _safe_link(c.apply_url.value),
+                    "link": apply_target(c)[0],
+                    "direct": apply_target(c)[1],
                     "waiting": app_row.days_waiting(today),
                     "mail": latest.get(o.id),
                     "follow_up": app_row.needs_follow_up(today),

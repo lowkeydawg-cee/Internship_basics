@@ -71,7 +71,7 @@
         {% if x.waiting is not none %}<p class="waiting{{ ' nudge' if x.follow_up }}">{% if x.follow_up %}No reply after {{ x.waiting }} days. A short, polite follow-up email to the organisation is reasonable now.{% else %}Waiting {{ x.waiting }} day{{ 's' if x.waiting != 1 }}.{% endif %}</p>{% endif %}
       </div>
       <div class="app-actions">
-        {% if x.link and x.a.status == 'saved' %}<a class="btn solid" href="{{ x.link }}" target="_blank" rel="noopener noreferrer">Apply on the official page</a>{% endif %}
+        {% if x.link and x.a.status == 'saved' %}<a class="btn solid" href="{{ x.link }}" target="_blank" rel="noopener noreferrer">{{ 'Apply on the official page' if x.direct else 'Read the official call' }}</a>{% endif %}
         <form method="post" action="/applications/mark" class="app-status">
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <input type="hidden" name="opportunity_id" value="{{ x.id }}">
