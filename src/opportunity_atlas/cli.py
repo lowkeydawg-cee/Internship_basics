@@ -268,6 +268,19 @@ def _cmd_daily(args: argparse.Namespace, s: Settings) -> int:
 
 
 UNIT_NAME = "backtoit-daily"
+WEB_UNIT = "backtoit-web"
+
+
+def _stable_uv(found: str | None) -> str:
+    """The uv command to write into a unit file.
+
+    Inside `uv run`, uv from snap resolves to a versioned path such as
+    /snap/astral-uv/1864/bin/uv, which disappears at the next snap refresh and
+    would silently stop the timer. Use the stable /snap/bin/uv link instead.
+    """
+    if found and found.startswith("/snap/astral-uv/") and Path("/snap/bin/uv").exists():
+        return "/snap/bin/uv"
+    return found or "uv"
 
 
 def _units(project: Path, uv: str, at: str) -> dict[str, str]:
@@ -286,7 +299,20 @@ def _units(project: Path, uv: str, at: str) -> dict[str, str]:
         "Persistent=true\nRandomizedDelaySec=15min\n\n"
         "[Install]\nWantedBy=timers.target\n"
     )
-    return {f"{UNIT_NAME}.service": service, f"{UNIT_NAME}.timer": timer}
+    web = (
+        "[Unit]\n"
+        "Description=BackToIt dashboard on this computer (http://127.0.0.1:8765)\n\n"
+        "[Service]\n"
+        f"WorkingDirectory={project}\n"
+        f"ExecStart={uv} run backtoit serve --host 127.0.0.1 --port 8765\n"
+        "Restart=on-failure\nRestartSec=10\n\n"
+        "[Install]\nWantedBy=default.target\n"
+    )
+    return {
+        f"{UNIT_NAME}.service": service,
+        f"{UNIT_NAME}.timer": timer,
+        f"{WEB_UNIT}.service": web,
+    }
 
 
 def _cmd_schedule(args: argparse.Namespace, s: Settings) -> int:
@@ -298,18 +324,19 @@ def _cmd_schedule(args: argparse.Namespace, s: Settings) -> int:
     if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", args.at):
         print("error: --at needs a time like 06:30 (24-hour clock)", file=sys.stderr)
         return 2
-    uv = shutil.which("uv") or "uv"
+    uv = _stable_uv(shutil.which("uv"))
     units = _units(Path.cwd(), uv, args.at)
     target = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "systemd/user"
     systemctl = shutil.which("systemctl")
     if args.uninstall:
         if systemctl:
-            subprocess.run(  # noqa: S603  # nosec B603
-                [systemctl, "--user", "disable", "--now", f"{UNIT_NAME}.timer"], check=False
-            )
+            for unit in (f"{UNIT_NAME}.timer", f"{WEB_UNIT}.service"):
+                subprocess.run(  # noqa: S603  # nosec B603
+                    [systemctl, "--user", "disable", "--now", unit], check=False
+                )
         for name in units:
             (target / name).unlink(missing_ok=True)
-        print("Daily runs turned off.")
+        print("Daily runs and the start-up dashboard are turned off.")
         return 0
     if not args.install:
         for name, text in units.items():
@@ -329,7 +356,11 @@ def _cmd_schedule(args: argparse.Namespace, s: Settings) -> int:
     target.mkdir(parents=True, exist_ok=True)
     for name, text in units.items():
         (target / name).write_text(text, "utf-8")
-    for cmd in (["daemon-reload"], ["enable", "--now", f"{UNIT_NAME}.timer"]):
+    for cmd in (
+        ["daemon-reload"],
+        ["enable", "--now", f"{UNIT_NAME}.timer"],
+        ["enable", "--now", f"{WEB_UNIT}.service"],
+    ):
         done = subprocess.run([systemctl, "--user", *cmd], check=False)  # noqa: S603  # nosec B603
         if done.returncode != 0:
             print(f"error: systemctl --user {' '.join(cmd)} failed", file=sys.stderr)
@@ -337,6 +368,7 @@ def _cmd_schedule(args: argparse.Namespace, s: Settings) -> int:
     print(
         f"Daily runs are on: every day at {args.at} (or at the next start-up if the laptop\n"
         f"was off). Check with: systemctl --user list-timers {UNIT_NAME}.timer\n"
+        "The dashboard now starts with the laptop: http://127.0.0.1:8765\n"
         "Turn off with: uv run backtoit schedule --uninstall"
     )
     return 0

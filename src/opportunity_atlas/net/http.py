@@ -15,9 +15,9 @@ from opportunity_atlas.net.policy import RateLimiter, RobotsPolicy, Sleeper
 from opportunity_atlas.net.ssrf import SsrfBlockedError, SsrfGuard
 from opportunity_atlas.net.urls import (
     UnsafeUrlError,
-    canonicalize_url,
     hostname,
     registrable_domain,
+    request_url,
 )
 
 MAX_BODY_BYTES = 2_000_000
@@ -105,7 +105,7 @@ class PoliteHttpClient:
         self, url: str, min_interval: float = 10.0, max_bytes: int = MAX_BODY_BYTES
     ) -> FetchResult:
         try:
-            current = canonicalize_url(url)
+            current = request_url(url)
         except UnsafeUrlError as exc:
             raise SecurityPolicyError(str(exc)) from exc
         start_domain = registrable_domain(hostname(current))
@@ -124,7 +124,7 @@ class PoliteHttpClient:
                     raise FetchError("too many redirects")
                 nxt = urljoin(current, resp.headers["location"])
                 try:
-                    nxt = canonicalize_url(nxt)
+                    nxt = request_url(nxt)
                 except UnsafeUrlError as exc:
                     raise SecurityPolicyError(f"unsafe redirect: {exc}") from exc
                 redirects.append(nxt)
