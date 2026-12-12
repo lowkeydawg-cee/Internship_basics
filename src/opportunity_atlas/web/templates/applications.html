@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Applications · BackToIt{% endblock %}
+{% block content %}
+<header class="screen-head">
+  <p class="crumb">Applications / {{ pending }} waiting · {{ heard }} replied</p>
+  <h1 class="screen-title">Every application.<br><span>And who wrote back.</span></h1>
+</header>
+
+{% if total == 0 %}
+<section class="card empty-screen">
+  <h2>Nothing tracked yet</h2>
+  <p class="muted">On Matches, press <b>Apply</b> to open the official page. After you apply there, press <b>I applied</b> and it appears here, with how long you have been waiting.</p>
+  <a class="btn solid" href="/matches">Go to your matches</a>
+</section>
+{% else %}
+<p class="muted app-note">You apply on the official page; BackToIt only keeps track. After {{ follow_up_days }} days with no reply, it suggests a polite follow-up.</p>
+{% for key, title, rows in groups %}{% if rows %}
+<section class="card app-group g-{{ key }}" id="{{ key }}">
+  <h2>{{ title }} <span class="muted">{{ rows | length }}</span></h2>
+  <ul class="app-list">
+  {% for x in rows %}
+    <li class="app-row s-{{ x.a.status }}">
+      <div class="app-main">
+        <span class="badge st-{{ x.a.status }}">{{ x.a.label }}</span>
+        <a class="app-title" href="/review/{{ x.id|urlencode }}">{{ x.title }}</a>
+        <div class="muted">{{ x.org or "organization not stated" }}{% if x.deadline %} · deadline {{ x.deadline }}{% endif %}{% if x.a.applied_at %} · applied {{ x.a.applied_at[:10] }}{% endif %}{% if x.a.replied_at %} · answer recorded {{ x.a.replied_at[:10] }}{% endif %}</div>
+        {% if x.waiting is not none %}<p class="waiting{{ ' nudge' if x.follow_up }}">{% if x.follow_up %}No reply after {{ x.waiting }} days. A short, polite follow-up email to the organisation is reasonable now.{% else %}Waiting {{ x.waiting }} day{{ 's' if x.waiting != 1 }}.{% endif %}</p>{% endif %}
+      </div>
+      <div class="app-actions">
+        {% if x.link and x.a.status == 'saved' %}<a class="btn solid" href="{{ x.link }}" target="_blank" rel="noopener noreferrer">Apply on the official page</a>{% endif %}
+        <form method="post" action="/applications/mark" class="app-status">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="opportunity_id" value="{{ x.id }}">
+          <label class="sr-only" for="st-{{ loop.index }}-{{ key }}">Status</label>
+          <select name="status" id="st-{{ loop.index }}-{{ key }}">
+            {% for s in statuses %}<option value="{{ s }}"{{ ' selected' if s == x.a.status }}>{{ labels[s] }}</option>{% endfor %}
+            <option value="remove">Remove from tracker</option>
+          </select>
+          <button>Update</button>
+        </form>
+      </div>
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}{% endfor %}
+{% endif %}
+{% endblock %}
