@@ -413,8 +413,9 @@ def test_dashboard_serves_its_script_under_a_strict_policy(tmp_path: Path) -> No
     assert js.status_code == 200
     assert js.headers["content-type"].startswith("text/javascript")
     assert 'id="dropzone"' in page.text
-    # The review pages stay script-free.
-    assert "<script" not in client.get("/review").text.lower()
+    # The review pages carry only the same-origin look switch.
+    review = client.get("/review").text.lower()
+    assert re.findall(r"<script[^>]*>", review) == ['<script src="/theme.js">']
 
 
 def test_screens_split_the_dashboard_and_forms_land_on_the_right_one(client: TestClient) -> None:
