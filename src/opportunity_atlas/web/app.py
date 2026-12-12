@@ -261,6 +261,12 @@ def create_app(
         text = resources.files("opportunity_atlas.web").joinpath("dashboard.js").read_text("utf-8")
         return PlainTextResponse(text, media_type="text/javascript")
 
+    @app.get("/theme.js")
+    def theme_js() -> PlainTextResponse:
+        # The look and light/dark switch; same-origin, loaded in <head> to avoid a flash.
+        text = resources.files("opportunity_atlas.web").joinpath("theme.js").read_text("utf-8")
+        return PlainTextResponse(text, media_type="text/javascript")
+
     @app.get("/fonts/{name}")
     def font(name: str) -> Response:
         # Bundled open-licence fonts (SIL OFL), served from this app; no font CDN.

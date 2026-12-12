@@ -564,7 +564,7 @@ def test_preview_shows_each_health_state(demo_db: Path) -> None:
         assert f"h-{state}" in html, state
     for words in ("parser broken", "paused", "allowed", "robots.txt disallows"):
         assert words in html, words
-    assert "<script" not in html.lower()
+    assert "<script" not in html.lower().replace('<script src="/theme.js"></script>', "")
 
 
 def test_source_kinds_all_have_an_adapter_version() -> None:
