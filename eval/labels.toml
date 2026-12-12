@@ -1,0 +1,733 @@
+# BackToIt eval set: answers written by reading each saved page (demo/real).
+# Each scored answer has a word-for-word quote; `backtoit eval` checks the quotes
+# are on the page, then compares BackToIt with these answers.
+# deadline: YYYY-MM-DD, "none" (no deadline stated), "unknown" (not scored).
+# "skip": the page does not settle this field (not scored).
+# confirmed = false: a draft answer nobody has checked yet. Set true once checked.
+
+as_of = 2026-12-07
+note = "Snapshots fetched 2026-12-07/08. Open or closed is judged on as_of."
+
+[[listing]]
+url = "https://www.chevening.org/scholarships/why-study-in-the-uk/"
+title = "Chevening Scholarships"
+snapshot = "chevening_scholarships.html"
+type = "scholarship"
+type_quote = "Study in the UK on a fully-funded scholarship with Chevening"
+deadline = "unknown"
+rwanda = "rwandan_eligible_abroad"
+rwanda_quote = "Republic of Congo Romania Russia Rwanda"
+state = "unknown"
+note = "The saved page has no application dates."
+confirmed = false
+
+[[listing]]
+url = "https://cscuk.fcdo.gov.uk/author/alumni-team/"
+title = "Commonwealth Master’s Scholarships"
+snapshot = "cscuk_masters.html"
+type = "scholarship"
+type_quote = "COMMONWEALTH MASTER’S SCHOLARSHIPS"
+deadline = "2026-10-20"
+deadline_quote = "The closing date for applications was 16:00 BST on Tuesday 20 October"
+rwanda = "rwandan_eligible_abroad"
+rwanda_quote = "Pakistan Papua New Guinea Rwanda"
+state = "closed"
+state_quote = "Applications for Commonwealth Master’s Scholarships for the 2027/28 academic year are now closed"
+note = "The year of the 20 October deadline is not written; Tuesday 20 October is 2026, and study starts September 2027."
+confirmed = false
+
+[[listing]]
+url = "https://reliefweb.int/job/4236106/junior-itsm-technician-intern"
+title = "Junior ITSM Technician Intern (One Acre Fund, via ReliefWeb)"
+snapshot = "reliefweb_rwanda_intern.xml"
+type = "professional"
+type_quote = "One Acre Fund’s Young Professionals Program offers high-performing African graduates meaningful internships"
+deadline = "2027-01-20"
+deadline_quote = "Application Deadline 20 January 2027"
+rwanda = "rwanda_based"
+rwanda_quote = "Job Location Kigali, Rwanda or Kakamega, Kenya"
+state = "open"
+state_quote = "Application Deadline 20 January 2027"
+confirmed = false
+
+[[listing]]
+url = "https://africa.engineering.cmu.edu/index.html"
+title = "Mastercard Foundation Scholars Program (CMU-Africa)"
+snapshot = "cmu_africa_mcf.html"
+type = "scholarship"
+type_quote = "The Mastercard Foundation Scholars Program at CMU-Africa supports highly talented, service-oriented young people"
+deadline = "unknown"
+rwanda = "rwanda_based"
+rwanda_quote = "Kigali Innovation City - Bumbogo BP 6150, Kigali, Rwanda"
+state = "unknown"
+note = "Not on this page. Two UNHCR posts disagree: 'early deadline 15 Dec 2026' and '15 Jan 2027'."
+confirmed = false
+
+[[listing]]
+url = "https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/2026_COMMONWEALTH_SCHOLARSHIPS.pdf"
+title = "2026 COMMONWEALTH SCHOLARSHIPS IN THE UNITED KINGDOM"
+snapshot = "hec_scholarships.html"
+type = "scholarship"
+type_quote = "2026 COMMONWEALTH SCHOLARSHIPS IN THE UNITED KINGDOM"
+deadline = "2026-10-20"
+deadline_quote = "HECMIS deadline CSC Central deadline Study begins 20 October 2026"
+deadline_snapshot = "hec_commonwealth_2026.pdf"
+rwanda = "rwanda_linked_international"
+rwanda_quote = "The Higher Education Council (HEC) invites eligible Rwandan citizens to apply for Commonwealth Master’s and PhD Scholarships to study in the United Kingdom"
+rwanda_snapshot = "hec_commonwealth_2026.pdf"
+state = "closed"
+state_quote = "HECMIS deadline CSC Central deadline Study begins 20 October 2026"
+state_snapshot = "hec_commonwealth_2026.pdf"
+note = "Study is in the UK; HEC (a Rwandan body) nominates the candidates, so it is Rwanda-linked."
+confirmed = false
+
+[[listing]]
+url = "https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/2027_EDITION_OF_THE_MAURITIUS-AFRICA_SCHOLARSHIP_SCHEME__MASS_.pdf"
+title = "2027 EDITION OF THE MAURITIUS–AFRICA SCHOLARSHIP SCHEME (MASS)"
+snapshot = "hec_scholarships.html"
+type = "scholarship"
+type_quote = "2027 EDITION OF THE MAURITIUS–AFRICA SCHOLARSHIP SCHEME (MASS)"
+deadline = "2027-02-22"
+deadline_quote = "Application Deadline: February 22, 2027"
+deadline_snapshot = "hec_mauritius_mass_2027.pdf"
+rwanda = "rwanda_linked_international"
+rwanda_quote = "under the bilateral cooperation between the Government of the Republic of Rwanda and the Republic of Mauritius, scholarships are available to Rwandan students"
+rwanda_snapshot = "hec_mauritius_mass_2027.pdf"
+state = "open"
+state_quote = "Application Deadline: February 22, 2027"
+state_snapshot = "hec_mauritius_mass_2027.pdf"
+confirmed = false
+
+[[listing]]
+url = "https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/CALL_FOR_APPLICATIONS_FOR_GOVERNMENT_STUDY_LOAN_-_JANUARY_2027_INTAKE.pdf"
+title = "CALL FOR APPLICATIONS FOR GOVERNMENT STUDY LOAN – JANUARY 2027 INTAKE"
+snapshot = "hec_scholarships.html"
+type = "study"
+type_quote = "CALL FOR APPLICATIONS FOR GOVERNMENT STUDY LOAN – JANUARY 2027 INTAKE"
+deadline = "2026-10-21"
+deadline_quote = "The application period is from 1 to 21 October 2026."
+deadline_snapshot = "hec_study_loan_jan_2027.pdf"
+rwanda = "rwanda_linked_international"
+rwanda_quote = "applications for Government study loans are now open to Rwandan students wishing to pursue their studies abroad"
+rwanda_snapshot = "hec_study_loan_jan_2027.pdf"
+state = "closed"
+state_quote = "The application period is from 1 to 21 October 2026."
+state_snapshot = "hec_study_loan_jan_2027.pdf"
+note = "A Rwandan government loan for study abroad, not a loan for study in Rwanda."
+confirmed = false
+
+[[listing]]
+url = "https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/Call__for__Application_Kent_State_University_September_2026.pdf"
+title = "Call for Applications: Kent State University – September 2026"
+snapshot = "hec_scholarships.html"
+type = "scholarship"
+type_quote = "Rwandan students admitted at Kent State University will be eligible for a 50% reduction of tuition fees"
+type_snapshot = "hec_kent_state_2026.pdf"
+deadline = "2026-09-25"
+deadline_quote = "Application Deadline: 25 September 2026"
+deadline_snapshot = "hec_kent_state_2026.pdf"
+rwanda = "rwanda_linked_international"
+rwanda_quote = "under a special tuition agreement established through a partnership between Kent State University and the Ministry of Education of Rwanda"
+rwanda_snapshot = "hec_kent_state_2026.pdf"
+state = "closed"
+state_quote = "Application Deadline: 25 September 2026"
+state_snapshot = "hec_kent_state_2026.pdf"
+note = "A 50% tuition reduction; counted as a scholarship (money for studies). The type quote comes from the PDF."
+confirmed = false
+
+[[listing]]
+url = "https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/Gusaba_inguzanyo_yo_kwiga_muri_RP_na_UR_2026-2027__1_.pdf"
+title = "ITANGAZO RIREBA ABIFUZA GUSABA INGUZANYO (RP and UR study loan 2026-2027)"
+snapshot = "hec_scholarships.html"
+type = "study"
+type_quote = "GUSABA INGUZANYO YO KWIGA"
+deadline = "2026-11-14"
+deadline_quote = "Gusaba inguzanyo bizakorwa guhera tariki ya 06/11/2026 kugeza ku ya 14/11/2026."
+deadline_snapshot = "hec_inguzanyo_rp_ur_2026.pdf"
+rwanda = "rwanda_based"
+rwanda_quote = "RWANDA POLYTECHNIC) NO MURI KAMINUZA Y’U RWANDA (UNIVERSITY OF RWANDA"
+rwanda_snapshot = "hec_inguzanyo_rp_ur_2026.pdf"
+state = "closed"
+state_quote = "Gusaba inguzanyo bizakorwa guhera tariki ya 06/11/2026 kugeza ku ya 14/11/2026."
+state_snapshot = "hec_inguzanyo_rp_ur_2026.pdf"
+confirmed = false
+
+[[listing]]
+url = "https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/JICA-RWANDA_GOVERNMENT_SCHOLRSHIPS.pdf"
+title = "JICA-RWANDA GOVERNMENT SCHOLARSHIPS"
+snapshot = "hec_scholarships.html"
+type = "scholarship"
+type_quote = "JICA-RWANDA GOVERNMENT SCHOLARSHIPS"
+deadline = "unknown"
+rwanda = "rwanda_linked_international"
+rwanda_quote = "JICA-RWANDA GOVERNMENT SCHOLARSHIPS"
+state = "unknown"
+note = "The PDF is a scanned image with no text layer; the deadline needs OCR or a person."
+confirmed = false
+
+[[listing]]
+url = "https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/KINGDOM_OF_MOROCCO_-__GOVERNMENT_OF_RWANDA_SCHOLARSHIPS.pdf"
+title = "KINGDOM OF MOROCCO – GOVERNMENT OF RWANDA SCHOLARSHIPS"
+snapshot = "hec_scholarships.html"
+type = "scholarship"
+type_quote = "KINGDOM OF MOROCCO – GOVERNMENT OF RWANDA SCHOLARSHIPS"
+deadline = "2026-08-29"
+deadline_quote = "Application deadline: 29/08/2026"
+deadline_snapshot = "hec_morocco.pdf"
+rwanda = "rwanda_linked_international"
+rwanda_quote = "KINGDOM OF MOROCCO – GOVERNMENT OF RWANDA SCHOLARSHIPS"
+state = "closed"
+state_quote = "Application deadline: 29/08/2026"
+state_snapshot = "hec_morocco.pdf"
+confirmed = false
+
+[[listing]]
+url = "https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/PEOPLE_S_DEMOCRATIC_REPUBLIC_OF_ALGERIA_-_RWANDA_GOVERNMENT.pdf"
+title = "PEOPLE’S DEMOCRATIC REPUBLIC OF ALGERIA – RWANDA GOVERNMENT SCHOLARSHIPS"
+snapshot = "hec_scholarships.html"
+type = "scholarship"
+type_quote = "PEOPLE’S DEMOCRATIC REPUBLIC OF ALGERIA – RWANDA GOVERNMENT SCHOLARSHIPS"
+deadline = "2026-09-30"
+deadline_quote = "Application deadline: 30/09/2026"
+deadline_snapshot = "hec_algeria.pdf"
+rwanda = "rwanda_linked_international"
+rwanda_quote = "PEOPLE’S DEMOCRATIC REPUBLIC OF ALGERIA – RWANDA GOVERNMENT SCHOLARSHIPS"
+state = "closed"
+state_quote = "Application deadline: 30/09/2026"
+state_snapshot = "hec_algeria.pdf"
+confirmed = false
+
+[[listing]]
+url = "https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/China__Scholarship_2027__2028.pdf"
+title = "PEOPLE’S REPUBLIC OF CHINA - GOVERNMENT OF RWANDA SCHOLARSHIPS"
+snapshot = "hec_scholarships.html"
+type = "scholarship"
+type_quote = "PEOPLE’S REPUBLIC OF CHINA - GOVERNMENT OF RWANDA SCHOLARSHIPS"
+deadline = "unknown"
+rwanda = "rwanda_linked_international"
+rwanda_quote = "PEOPLE’S REPUBLIC OF CHINA - GOVERNMENT OF RWANDA SCHOLARSHIPS"
+state = "unknown"
+note = "The PDF is a scanned image with no text layer; the deadline needs OCR or a person."
+confirmed = false
+
+[[listing]]
+url = "https://www.hec.gov.rw/fileadmin/user_upload/HEC/Scholarships/African_Scholarships_for_STI__1_.pdf"
+title = "SCHOLARSHIP OPPORTUNITY: E-JUST TICAD9 ; AFRICAN SCHOLARSHIPS FOR STI"
+snapshot = "hec_scholarships.html"
+type = "scholarship"
+type_quote = "SCHOLARSHIP OPPORTUNITY: E-JUST TICAD9 ; AFRICAN SCHOLARSHIPS FOR STI"
+deadline = "2027-01-10"
+deadline_quote = "till January 10,2027"
+deadline_snapshot = "hec_e_just_ticad9.pdf"
+rwanda = "rwandan_eligible_abroad"
+rwanda_quote = "invites applicants from African Countries to apply for E-JUST’s postgraduate studies"
+rwanda_snapshot = "hec_e_just_ticad9.pdf"
+state = "open"
+state_quote = "till January 10,2027"
+state_snapshot = "hec_e_just_ticad9.pdf"
+note = "The PDF text is a rough scan; 'till January 10,2027' is the only closing date legible."
+confirmed = false
+
+[[listing]]
+url = "http://www.rdb.rw/"
+title = "NATIONAL PROFESSIONAL INTERNSHIP PROGRAMME"
+snapshot = "lmis_internship_programme.html"
+type = "professional"
+type_quote = "Rwandans who have graduated from higher learning institutions and polytechnics"
+deadline = "none"
+deadline_quote = "Applicants can apply no later than one year after graduation"
+rwanda = "rwanda_based"
+rwanda_quote = "Eligibility : Rwandans who have graduated from higher learning institutions and polytechnics"
+state = "open"
+state_quote = "Applicants can apply no later than one year after graduation"
+note = "A standing national programme: no closing date, the limit is one year after each person's graduation."
+confirmed = false
+
+[[listing]]
+url = "https://oneacrefund.org/vacancies/?gh_jid=8432902"
+title = "Learning and Development Intern (One Acre Fund)"
+snapshot = "oaf_greenhouse.json"
+type = "professional"
+type_quote = "One Acre Fund’s Young Professionals Program offers high-performing African graduates meaningful internships"
+deadline = "2027-03-01"
+deadline_quote = "Application Deadline 1 March 2027"
+rwanda = "rwanda_based"
+rwanda_quote = "Job Location Kigali, Rwanda and Nairobi, Kenya."
+state = "open"
+state_quote = "Application Deadline 1 March 2027"
+confirmed = false
+
+[[listing]]
+url = "https://oneacrefund.org/vacancies/?gh_jid=8111632"
+title = "Nigeria Recruitment Intern (One Acre Fund)"
+snapshot = "oaf_greenhouse.json"
+type = "professional"
+type_quote = "Bachelor’s degree in any relevant field of study."
+deadline = "2026-12-30"
+deadline_quote = "Application Deadline 30 December 2026"
+rwanda = "general_international"
+rwanda_quote = "This role is only open to citizens or permanent residents of Nigeria."
+state = "open"
+state_quote = "Application Deadline 30 December 2026"
+confirmed = false
+
+[[listing]]
+url = "https://www.pih.org/employment?p=job/ozTRAfwD&nl=1"
+title = "Administrative and Projects Intern (UGHE)"
+snapshot = "ughe_careers.html"
+type = "internship"
+type_quote = "Administrative and Projects Intern"
+deadline = "none"
+deadline_quote = "Administrative and Projects Intern"
+rwanda = "rwanda_based"
+rwanda_quote = "Kigali, Rwanda Biobank Coordinator"
+state = "open"
+state_quote = "To learn more and apply, simply click the job title."
+note = "Listed under 'Kigali, Rwanda' on the careers page. The job page itself is not saved, so details are thin."
+confirmed = false
+
+[[listing]]
+url = "https://www.pih.org/employment?p=job/oXPRAfwX&nl=1"
+title = "Campus Communications Intern (UGHE)"
+snapshot = "ughe_careers.html"
+type = "internship"
+type_quote = "Campus Communications Intern"
+deadline = "none"
+deadline_quote = "Campus Communications Intern"
+rwanda = "rwanda_based"
+rwanda_quote = "Butaro, Rwanda Senior Faculty, Social and Community Medicine Civil and Structural Technician Campus Communications Intern"
+state = "open"
+state_quote = "To learn more and apply, simply click the job title."
+confirmed = false
+
+[[listing]]
+url = "https://help.unhcr.org/rwanda/2026/10/09/call-for-application-different-under-and-postgraduate-scholarship-opportunities-under-mastercard-foundation-scholars-programme/"
+title = "UNHCR round-up: Mastercard Foundation scholarships (9 Oct)"
+snapshot = "unhcr_rwanda_feed.xml"
+type = "scholarship"
+type_quote = "different under- and postgraduate scholarship opportunities under Mastercard Foundation Scholars Programme"
+deadline = "skip"
+rwanda = "skip"
+state = "open"
+state_quote = "EARTH University — 31 Jan 2027"
+note = "A round-up of 11 opportunities with different deadlines and countries: a lead, not one listing."
+confirmed = false
+
+[[listing]]
+url = "https://help.unhcr.org/rwanda/2026/10/02/call-for-applications-to-mentorship-for-masters-degree-and-scholarship-application-deadline-25-october-2026/"
+title = "RLRH Graduate Horizons mentorship (UNHCR)"
+snapshot = "unhcr_rwanda_feed.xml"
+type = "skip"
+deadline = "2026-10-25"
+deadline_quote = "Application deadline: Sunday, 25th October, 5 pm BST"
+rwanda = "rwandan_eligible_abroad"
+rwanda_quote = "Are you an African learner with 1) a forced displacement background"
+state = "closed"
+state_quote = "Application deadline: Sunday, 25th October, 5 pm BST"
+note = "A mentorship programme. None of BackToIt's types fits; maybe add 'mentorship or training'."
+confirmed = false
+
+[[listing]]
+url = "https://help.unhcr.org/rwanda/2026/10/30/call-for-applications-11-scholarship-opportunities-undergraduate-and-graduate-programmes-deadlines-between-november-and-january/"
+title = "UNHCR round-up: 11 scholarships, deadlines November to January"
+snapshot = "unhcr_rwanda_feed.xml"
+type = "scholarship"
+type_quote = "a list of 11 currently open scholarship opportunities for undergraduate and graduate studies"
+deadline = "skip"
+rwanda = "skip"
+state = "open"
+state_quote = "Carnegie Mellon University Africa (CMU-A) Rwanda 15 Jan 2027"
+note = "A round-up with many deadlines: a lead, not one listing."
+confirmed = false
+
+[[listing]]
+url = "https://help.unhcr.org/rwanda/2026/12/01/call-for-applications-duolingo-university-access-programme-for-bachelor-degrees-deadline-11-december/"
+title = "Duolingo University Access Programme (UNHCR)"
+snapshot = "unhcr_rwanda_feed.xml"
+type = "study"
+type_quote = "supports talented students in navigating international university admissions"
+deadline = "2026-12-11"
+deadline_quote = "Duolingo University Access Programme for Bachelor degrees – Deadline: 11 December"
+rwanda = "rwandan_eligible_abroad"
+rwanda_quote = "Are a refugee (including asylum seeker) registered with the government or with UNHCR."
+state = "open"
+state_quote = "Deadline: 11 December"
+note = "The year is not written; the post is dated 1 Dec 2026, so 11 December 2026. Eligibility is for refugees, posted by UNHCR Rwanda."
+confirmed = false
+
+[[listing]]
+url = "https://help.unhcr.org/rwanda/2026/09/22/call-for-applications-mastercard-foundation-scholarships-open-for-application/"
+title = "UNHCR round-up: Mastercard Foundation scholarships (22 Sep)"
+snapshot = "unhcr_rwanda_feed.xml"
+type = "scholarship"
+type_quote = "Mastercard foundation scholarships open for application"
+deadline = "skip"
+rwanda = "skip"
+state = "skip"
+note = "A round-up of 5 universities, deadlines from 27 Sep 2026 to 'usually December 2026 or January 2027'. Some may still be open."
+confirmed = false
+
+[[listing]]
+url = "https://help.unhcr.org/rwanda/2026/10/06/call-for-application-daad-in-country-in-region-scholarship-for-masters-degree-deadline-12-november-2026/"
+title = "DAAD In-Country/In-Region Master’s scholarship (UNHCR)"
+snapshot = "unhcr_rwanda_feed.xml"
+type = "scholarship"
+type_quote = "provides scholarships for selected Master’s degree programmes across several African universities"
+deadline = "2026-11-12"
+deadline_quote = "Application Deadline: 12 November 2026"
+rwanda = "rwandan_eligible_abroad"
+rwanda_quote = "Graduates from Sub-Saharan African countries who hold a first university degree."
+state = "closed"
+state_quote = "Application Deadline: 12 November 2026"
+confirmed = false
+
+[[listing]]
+url = "https://help.unhcr.org/rwanda/2026/11/05/call-for-application-for-protestant-university-of-rwanda-dafi-scholarship-programme-for-academic-year-2026-2027/"
+title = "Protestant University of Rwanda & DAFI scholarship (UNHCR)"
+snapshot = "unhcr_rwanda_feed.xml"
+type = "scholarship"
+type_quote = "The Protestant University of Rwanda is offering 30 scholarships to refugees, for the 2026-2027 academic year."
+deadline = "2026-11-15"
+deadline_quote = "Applications will be received from 05 November to 15 November 2026."
+rwanda = "rwanda_based"
+rwanda_quote = "The scholarships are open to all undergraduate programs at the Protestant University of Rwanda, Huye Campus."
+state = "closed"
+state_quote = "Application submitted after the deadline will not be processed"
+confirmed = false
+
+[[listing]]
+url = "https://help.unhcr.org/rwanda/2026/10/02/call-for-application-for-undergraduate-scholarships-mastercard-foundation-scholars-program-at-the-university-of-rwanda-academic-year-2026-2027/"
+title = "UR Mastercard undergraduate scholarships (UNHCR post)"
+snapshot = "unhcr_rwanda_feed.xml"
+type = "scholarship"
+type_quote = "The University of Rwanda has launched the call for applications for the Mastercard Foundation Undergraduate Scholarships"
+deadline = "2026-10-12"
+deadline_quote = "Applications ran until 12 Oct 2026."
+deadline_snapshot = "mcfsprec_home.html"
+rwanda = "rwanda_based"
+rwanda_quote = "they must first secure admission to the University of Rwanda"
+state = "closed"
+state_quote = "Applications ran until 12 Oct 2026."
+state_snapshot = "mcfsprec_home.html"
+note = "The UNHCR post gives no deadline; the official UR portal does. Tests whether BackToIt joins the two."
+confirmed = false
+
+[[listing]]
+url = "https://help.unhcr.org/rwanda/2026/10/30/call-for-applications-for-the-university-of-global-health-equity-scholarships/"
+title = "UGHE MBBS-MGHD scholarships (UNHCR)"
+snapshot = "unhcr_rwanda_feed.xml"
+type = "scholarship"
+type_quote = "All qualified applicants will be admitted into the MBBS-MGHD program with no application or tuition costs."
+deadline = "2027-01-17"
+deadline_quote = "will close on the 17 th of January 2027"
+rwanda = "rwanda_based"
+rwanda_quote = "medical fulltime degree program located in Butaro, Rwanda"
+state = "open"
+state_quote = "will close on the 17 th of January 2027"
+confirmed = false
+
+[[listing]]
+url = "https://help.unhcr.org/rwanda/2026/10/06/call-for-applications-masters-degree-scholarship-africa-scholarship-programme-wageningen-university-research-deadline-1-december-2026/"
+title = "Wageningen Africa Scholarship Programme (UNHCR)"
+snapshot = "unhcr_rwanda_feed.xml"
+type = "scholarship"
+type_quote = "Master’s Degree Scholarship – Africa Scholarship Programme"
+deadline = "2026-12-01"
+deadline_quote = "Application Deadline: 1 December 2026"
+rwanda = "rwandan_eligible_abroad"
+rwanda_quote = "African nationals applying for an MSc programme at Wageningen University & Research."
+state = "closed"
+state_quote = "Application Deadline: 1 December 2026"
+confirmed = false
+
+[[listing]]
+url = "https://www.ur.ac.rw/?Call-for-applications-for-MSc-Student-Project-Research-Assistant-position"
+title = "MSc Student Project Research Assistant (University of Rwanda)"
+snapshot = "ur_backend.xml"
+type = "research"
+type_quote = "Call for applications for MSc Student Project Research Assistant position"
+deadline = "unknown"
+rwanda = "rwanda_based"
+rwanda_quote = "Call for applications for MSc Student Project Research Assistant position"
+state = "unknown"
+note = "Details are in a PDF that is not saved. Posted 3 Dec 2026. Rwanda-based because it is a University of Rwanda post."
+confirmed = false
+
+[[listing]]
+url = "https://www.ur.ac.rw/?Call-for-applications-for-Postgraduate-Academic-programmes-Academic-year-2027"
+title = "UR postgraduate programmes, April 2027 intake"
+snapshot = "ur_backend.xml"
+type = "study"
+type_quote = "Call for applications for Postgraduate Academic programmes Academic year 2027(April Intake)"
+deadline = "unknown"
+rwanda = "rwanda_based"
+rwanda_quote = "Call for applications for Postgraduate Academic programmes Academic year 2027(April Intake)"
+state = "unknown"
+note = "Details are in a PDF that is not saved. Posted 3 Dec 2026."
+confirmed = false
+
+[[listing]]
+url = "https://mcfsprecruitment.ur.ac.rw/indexpg.php"
+title = "UR Mastercard postgraduate scholarships"
+snapshot = "mcfsprec_home.html"
+type = "scholarship"
+type_quote = "Postgraduate Scholarships"
+deadline = "2026-08-25"
+deadline_quote = "Applications ran 23 Jul to 25 Aug 2026."
+rwanda = "rwanda_based"
+rwanda_quote = "Mastercard Foundation Scholars Program at UR"
+state = "closed"
+state_quote = "Applications ran 23 Jul to 25 Aug 2026."
+confirmed = false
+
+[[listing]]
+url = "https://mcfsprecruitment.ur.ac.rw/ug-recruitment"
+title = "UR Mastercard undergraduate scholarships"
+snapshot = "mcfsprec_home.html"
+type = "scholarship"
+type_quote = "Undergraduate Scholarships"
+deadline = "2026-10-12"
+deadline_quote = "Applications ran until 12 Oct 2026."
+rwanda = "rwanda_based"
+rwanda_quote = "Mastercard Foundation Scholars Program at UR"
+state = "closed"
+state_quote = "Applications ran until 12 Oct 2026."
+confirmed = false
+
+[[listing]]
+url = "https://mcfsprecruitment.ur.ac.rw"
+title = "UR Mastercard application portal (landing page)"
+snapshot = "mcfsp_home.html"
+type = "scholarship"
+type_quote = "Are you interested in becoming a Mastercard Foundation Scholar at the University of Rwanda?"
+deadline = "skip"
+rwanda = "rwanda_based"
+rwanda_quote = "Mastercard Foundation Scholar at the University of Rwanda"
+state = "skip"
+note = "The portal's front page, not a call. Its two calls are labelled separately; arguably this should not be a listing at all."
+confirmed = false
+
+[[listing]]
+url = "https://www.zipline.com/open-roles/7904002003?gh_jid=7904002003"
+title = "Aerodynamics Intern (Spring 2027) (Zipline)"
+snapshot = "zipline_greenhouse.json"
+type = "internship"
+type_quote = "Aerodynamics Intern"
+deadline = "none"
+deadline_quote = "Aerodynamics Intern"
+rwanda = "general_international"
+rwanda_quote = "South San Francisco, California, USA"
+state = "open"
+state_quote = "Aerodynamics Intern"
+note = "Zipline runs drone operations in Rwanda, but this listing is in the USA and says nothing about Rwanda, so it is not counted as Rwanda-linked. Confirm. Type: the listing does not say whether it is for students or graduates."
+confirmed = false
+
+[[listing]]
+url = "https://www.zipline.com/open-roles/7985002003?gh_jid=7985002003"
+title = "Commercial Marketplace Strategy and Operations Intern (Summer 2027) (Zipline)"
+snapshot = "zipline_greenhouse.json"
+type = "academic"
+type_quote = "Currently enrolled in a master’s degree program."
+deadline = "none"
+deadline_quote = "Commercial Marketplace Strategy and Operations Intern"
+rwanda = "general_international"
+rwanda_quote = "South San Francisco, California, USA"
+state = "open"
+state_quote = "Commercial Marketplace Strategy and Operations Intern"
+note = "Zipline runs drone operations in Rwanda, but this listing is in the USA and says nothing about Rwanda, so it is not counted as Rwanda-linked. Confirm."
+confirmed = false
+
+[[listing]]
+url = "https://www.zipline.com/open-roles/7868195003?gh_jid=7868195003"
+title = "Community Engagement Intern (Summer 2027) (Zipline)"
+snapshot = "zipline_greenhouse.json"
+type = "internship"
+type_quote = "Community Engagement Intern"
+deadline = "none"
+deadline_quote = "Community Engagement Intern"
+rwanda = "general_international"
+rwanda_quote = "Austin, Texas, USA"
+state = "open"
+state_quote = "Community Engagement Intern"
+note = "Zipline runs drone operations in Rwanda, but this listing is in the USA and says nothing about Rwanda, so it is not counted as Rwanda-linked. Confirm. Type: the listing does not say whether it is for students or graduates."
+confirmed = false
+
+[[listing]]
+url = "https://www.zipline.com/open-roles/7903823003?gh_jid=7903823003"
+title = "Controls Engineer Intern (Spring 2027) (Zipline)"
+snapshot = "zipline_greenhouse.json"
+type = "internship"
+type_quote = "Controls Engineer Intern"
+deadline = "none"
+deadline_quote = "Controls Engineer Intern"
+rwanda = "general_international"
+rwanda_quote = "South San Francisco, California, USA"
+state = "open"
+state_quote = "Controls Engineer Intern"
+note = "Zipline runs drone operations in Rwanda, but this listing is in the USA and says nothing about Rwanda, so it is not counted as Rwanda-linked. Confirm. Type: the listing does not say whether it is for students or graduates."
+confirmed = false
+
+[[listing]]
+url = "https://www.zipline.com/open-roles/7903889003?gh_jid=7903889003"
+title = "Controls Engineer Intern (Summer 2027) (Zipline)"
+snapshot = "zipline_greenhouse.json"
+type = "internship"
+type_quote = "Controls Engineer Intern"
+deadline = "none"
+deadline_quote = "Controls Engineer Intern"
+rwanda = "general_international"
+rwanda_quote = "South San Francisco, California, USA"
+state = "open"
+state_quote = "Controls Engineer Intern"
+note = "Zipline runs drone operations in Rwanda, but this listing is in the USA and says nothing about Rwanda, so it is not counted as Rwanda-linked. Confirm. Type: the listing does not say whether it is for students or graduates."
+confirmed = false
+
+[[listing]]
+url = "https://www.zipline.com/open-roles/7990632003?gh_jid=7990632003"
+title = "Data Analytics Intern (Summer 2027) (Zipline)"
+snapshot = "zipline_greenhouse.json"
+type = "internship"
+type_quote = "Data Analytics Intern"
+deadline = "none"
+deadline_quote = "Data Analytics Intern"
+rwanda = "general_international"
+rwanda_quote = "South San Francisco, California, USA"
+state = "open"
+state_quote = "Data Analytics Intern"
+note = "Zipline runs drone operations in Rwanda, but this listing is in the USA and says nothing about Rwanda, so it is not counted as Rwanda-linked. Confirm. Type: the listing does not say whether it is for students or graduates."
+confirmed = false
+
+[[listing]]
+url = "https://www.zipline.com/open-roles/8002829003?gh_jid=8002829003"
+title = "Droid Autonomy Intern (Summer 2027) - Master's Required (Zipline)"
+snapshot = "zipline_greenhouse.json"
+type = "academic"
+type_quote = "Currently pursuing a Master’s in CS, EE, Robotics, or a related field"
+deadline = "none"
+deadline_quote = "Droid Autonomy Intern"
+rwanda = "general_international"
+rwanda_quote = "South San Francisco, California, USA"
+state = "open"
+state_quote = "Droid Autonomy Intern"
+note = "Zipline runs drone operations in Rwanda, but this listing is in the USA and says nothing about Rwanda, so it is not counted as Rwanda-linked. Confirm."
+confirmed = false
+
+[[listing]]
+url = "https://www.zipline.com/open-roles/8020863003?gh_jid=8020863003"
+title = "Firmware Engineer Intern (Spring 2027) (Zipline)"
+snapshot = "zipline_greenhouse.json"
+type = "internship"
+type_quote = "Firmware Engineer Intern"
+deadline = "none"
+deadline_quote = "Firmware Engineer Intern"
+rwanda = "general_international"
+rwanda_quote = "South San Francisco, California, USA"
+state = "open"
+state_quote = "Firmware Engineer Intern"
+note = "Zipline runs drone operations in Rwanda, but this listing is in the USA and says nothing about Rwanda, so it is not counted as Rwanda-linked. Confirm. Type: the listing does not say whether it is for students or graduates."
+confirmed = false
+
+[[listing]]
+url = "https://www.zipline.com/open-roles/8020865003?gh_jid=8020865003"
+title = "Firmware Engineer Intern (Summer 2027) (Zipline)"
+snapshot = "zipline_greenhouse.json"
+type = "internship"
+type_quote = "Firmware Engineer Intern"
+deadline = "none"
+deadline_quote = "Firmware Engineer Intern"
+rwanda = "general_international"
+rwanda_quote = "South San Francisco, California, USA"
+state = "open"
+state_quote = "Firmware Engineer Intern"
+note = "Zipline runs drone operations in Rwanda, but this listing is in the USA and says nothing about Rwanda, so it is not counted as Rwanda-linked. Confirm. Type: the listing does not say whether it is for students or graduates."
+confirmed = false
+
+[[listing]]
+url = "https://www.zipline.com/open-roles/7999929003?gh_jid=7999929003"
+title = "Flight Test Engineer Intern (Spring 2027) (Zipline)"
+snapshot = "zipline_greenhouse.json"
+type = "internship"
+type_quote = "Flight Test Engineer Intern"
+deadline = "none"
+deadline_quote = "Flight Test Engineer Intern"
+rwanda = "general_international"
+rwanda_quote = "South San Francisco, California, USA"
+state = "open"
+state_quote = "Flight Test Engineer Intern"
+note = "Zipline runs drone operations in Rwanda, but this listing is in the USA and says nothing about Rwanda, so it is not counted as Rwanda-linked. Confirm. Type: the listing does not say whether it is for students or graduates."
+confirmed = false
+
+[[listing]]
+url = "https://www.zipline.com/open-roles/7891152003?gh_jid=7891152003"
+title = "Global Supply Management Intern (Summer 2027) (Zipline)"
+snapshot = "zipline_greenhouse.json"
+type = "academic"
+type_quote = "This role is perfect for a student to apply classroom knowledge to real-world challenges"
+deadline = "none"
+deadline_quote = "Global Supply Management Intern"
+rwanda = "general_international"
+rwanda_quote = "South San Francisco, California, USA"
+state = "open"
+state_quote = "Global Supply Management Intern"
+note = "Zipline runs drone operations in Rwanda, but this listing is in the USA and says nothing about Rwanda, so it is not counted as Rwanda-linked. Confirm."
+confirmed = false
+
+[[listing]]
+url = "https://www.zipline.com/open-roles/7985004003?gh_jid=7985004003"
+title = "Launch & Scale MBA Intern (Summer 2027) (Zipline)"
+snapshot = "zipline_greenhouse.json"
+type = "academic"
+type_quote = "Currently pursuing an MBA degree"
+deadline = "none"
+deadline_quote = "Launch & Scale MBA Intern"
+rwanda = "general_international"
+rwanda_quote = "South San Francisco, California, USA"
+state = "open"
+state_quote = "Launch & Scale MBA Intern"
+note = "Zipline runs drone operations in Rwanda, but this listing is in the USA and says nothing about Rwanda, so it is not counted as Rwanda-linked. Confirm."
+confirmed = false
+
+[[listing]]
+url = "https://www.zipline.com/open-roles/7980866003?gh_jid=7980866003"
+title = "Maps Intern (Summer 2027) (Zipline)"
+snapshot = "zipline_greenhouse.json"
+type = "internship"
+type_quote = "Maps Intern"
+deadline = "none"
+deadline_quote = "Maps Intern"
+rwanda = "general_international"
+rwanda_quote = "South San Francisco, California, USA"
+state = "open"
+state_quote = "Maps Intern"
+note = "Zipline runs drone operations in Rwanda, but this listing is in the USA and says nothing about Rwanda, so it is not counted as Rwanda-linked. Confirm. Type: the listing does not say whether it is for students or graduates."
+confirmed = false
+
+[[listing]]
+url = "https://www.zipline.com/open-roles/7978791003?gh_jid=7978791003"
+title = "Strategic Finance Intern (Spring 2027) (Zipline)"
+snapshot = "zipline_greenhouse.json"
+type = "internship"
+type_quote = "Strategic Finance Intern"
+deadline = "none"
+deadline_quote = "Strategic Finance Intern"
+rwanda = "general_international"
+rwanda_quote = "South San Francisco, California, USA"
+state = "open"
+state_quote = "Strategic Finance Intern"
+note = "Zipline runs drone operations in Rwanda, but this listing is in the USA and says nothing about Rwanda, so it is not counted as Rwanda-linked. Confirm. Type: the listing does not say whether it is for students or graduates."
+confirmed = false
+
+[[listing]]
+url = "https://www.zipline.com/open-roles/7893946003?gh_jid=7893946003"
+title = "System Test Automation Intern (Spring 2027) (Zipline)"
+snapshot = "zipline_greenhouse.json"
+type = "internship"
+type_quote = "System Test Automation Intern"
+deadline = "none"
+deadline_quote = "System Test Automation Intern"
+rwanda = "general_international"
+rwanda_quote = "South San Francisco, California, USA"
+state = "open"
+state_quote = "System Test Automation Intern"
+note = "Zipline runs drone operations in Rwanda, but this listing is in the USA and says nothing about Rwanda, so it is not counted as Rwanda-linked. Confirm. Type: the listing does not say whether it is for students or graduates."
+confirmed = false

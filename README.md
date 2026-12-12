@@ -211,6 +211,27 @@ warns (never blocks) when an academic internship meets a profile that has gradua
 professional internship meets one still studying. In a terminal:
 `uv run backtoit list --type academic`.
 
+## How accurate is it? (eval set)
+
+`eval/labels.toml` holds the right answers for every real listing in the saved
+snapshots (49 today), written by reading each page: what kind of opportunity it is,
+its deadline, its Rwanda class, and whether it was open or closed on 7 December 2026.
+Every answer quotes the page word for word, and the quote is checked against the saved
+file, so an answer cannot be made up. Facts the pages do not settle (a scanned PDF,
+two sources that disagree, a round-up post with many deadlines) are marked `unknown`
+or `skip` and are not scored.
+
+```bash
+cd ~/Documents/Internship_basics
+uv run backtoit eval          # scorecard plus every disagreement, with the page quote
+uv run backtoit eval --json   # the same, machine-readable
+```
+
+`eval` replays the saved snapshots into a throwaway database, so the score does not
+depend on your own data (`--use-db` scores your database instead). The answers start as
+drafts (`confirmed = false`); set `confirmed = true` on each one you have checked. The
+scorecard says how many are confirmed.
+
 ## Alerts and deadline reminders
 
 The dashboard's **Alerts** panel lists deadlines within 7 days (2 days or less is
