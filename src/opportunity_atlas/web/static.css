@@ -669,7 +669,7 @@ html[data-look="glass"] {
   --code: "IBM Plex Mono", ui-monospace, Consolas, monospace;
   --r-lg: 22px; --r: 16px; --r-sm: 12px;
   --blur: 24px;
-  --glow-a: #6d5bd0; --glow-b: #1f9e8f; --glow-c: #d0568f;
+  --glow-a: #6d5bd0; --glow-b: #1f9e8f; --glow-c: #f2a07b; /* violet, teal, a little peach */
   --accent: #5b4bd6; --on-accent: #ffffff;
 
   /* light */
@@ -836,10 +836,10 @@ html[data-look="glass"] :is(button, .btn, .btn-quiet) {
 html[data-look="glass"] :is(button, .btn, .btn-quiet):hover { background: var(--glass-strong); color: var(--ink); }
 html[data-look="glass"] :is(button, .btn):active { transform: scale(0.97); }
 html[data-look="glass"] :is(button.primary, .btn.solid) {
-  background: var(--accent); color: var(--on-accent); border-color: transparent;
+  background: linear-gradient(120deg, var(--glow-a), var(--glow-b)); color: var(--on-accent); border-color: transparent;
   box-shadow: 0 10px 30px -12px color-mix(in srgb, var(--accent) 80%, transparent);
 }
-html[data-look="glass"] :is(button.primary, .btn.solid):hover { background: color-mix(in srgb, var(--accent) 88%, #000); color: var(--on-accent); opacity: 1; }
+html[data-look="glass"] :is(button.primary, .btn.solid):hover { background: linear-gradient(120deg, var(--glow-a), var(--glow-b)); color: var(--on-accent); filter: brightness(1.08); opacity: 1; }
 html[data-look="glass"] .btn-quiet { font-size: 14px; }
 html[data-look="glass"] button.link { background: none; border: 0; font-size: 14px; color: var(--accent); -webkit-backdrop-filter: none; backdrop-filter: none; }
 html[data-look="glass"] :is(button.chip, button.skill-chip, button.level-btn, button.star) { font-size: 13px; margin: 0 6px 6px 0; }
@@ -869,13 +869,17 @@ html[data-look="glass"] table { border-radius: var(--r-sm); }
 html[data-look="glass"] .rw-tip { border-radius: 10px; }
 html[data-look="glass"] .screen-head { border-bottom-color: var(--hairline); }
 html[data-look="glass"] .screen-title { text-transform: none; letter-spacing: -0.045em; }
+html[data-look="glass"] .screen-title span {
+  background: linear-gradient(120deg, var(--glow-a), var(--glow-b)); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
 html[data-look="glass"] .crumb { color: var(--accent); font-weight: 600; }
 html[data-look="glass"] .hero h1 {
   background: linear-gradient(120deg, var(--ink) 30%, color-mix(in srgb, var(--accent) 85%, var(--ink)) 70%, var(--glow-b));
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }
-html[data-look="glass"] main { animation: glass-in 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-@keyframes glass-in { from { opacity: 0; filter: blur(10px); transform: scale(0.99); } }
+/* A cheap page fade (no full-page blur), so older phones stay smooth. */
+html[data-look="glass"] main { animation: glass-in 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes glass-in { from { opacity: 0; transform: translateY(8px); } }
 
 html[data-look="glass"] :is(.board-head, .radar h3) { background: transparent; color: var(--ink-dim); border-bottom: 1px solid var(--hairline); font-family: var(--sans); font-weight: 600; }
 html[data-look="glass"] :is(.hero .facts li, .board .days small, .radar-days) { font-family: var(--sans); font-size: 12px; }
@@ -910,5 +914,10 @@ html[data-look="glass"] .look-switch button[aria-pressed="true"] { background: v
 /* Browsers without frosted glass get solid panels, so text stays readable. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   html[data-look="glass"] { --glass: var(--glass-strong); }
+}
+/* A phone set to "reduce transparency" gets solid panels too. */
+@media (prefers-reduced-transparency: reduce) {
+  html[data-look="glass"] :is(*) { --glass: color-mix(in srgb, var(--void) 90%, var(--ink) 10%); --glass-strong: color-mix(in srgb, var(--void) 86%, var(--ink) 14%); }
+  html[data-look="glass"] body::before, html[data-look="glass"] body::after { opacity: 0.15; }
 }
 html[data-look="glass"] td { overflow-wrap: anywhere; }
