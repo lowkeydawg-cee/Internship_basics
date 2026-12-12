@@ -90,7 +90,9 @@ def test_security_headers(client: TestClient) -> None:
     assert r.headers["x-frame-options"] == "DENY"
     assert r.headers["x-content-type-options"] == "nosniff"
     assert r.headers["referrer-policy"] == "no-referrer"
-    assert "<script" not in r.text.lower()
+    assert "<script" not in r.text.lower().replace(
+        '<script src="/theme.js"></script>', ""
+    )  # only the theme script
 
 
 def test_front_page_and_how_it_works(client: TestClient) -> None:
@@ -99,7 +101,7 @@ def test_front_page_and_how_it_works(client: TestClient) -> None:
     assert "Find it. Check it. Apply yourself." in home.text
     assert 'href="/how-it-works"' in home.text
     assert 'href="/dashboard"' in home.text
-    assert "<script" not in home.text.lower()
+    assert "<script" not in home.text.lower().replace('<script src="/theme.js"></script>', "")
     how = client.get("/how-it-works")
     assert how.status_code == 200
     assert "What BackToIt never does." in how.text
@@ -245,3 +247,19 @@ def test_bundled_fonts_are_served_locally_and_nothing_else(tmp_path: Path) -> No
     css = client.get("/review/static.css").text
     assert "@font-face" in css
     assert "http" not in css  # no font CDN
+
+
+def test_theme_switch_is_same_origin_and_stays_in_the_browser(tmp_path: Path) -> None:
+    client = TestClient(create_app(tmp_path / "theme.db"))
+    page = client.get("/how-it-works").text
+    assert '<script src="/theme.js"></script>' in page
+    for choice in ("light", "dark", "auto"):
+        assert f'data-theme-choice="{choice}"' in page
+    js = client.get("/theme.js")
+    assert js.headers["content-type"].startswith("text/javascript")
+    for banned in ("fetch(", "XMLHttpRequest", "eval(", "innerHTML", "http"):
+        assert banned not in js.text
+    css = client.get("/review/static.css").text
+    assert ':root[data-theme="dark"]' in css
+    assert "backdrop-filter" in css
+    assert "prefers-reduced-motion" in css

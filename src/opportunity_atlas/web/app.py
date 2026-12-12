@@ -24,6 +24,8 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse,
 from jinja2 import Environment, PackageLoader, select_autoescape
 
 from opportunity_atlas.alerts import calendar, compute_alerts, worth_tracking
+from opportunity_atlas.applications import FOLLOW_UP_AFTER_DAYS, STATUS_LABELS, STATUSES
+from opportunity_atlas.applications import GROUPS as APP_GROUPS
 from opportunity_atlas.config import Settings
 from opportunity_atlas.cv.confirm import build_profile, defaults_from
 from opportunity_atlas.cv.extract import ALLOWED_SUFFIXES, MAX_CV_BYTES, cv_text
@@ -261,6 +263,12 @@ def create_app(
         text = resources.files("opportunity_atlas.web").joinpath("dashboard.js").read_text("utf-8")
         return PlainTextResponse(text, media_type="text/javascript")
 
+    @app.get("/theme.js")
+    def theme_js() -> PlainTextResponse:
+        # Light, dark or automatic theme; same-origin, no inline code.
+        text = resources.files("opportunity_atlas.web").joinpath("theme.js").read_text("utf-8")
+        return PlainTextResponse(text, media_type="text/javascript")
+
     @app.get("/fonts/{name}")
     def font(name: str) -> Response:
         # Bundled open-licence fonts (SIL OFL), served from this app; no font CDN.
@@ -427,9 +435,11 @@ def create_app(
             marks = r.alert_marks()
             phone = r.phone_settings()
             pushed = r.alert_pushes()
+            my_apps = r.applications()
         finally:
             r.close()
         opps = [o for o in all_opps if keep(o.source_id, with_demo)]
+        apply_links = {o.id: _safe_link(o.candidate.apply_url.value) for o in opps}
         demo_hidden = len(all_opps) - len(opps)
         since = datetime.fromisoformat(previous) if previous else None
         new_ids = {
@@ -486,6 +496,9 @@ def create_app(
         html = env.get_template("dashboard.html").render(
             nav="dashboard" if view == "all" else view,
             view=view,
+            my_apps=my_apps,
+            apply_links=apply_links,
+            today=now.date(),
             cv=cv,
             reading=reading,
             defaults=defaults_from(reading) if reading else None,
@@ -593,6 +606,80 @@ def create_app(
             return [], opps
         profile = CandidateProfile.model_validate_json(str(cv["confirmed_profile_json"]))
         return match_all(opps, profile, as_of(opps)), opps
+
+    @app.post("/applications/mark")
+    def mark_application(
+        csrf: str = Form(...),
+        opportunity_id: str = Form(...),
+        status: str = Form(...),
+        back: str = Form("/applications"),
+    ) -> RedirectResponse:
+        """Record the student's own step: saved, applied, replied, ... or remove it."""
+        if not hmac.compare_digest(csrf, token):
+            raise HTTPException(status_code=403, detail="invalid form token")
+        if status != "remove" and status not in STATUSES:
+            raise HTTPException(status_code=400, detail="unknown status")
+        r = repo()
+        try:
+            if r.get(opportunity_id) is None:
+                raise HTTPException(status_code=404, detail="unknown listing")
+            r.set_application(opportunity_id, None if status == "remove" else status)
+        finally:
+            r.close()
+        target = back if back in ("/applications", "/matches", "/dashboard") else "/applications"
+        anchor = "#r-" + opportunity_id.replace(":", "-") if target != "/applications" else ""
+        return RedirectResponse(f"{target}{anchor}", status_code=303)
+
+    @app.get("/applications", response_class=HTMLResponse)
+    def applications_screen() -> HTMLResponse:
+        today = datetime.now(UTC).date()
+        r = repo()
+        try:
+            tracked = r.applications()
+            by_id = {o.id: o for o in r.list_opportunities()}
+        finally:
+            r.close()
+        rows: list[dict[str, Any]] = []
+        for app_row in tracked.values():
+            o = by_id.get(app_row.opportunity_id)
+            if o is None:
+                continue
+            c = o.candidate
+            rows.append(
+                {
+                    "a": app_row,
+                    "id": o.id,
+                    "title": c.title.value or "untitled listing",
+                    "org": c.organization.value,
+                    "deadline": o.deadline,
+                    "link": _safe_link(c.apply_url.value),
+                    "waiting": app_row.days_waiting(today),
+                    "follow_up": app_row.needs_follow_up(today),
+                }
+            )
+        groups = [
+            (
+                key,
+                title,
+                sorted(
+                    (x for x in rows if x["a"].status in statuses),
+                    key=lambda x: (-(x["waiting"] or 0), str(x["title"])),
+                ),
+            )
+            for key, title, statuses in APP_GROUPS
+        ]
+        html = env.get_template("applications.html").render(
+            nav="applications",
+            groups=groups,
+            total=len(rows),
+            pending=sum(1 for x in rows if x["a"].status == "applied"),
+            heard=sum(1 for x in rows if x["a"].status in ("replied", "interview", "offer")),
+            statuses=STATUSES,
+            labels=STATUS_LABELS,
+            follow_up_days=FOLLOW_UP_AFTER_DAYS,
+            csrf=token,
+        )
+        return HTMLResponse(html)
 
     @app.post("/dashboard/alerts/seen")
     def alerts_seen(

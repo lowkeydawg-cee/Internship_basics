@@ -282,6 +282,20 @@
         {% for t in r.overlap %}<button type="button" class="badge info skill-chip" data-skill="{{ t|lower }}" title="Show every listing that names {{ t }}">{{ t }}</button>{% endfor %}
       </div>
     </div>
+    {% set link = apply_links.get(r.opportunity_id) %}{% set t = my_apps.get(r.opportunity_id) %}
+    <div class="apply-row">
+      {% if r.open and link and r.verification.level != 'rejected' and (not t or t.status == 'saved') %}<a class="btn solid apply" href="{{ link }}" target="_blank" rel="noopener noreferrer">Apply on the official page</a>{% endif %}
+      {% if t %}<a class="badge st-{{ t.status }}" href="/applications">{{ t.label }}{% if t.days_waiting(today) is not none %} · {{ t.days_waiting(today) }} day{{ 's' if t.days_waiting(today) != 1 }}{% endif %}</a>{% endif %}
+      {% if r.verification.level != 'rejected' and (not t or t.status == 'saved') %}
+      <form method="post" action="/applications/mark" class="track">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="opportunity_id" value="{{ r.opportunity_id }}">
+        <input type="hidden" name="back" value="{{ '/matches' if v == 'matches' else '/dashboard' }}">
+        {% if not t %}<button name="status" value="saved" class="btn-quiet">Save</button>{% endif %}
+        <button name="status" value="applied" class="btn-quiet">I applied</button>
+      </form>
+      {% endif %}
+    </div>
     <button type="button" class="star" data-star="{{ r.opportunity_id }}" aria-pressed="false" title="Add to my shortlist (kept on this computer only)" hidden>☆</button>
   </div>
   <details><summary>Why this result ({{ r.steps|length }} steps) · score {{ r.score.recommendation.value|replace("_", " ") }}</summary>

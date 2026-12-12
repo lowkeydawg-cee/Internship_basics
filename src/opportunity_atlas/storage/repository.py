@@ -14,6 +14,7 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Protocol
 
+from opportunity_atlas.applications import STATUSES, Application
 from opportunity_atlas.domain.models import (
     CrawlRun,
     CrawlRunStatus,
@@ -387,6 +388,49 @@ class SQLiteRepository:
                 "INSERT OR IGNORE INTO alert_pushes (opportunity_id, kind, pushed_at)"
                 " VALUES (?, ?, ?)",
                 [(oid, kind, _now()) for oid, kind in pairs],
+            )
+
+    def applications(self) -> dict[str, Application]:
+        """The student's tracker, by opportunity id."""
+        rows = self.conn.execute("SELECT * FROM applications").fetchall()
+        return {
+            str(x["opportunity_id"]): Application(
+                opportunity_id=str(x["opportunity_id"]),
+                status=str(x["status"]),
+                applied_at=x["applied_at"],
+                replied_at=x["replied_at"],
+                note=str(x["note"]),
+                updated_at=str(x["updated_at"]),
+            )
+            for x in rows
+        }
+
+    def set_application(self, opportunity_id: str, status: str | None) -> None:
+        """Record a step; None removes the listing from the tracker.
+
+        applied_at is set the first time it is marked applied (or later); replied_at
+        the first time an answer is recorded. Going back never erases those dates.
+        """
+        if status is None:
+            with self.conn:
+                self.conn.execute(
+                    "DELETE FROM applications WHERE opportunity_id=?", (opportunity_id,)
+                )
+            return
+        if status not in STATUSES:
+            raise ValueError(f"unknown application status: {status}")
+        now = _now()
+        applied = None if status == "saved" else now
+        replied = now if status in ("replied", "interview", "offer", "rejected") else None
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO applications"
+                " (opportunity_id, status, applied_at, replied_at, updated_at)"
+                " VALUES (?, ?, ?, ?, ?) ON CONFLICT(opportunity_id) DO UPDATE SET"
+                " status=excluded.status, updated_at=excluded.updated_at,"
+                " applied_at=COALESCE(applications.applied_at, excluded.applied_at),"
+                " replied_at=COALESCE(applications.replied_at, excluded.replied_at)",
+                (opportunity_id, status, applied, replied, now),
             )
 
     def get_by_fingerprint(self, fingerprint: str) -> Opportunity | None:
