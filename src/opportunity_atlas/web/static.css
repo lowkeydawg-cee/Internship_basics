@@ -981,3 +981,8 @@ html[data-look="glass"] .badge.k-offer, html[data-look="glass"] .badge.k-intervi
 .draft-form textarea { line-height: 1.5; resize: vertical; }
 .draft-sources { list-style: none; padding: 0; display: grid; gap: 10px; }
 .badge.src-you { color: #fff; background: #c77d1a; border-color: #c77d1a; }
+.pack-list { list-style: none; padding: 0; display: grid; gap: 10px; }
+.pack-item { display: grid; grid-template-columns: 40px 1fr; gap: 12px; align-items: start; }
+.pack-item .tick { width: 32px; height: 32px; border-radius: 10px; padding: 0; font-weight: 800; }
+.pack-item.is-ready b { text-decoration: line-through; opacity: .7; }
+.pack-progress { margin: 6px 0 0; font-size: .92em; }

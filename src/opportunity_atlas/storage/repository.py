@@ -486,6 +486,50 @@ class SQLiteRepository:
         with self.conn:
             self.conn.execute("DELETE FROM drafts WHERE opportunity_id=?", (opportunity_id,))
 
+    def pack(self) -> dict[str, set[str]]:
+        """Ready document keys, by listing."""
+        out: dict[str, set[str]] = {}
+        for r in self.conn.execute("SELECT opportunity_id, item_key FROM pack_items WHERE ready=1"):
+            out.setdefault(str(r["opportunity_id"]), set()).add(str(r["item_key"]))
+        return out
+
+    def set_pack_item(self, opportunity_id: str, item_key: str, ready: bool) -> None:
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO pack_items (opportunity_id, item_key, ready, updated_at)"
+                " VALUES (?,?,?,?) ON CONFLICT(opportunity_id, item_key) DO UPDATE SET"
+                " ready=excluded.ready, updated_at=excluded.updated_at",
+                (opportunity_id, item_key, int(ready), _now()),
+            )
+
+    def recommenders(self) -> list[dict[str, str | None]]:
+        rows = self.conn.execute("SELECT * FROM recommenders ORDER BY updated_at DESC")
+        return [{k: (None if r[k] is None else str(r[k])) for k in r.keys()} for r in rows]  # noqa: SIM118
+
+    def save_recommender(
+        self,
+        name: str,
+        role: str,
+        opportunity_id: str | None,
+        status: str,
+        rec_id: str | None = None,
+    ) -> str:
+        rec_id = rec_id or uuid.uuid4().hex[:12]
+        asked = _now()[:10] if status in ("asked", "promised", "sent") else None
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO recommenders (id, name, role, opportunity_id, status, asked_on,"
+                " updated_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET"
+                " status=excluded.status, updated_at=excluded.updated_at,"
+                " asked_on=COALESCE(recommenders.asked_on, excluded.asked_on)",
+                (rec_id, name, role, opportunity_id, status, asked, _now()),
+            )
+        return rec_id
+
+    def delete_recommender(self, rec_id: str) -> None:
+        with self.conn:
+            self.conn.execute("DELETE FROM recommenders WHERE id=?", (rec_id,))
+
     def mail_findings(self) -> list[MailFindingRow]:
         rows = self.conn.execute("SELECT * FROM mail_findings ORDER BY received_at DESC").fetchall()
         return [

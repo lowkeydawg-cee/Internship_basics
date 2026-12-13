@@ -179,6 +179,8 @@ class ListingCandidate(Frozen):
     location: Claim
     description: Claim
     kind: OpportunityKind = OpportunityKind.UNKNOWN
+    # What the official announcement (e.g. a linked PDF) says to submit, when read.
+    requirements: Claim | None = None
 
 
 class Opportunity(Frozen):

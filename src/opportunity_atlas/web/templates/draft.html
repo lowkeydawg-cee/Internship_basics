@@ -5,6 +5,29 @@
   <p class="crumb"><a href="/applications">Applications</a> / Draft</p>
   <h1 class="screen-title">Your words.<br><span>Your send button.</span></h1>
 </header>
+
+<section class="card" id="pack">
+  <h2>What to send</h2>
+  {% if pack %}
+  <p class="muted">{{ pack | selectattr("ready") | list | length }} of {{ pack | length }} ready. Each item is quoted from the {{ "official announcement" if pack | selectattr("source", "equalto", "announcement") | list else "listing" }}; tick it when you have it.</p>
+  <ul class="pack-list">
+  {% for i in pack %}
+    <li class="pack-item{{ ' is-ready' if i.ready }}">
+      <form method="post" action="/pack/{{ o.id }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="item" value="{{ i.req.key }}">
+        <input type="hidden" name="ready" value="{{ '0' if i.ready else '1' }}">
+        <button class="tick" aria-pressed="{{ 'true' if i.ready else 'false' }}" title="{{ 'Mark as not ready' if i.ready else 'Mark as ready' }}">{{ "✓" if i.ready else "" }}</button>
+      </form>
+      <div><b>{{ i.req.label }}{% if i.req.count %} × {{ i.req.count }}{% endif %}{% if i.req.word_limit %} · max {{ i.req.word_limit }} words{% endif %}</b>
+      <div class="muted"><q>{{ i.req.quote }}</q></div></div>
+    </li>
+  {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">The listing does not say which documents to send. Most calls want at least a CV and a short motivation letter; read the official call to be sure.</p>
+  {% endif %}
+</section>
 {% if no_profile %}
 <section class="card empty-screen">
   <h2>Confirm your CV first</h2>

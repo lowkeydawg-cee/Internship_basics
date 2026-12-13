@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from opportunity_atlas.adapters.pdf_text import MAX_PDF_BYTES, extract_pdf_text, looks_like_pdf
+from opportunity_atlas.documents.requirements import requirements_section
 from opportunity_atlas.domain.models import Claim, Evidence, ListingCandidate, Source
 from opportunity_atlas.net.http import FetchError, FetchResult
 from opportunity_atlas.net.urls import UnsafeUrlError, host_matches, hostname, path_allowed
@@ -97,13 +98,21 @@ def read_deadline_from_document(
         )
     if pdf.truncated:
         notes += (f"announcement PDF: only the first {pdf.pages_read} pages were read",)
-    if found.value is None or found.raw is None or found.quote is None:
-        return Enriched(c, notes, suspicious)
-    deadline = Claim(
-        value=found.raw,
-        evidence=Evidence.model_validate({"source_url": result.final_url, "quote": found.quote}),
-    )
-    return Enriched(c.model_copy(update={"deadline_text": deadline}), notes, suspicious)
+    update: dict[str, Claim] = {}
+    section = requirements_section(text)
+    if section is not None and not suspicious:
+        update["requirements"] = Claim(
+            value=section[0],
+            evidence=Evidence.model_validate({"source_url": result.final_url, "quote": section[1]}),
+        )
+    if found.value is not None and found.raw is not None and found.quote is not None:
+        update["deadline_text"] = Claim(
+            value=found.raw,
+            evidence=Evidence.model_validate(
+                {"source_url": result.final_url, "quote": found.quote}
+            ),
+        )
+    return Enriched(c.model_copy(update=update) if update else c, notes, suspicious)
 
 
 def enrich_candidates(

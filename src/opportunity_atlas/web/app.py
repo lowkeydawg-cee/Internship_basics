@@ -32,6 +32,8 @@ from opportunity_atlas.config import Settings
 from opportunity_atlas.cv.confirm import build_profile, defaults_from
 from opportunity_atlas.cv.extract import ALLOWED_SUFFIXES, MAX_CV_BYTES, cv_text
 from opportunity_atlas.cv.reader import CvReading, read_cv
+from opportunity_atlas.documents.pack import letter_nudges, pack_for
+from opportunity_atlas.documents.requirements import CATALOG
 from opportunity_atlas.domain.models import Opportunity, ReviewStatus, Source
 from opportunity_atlas.domain.profile import CandidateProfile
 from opportunity_atlas.drafts import GAP, build_draft, gmail_compose_url, mailto_url
@@ -81,6 +83,14 @@ ACTIONS = {"approve", "reject", "mark_uncertain"}
 MAX_NOTE = 2000
 
 
+REQUIREMENT_KEYS = frozenset(k for k, _, _ in CATALOG)
+REC_STATUSES = {
+    "to_ask": "To ask",
+    "asked": "Asked",
+    "promised": "Said yes",
+    "sent": "Letter sent",
+    "declined": "Declined",
+}
 EMAIL_ONLY = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 
 
@@ -648,12 +658,14 @@ def create_app(
             cv = r.latest_cv()
             saved = r.get_draft(opportunity_id)
             name = r.get_state("applicant_name") or ""
+            ready = r.pack().get(opportunity_id, set())
         finally:
             r.close()
         if o is None or not keep(o.source_id, show_demo):
             raise HTTPException(status_code=404, detail="unknown listing")
+        pack = pack_for(o, ready)
         if not cv or not cv.get("confirmed_profile_json"):
-            return {"o": o, "no_profile": True}
+            return {"o": o, "no_profile": True, "pack": pack}
         profile = CandidateProfile.model_validate_json(str(cv["confirmed_profile_json"]))
         src = _registry().get(o.source_id)
         fresh = build_draft(o, profile, src.official_domains if src else (), name)
@@ -665,7 +677,7 @@ def create_app(
         subject = saved["subject"] if saved else fresh.subject
         body = saved["body"] if saved else fresh.body
         gaps = GAP.findall(f"{subject}\n{body}")
-        ready = not gaps and bool(to) and bool(EMAIL_ONLY.fullmatch(to))
+        can_send = not gaps and bool(to) and bool(EMAIL_ONLY.fullmatch(to))
         return {
             "o": o,
             "no_profile": False,
@@ -676,9 +688,10 @@ def create_app(
             "name": name,
             "gaps": gaps,
             "saved": saved,
-            "gmail": gmail_compose_url(to, subject, body) if ready else None,
-            "mailto": mailto_url(to, subject, body) if ready else None,
+            "gmail": gmail_compose_url(to, subject, body) if can_send else None,
+            "mailto": mailto_url(to, subject, body) if can_send else None,
             "official": _safe_link(o.candidate.apply_url.value) or _safe_link(o.canonical_url),
+            "pack": pack,
         }
 
     @app.get("/drafts/{opportunity_id:path}", response_class=HTMLResponse)
@@ -719,6 +732,63 @@ def create_app(
         finally:
             r.close()
         return RedirectResponse(f"/drafts/{quote(opportunity_id, safe=':')}#send", status_code=303)
+
+    @app.post("/pack/{opportunity_id:path}")
+    def pack_tick(
+        opportunity_id: str, csrf: str = Form(...), item: str = Form(...), ready: str = Form("1")
+    ) -> RedirectResponse:
+        """Tick a document as ready (or not) for one listing."""
+        if not hmac.compare_digest(csrf, token):
+            raise HTTPException(status_code=403, detail="invalid form token")
+        if item not in REQUIREMENT_KEYS:
+            raise HTTPException(status_code=400, detail="unknown document")
+        r = repo()
+        try:
+            if r.get(opportunity_id) is None:
+                raise HTTPException(status_code=404, detail="unknown listing")
+            r.set_pack_item(opportunity_id, item, ready == "1")
+        finally:
+            r.close()
+        return RedirectResponse(f"/drafts/{quote(opportunity_id, safe=':')}#pack", status_code=303)
+
+    @app.post("/recommenders")
+    def recommenders_edit(
+        csrf: str = Form(...),
+        action: str = Form("add"),
+        rec_id: str = Form(""),
+        name: str = Form(""),
+        role: str = Form(""),
+        opportunity_id: str = Form(""),
+        status: str = Form("to_ask"),
+    ) -> RedirectResponse:
+        """Keep track of who you asked for a letter. Name and role only."""
+        if not hmac.compare_digest(csrf, token):
+            raise HTTPException(status_code=403, detail="invalid form token")
+        if status not in REC_STATUSES or action not in ("add", "update", "delete"):
+            raise HTTPException(status_code=400, detail="unknown status")
+        r = repo()
+        try:
+            if action == "delete":
+                r.delete_recommender(rec_id)
+            elif action == "update":
+                rec = next((x for x in r.recommenders() if x["id"] == rec_id), None)
+                if rec is None:
+                    raise HTTPException(status_code=404, detail="unknown recommender")
+                r.save_recommender(
+                    str(rec["name"]), str(rec["role"]), rec["opportunity_id"], status, rec_id
+                )
+            else:
+                name = " ".join(name.split())[:80]
+                if not name:
+                    raise HTTPException(status_code=400, detail="name needed")
+                if opportunity_id and r.get(opportunity_id) is None:
+                    raise HTTPException(status_code=404, detail="unknown listing")
+                r.save_recommender(
+                    name, " ".join(role.split())[:80], opportunity_id or None, status
+                )
+        finally:
+            r.close()
+        return RedirectResponse("/applications#letters", status_code=303)
 
     @app.post("/applications/mark")
     def mark_application(
@@ -773,6 +843,8 @@ def create_app(
             by_id = {o.id: o for o in r.list_opportunities()}
             mail = r.mail_findings()
             last_check = r.last_mail_check()
+            ready_by = r.pack()
+            recs = r.recommenders()
         finally:
             r.close()
         latest: dict[str, Any] = {}
@@ -809,6 +881,7 @@ def create_app(
                     "direct": apply_target(c)[1],
                     "waiting": app_row.days_waiting(today),
                     "mail": latest.get(o.id),
+                    "pack": pack_for(o, ready_by.get(o.id, set())),
                     "follow_up": app_row.needs_follow_up(today),
                 }
             )
@@ -837,6 +910,19 @@ def create_app(
             fake=fake,
             last_check=last_check,
             kind_labels={k.value: v for k, v in KIND_LABELS.items()},
+            recs=recs,
+            rec_labels=REC_STATUSES,
+            nudges=letter_nudges(
+                [by_id[x] for x in tracked if x in by_id],
+                {k for k, v in tracked.items() if v.status in ("saved", "applied")},
+                recs,
+                today,
+            ),
+            titles={
+                k: str(by_id[k].candidate.title.value or by_id[k].title)
+                for k in tracked
+                if k in by_id
+            },
         )
         return HTMLResponse(html)
 
