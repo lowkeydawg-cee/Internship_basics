@@ -241,7 +241,7 @@ def test_real_hec_deadlines_and_reasoning(db: Path) -> None:
     assert any(s.name == "Deadline" and s.mark is Mark.FAIL for s in commonwealth.steps)
     jica = results["JICA-RWANDA GOVERNMENT SCHOLARSHIPS"]
     assert jica.verification.level == "partial"
-    assert any("scanned image" in s.text for s in jica.steps)
+    assert any("scan" in s.text for s in jica.steps)  # with or without text recognition
 
 
 def test_rejected_listing_is_never_open_and_says_why(db: Path) -> None:

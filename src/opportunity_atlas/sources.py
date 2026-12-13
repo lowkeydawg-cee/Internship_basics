@@ -64,6 +64,8 @@ def load_registry(path: Path, strict: bool = True) -> dict[str, Source]:
             read_linked_documents=bool(raw.get("read_linked_documents", False)),
             empty_state_marker=raw.get("empty_state_marker"),
             allow_empty=bool(raw.get("allow_empty", False)),
+            render=bool(raw.get("render", False)),
+            render_hosts=tuple(raw.get("render_hosts", ())),
         )
         if src.relevance_hint is not None and src.relevance_hint not in RELEVANCE_VALUES:
             raise RegistryError(

@@ -11,6 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Protocol
 
+from opportunity_atlas.adapters.ocr import ocr_pdf
 from opportunity_atlas.adapters.pdf_text import MAX_PDF_BYTES, extract_pdf_text, looks_like_pdf
 from opportunity_atlas.documents.requirements import requirements_section
 from opportunity_atlas.domain.models import Claim, Evidence, ListingCandidate, Source
@@ -68,17 +69,25 @@ def read_deadline_from_document(
     pdf = extract_pdf_text(result.content)
     if pdf.error:
         return Enriched(c, (f"announcement PDF: {pdf.error}",))
-    if pdf.text is not None and len(pdf.text.strip()) < 20:
-        return Enriched(
-            c,
-            (
-                "announcement PDF is a scanned image with no text layer; "
-                "read the deadline on the official PDF yourself",
-            ),
-        )
-    found = find_deadlines(pdf.text)
-    notes = tuple(f"announcement PDF: {n}" for n in found.notes)
     text = pdf.text or ""
+    notes: tuple[str, ...] = ()
+    if len(text.strip()) < 20:
+        ocr = ocr_pdf(result.content)
+        if ocr.text is None:
+            return Enriched(
+                c,
+                (
+                    "announcement PDF is a scanned image with no text layer; "
+                    f"{ocr.error}; read the deadline on the official PDF yourself",
+                ),
+            )
+        text = ocr.text
+        notes += (
+            f"announcement PDF is a scan: read by text recognition ({ocr.pages} pages);"
+            " OCR can misread, so confirm the date and documents on the PDF itself",
+        )
+    found = find_deadlines(text)
+    notes += tuple(f"announcement PDF: {n}" for n in found.notes)
     injection = _scan(INJECTION_PATTERNS, text)
     suspicious = injection is not None
     if injection:

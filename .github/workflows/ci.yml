@@ -21,6 +21,8 @@ jobs:
       - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
+      - name: Text recognition tools (for scanned official PDFs)
+        run: sudo apt-get update -q && sudo apt-get install -y -q tesseract-ocr poppler-utils
       - name: Install Python 3.12 and dependencies
         run: uv sync --locked
       - name: Lint, types, tests, security scan, dependency audit
