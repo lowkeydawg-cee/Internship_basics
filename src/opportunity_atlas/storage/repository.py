@@ -465,6 +465,27 @@ class SQLiteRepository:
             )
         return new
 
+    def get_draft(self, opportunity_id: str) -> dict[str, str] | None:
+        row = self.conn.execute(
+            "SELECT to_addr, subject, body, updated_at FROM drafts WHERE opportunity_id=?",
+            (opportunity_id,),
+        ).fetchone()
+        return {k: str(row[k]) for k in row.keys()} if row else None  # noqa: SIM118
+
+    def save_draft(self, opportunity_id: str, to_addr: str, subject: str, body: str) -> None:
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO drafts (opportunity_id, to_addr, subject, body, updated_at)"
+                " VALUES (?,?,?,?,?) ON CONFLICT(opportunity_id) DO UPDATE SET"
+                " to_addr=excluded.to_addr, subject=excluded.subject, body=excluded.body,"
+                " updated_at=excluded.updated_at",
+                (opportunity_id, to_addr, subject, body, _now()),
+            )
+
+    def delete_draft(self, opportunity_id: str) -> None:
+        with self.conn:
+            self.conn.execute("DELETE FROM drafts WHERE opportunity_id=?", (opportunity_id,))
+
     def mail_findings(self) -> list[MailFindingRow]:
         rows = self.conn.execute("SELECT * FROM mail_findings ORDER BY received_at DESC").fetchall()
         return [

@@ -294,6 +294,7 @@
         {% if not t %}<button name="status" value="saved" class="btn-quiet">Save</button>{% endif %}
         <button name="status" value="applied" class="btn-quiet">I applied</button>
       </form>
+      <a class="btn-quiet draft-link" href="/drafts/{{ r.opportunity_id }}">Draft</a>
       {% endif %}
     </div>
     <button type="button" class="star" data-star="{{ r.opportunity_id }}" aria-pressed="false" title="Add to my shortlist (kept on this computer only)" hidden>☆</button>

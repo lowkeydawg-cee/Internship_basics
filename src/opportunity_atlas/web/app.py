@@ -11,6 +11,7 @@ import asyncio
 import hashlib
 import hmac
 import json
+import re
 import secrets
 import uuid
 from collections.abc import Awaitable, Callable
@@ -18,7 +19,7 @@ from datetime import UTC, date, datetime, timedelta
 from importlib import resources
 from pathlib import Path
 from typing import Annotated, Any
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
@@ -33,6 +34,7 @@ from opportunity_atlas.cv.extract import ALLOWED_SUFFIXES, MAX_CV_BYTES, cv_text
 from opportunity_atlas.cv.reader import CvReading, read_cv
 from opportunity_atlas.domain.models import Opportunity, ReviewStatus, Source
 from opportunity_atlas.domain.profile import CandidateProfile
+from opportunity_atlas.drafts import GAP, build_draft, gmail_compose_url, mailto_url
 from opportunity_atlas.mail.reader import KIND_LABELS
 from opportunity_atlas.matching.crosscheck import CrossCheckResult
 from opportunity_atlas.matching.cv_match import MatchResult, match_all
@@ -77,6 +79,9 @@ CSP = (
 )
 ACTIONS = {"approve", "reject", "mark_uncertain"}
 MAX_NOTE = 2000
+
+
+EMAIL_ONLY = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 
 
 def _safe_link(url: str | None) -> str | None:
@@ -635,6 +640,85 @@ def create_app(
             return [], opps
         profile = CandidateProfile.model_validate_json(str(cv["confirmed_profile_json"]))
         return match_all(opps, profile, as_of(opps)), opps
+
+    def _draft_context(opportunity_id: str) -> dict[str, Any]:
+        r = repo()
+        try:
+            o = r.get(opportunity_id)
+            cv = r.latest_cv()
+            saved = r.get_draft(opportunity_id)
+            name = r.get_state("applicant_name") or ""
+        finally:
+            r.close()
+        if o is None or not keep(o.source_id, show_demo):
+            raise HTTPException(status_code=404, detail="unknown listing")
+        if not cv or not cv.get("confirmed_profile_json"):
+            return {"o": o, "no_profile": True}
+        profile = CandidateProfile.model_validate_json(str(cv["confirmed_profile_json"]))
+        src = _registry().get(o.source_id)
+        fresh = build_draft(o, profile, src.official_domains if src else (), name)
+        to = (
+            saved["to_addr"]
+            if saved
+            else (fresh.route.to or "" if fresh.route.how == "email" else "")
+        )
+        subject = saved["subject"] if saved else fresh.subject
+        body = saved["body"] if saved else fresh.body
+        gaps = GAP.findall(f"{subject}\n{body}")
+        ready = not gaps and bool(to) and bool(EMAIL_ONLY.fullmatch(to))
+        return {
+            "o": o,
+            "no_profile": False,
+            "draft": fresh,
+            "to": to,
+            "subject": subject,
+            "body": body,
+            "name": name,
+            "gaps": gaps,
+            "saved": saved,
+            "gmail": gmail_compose_url(to, subject, body) if ready else None,
+            "mailto": mailto_url(to, subject, body) if ready else None,
+            "official": _safe_link(o.candidate.apply_url.value) or _safe_link(o.canonical_url),
+        }
+
+    @app.get("/drafts/{opportunity_id:path}", response_class=HTMLResponse)
+    def draft_page(opportunity_id: str) -> HTMLResponse:
+        ctx = _draft_context(opportunity_id)
+        html = env.get_template("draft.html").render(nav="applications", csrf=token, **ctx)
+        return HTMLResponse(html)
+
+    @app.post("/drafts/{opportunity_id:path}")
+    def draft_save(
+        opportunity_id: str,
+        csrf: str = Form(...),
+        action: str = Form("save"),
+        to: str = Form(""),
+        subject: str = Form(""),
+        body: str = Form(""),
+        name: str = Form(""),
+    ) -> RedirectResponse:
+        """Save your edits (or start over). Nothing is sent from here."""
+        if not hmac.compare_digest(csrf, token):
+            raise HTTPException(status_code=403, detail="invalid form token")
+        to = to.strip()
+        if to and not EMAIL_ONLY.fullmatch(to):
+            raise HTTPException(status_code=400, detail="'To' must be one email address")
+        if len(body) > 8000 or len(subject) > 300 or len(name) > 120:
+            raise HTTPException(status_code=400, detail="draft too long")
+        r = repo()
+        try:
+            o = r.get(opportunity_id)
+            if o is None:
+                raise HTTPException(status_code=404, detail="unknown listing")
+            if action == "reset":
+                r.delete_draft(opportunity_id)
+            else:
+                if name.strip():
+                    r.set_state("applicant_name", name.strip())
+                r.save_draft(opportunity_id, to, subject.strip(), body.replace("\r\n", "\n"))
+        finally:
+            r.close()
+        return RedirectResponse(f"/drafts/{quote(opportunity_id, safe=':')}#send", status_code=303)
 
     @app.post("/applications/mark")
     def mark_application(

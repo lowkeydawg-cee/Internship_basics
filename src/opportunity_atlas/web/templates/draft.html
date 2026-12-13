@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Draft · BackToIt{% endblock %}
+{% block content %}
+<header class="screen-head">
+  <p class="crumb"><a href="/applications">Applications</a> / Draft</p>
+  <h1 class="screen-title">Your words.<br><span>Your send button.</span></h1>
+</header>
+{% if no_profile %}
+<section class="card empty-screen">
+  <h2>Confirm your CV first</h2>
+  <p class="muted">Drafts only use facts you confirmed. Upload your CV and confirm what BackToIt read, then come back.</p>
+  <a class="btn solid" href="/cv">Go to your CV</a>
+</section>
+{% else %}
+<section class="card draft-route">
+  <h2>{{ o.candidate.title.value or o.title }}</h2>
+  <p class="muted">{{ o.candidate.organization.value or "organization not stated" }}{% if o.deadline %} · closes {{ o.deadline }}{% endif %}</p>
+  {% if draft.route.how == "email" %}
+  <p>The call asks for applications by email to <b>{{ draft.route.to }}</b>.</p>
+  {% if draft.route.quote %}<blockquote>{{ draft.route.quote }}</blockquote>{% endif %}
+  {% if draft.route.warning %}<p class="warn-text"><b>Check first:</b> {{ draft.route.warning }}</p>{% endif %}
+  {% elif draft.route.how == "web" %}
+  <p>This call is applied for on its own website. Use the text below in its form, then press <b>I applied</b>.</p>
+  {% if official %}<a class="btn" href="{{ official }}" target="_blank" rel="noopener noreferrer">Open the official page</a>{% endif %}
+  {% else %}
+  <p>The listing does not say how to apply. Read the official call first.</p>
+  {% if official %}<a class="btn" href="{{ official }}" target="_blank" rel="noopener noreferrer">Read the official call</a>{% endif %}
+  {% endif %}
+</section>
+
+<section class="card" id="edit">
+  <h2>Edit the draft</h2>
+  <p class="muted">Built only from your confirmed CV and the listing's own words. Every <code>[[...]]</code> is something only you can write truthfully: BackToIt will not invent it.</p>
+  <form method="post" action="/drafts/{{ o.id }}" class="draft-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Your full name <input name="name" value="{{ name }}" maxlength="120" autocomplete="name"></label>
+    <label>To <input name="to" value="{{ to }}" placeholder="only for calls that ask for email"></label>
+    <label>Subject <input name="subject" value="{{ subject }}" maxlength="300"></label>
+    <label>Message <textarea name="body" rows="18" maxlength="8000">{{ body }}</textarea></label>
+    <div class="mail-actions">
+      <button class="solid" name="action" value="save">Save draft</button>
+      <button name="action" value="reset">Start over</button>
+    </div>
+  </form>
+</section>
+
+<section class="card" id="send">
+  <h2>Send it yourself</h2>
+  {% if gaps %}
+  <p class="warn-text">Fill these {{ gaps | length }} gap{{ 's' if gaps | length != 1 }} and save before sending:</p>
+  <ul class="reasons">{% for g in gaps %}<li>{{ g }}</li>{% endfor %}</ul>
+  {% elif gmail %}
+  <p class="muted">These open a filled-in email in your own mail. Attach your CV, read it once more, and press Send there. BackToIt sends nothing.</p>
+  <div class="mail-actions">
+    <a class="btn solid" href="{{ gmail }}" target="_blank" rel="noopener noreferrer">Open in Gmail</a>
+    <a class="btn" href="{{ mailto }}">Open in another mail app</a>
+  </div>
+  {% elif draft.route.how == "email" %}
+  <p class="muted">Add the address in <b>To</b> and save.</p>
+  {% else %}
+  <p class="muted">Copy the message into the official form. After you submit it there, press <b>I applied</b> on Matches.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Where each line comes from</h2>
+  <ul class="draft-sources">
+  {% for s in draft.sources %}
+    <li><span class="badge src-{{ s.kind }}">{{ {"listing": "listing", "profile": "your CV", "you": "you write", "template": "standard line"}[s.kind] }}</span> {{ s.line | truncate(90) }}<div class="muted">{{ s.detail }}</div></li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}
