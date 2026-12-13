@@ -291,6 +291,47 @@ employer's own careers page, confirm it links to that board, and set
 `board_verified = true` with `board_verified_evidence = "<that page's URL>"`. Anyone can
 open a job board under any company name, so this check matters.
 
+## Replies from your inbox (read-only)
+
+BackToIt can read your Gmail and keep the Applied tab up to date by itself. It signs
+in with Google's **read-only** Gmail permission (`gmail.readonly`), so Google itself
+blocks sending, deleting or changing mail, and BackToIt only ever makes GET requests.
+Only mail about an application you track is kept, as the sender, subject, date and one
+short quote.
+
+One-time setup (about 10 minutes, free):
+
+1. Go to https://console.cloud.google.com/, create a project (e.g. "BackToIt").
+2. APIs & Services > Library: enable the **Gmail API**.
+3. Google Auth Platform (OAuth consent screen): app name "BackToIt", audience
+   **External**, add your own Gmail address under **Test users**.
+4. Data access: add the scope `.../auth/gmail.readonly` only.
+5. Clients > Create client > **Desktop app**. Download the JSON and save it as
+   `config/google-oauth-client.json` (gitignored).
+6. `cp config/mail.example.toml config/mail.toml` and put your address in it.
+7. `uv run backtoit inbox --connect`: sign in in the browser that opens. Google warns
+   that the app is unverified, because you made it yourself; continue.
+8. `uv run backtoit inbox` (the daily check also runs it).
+
+While the app stays in Google's "Testing" status, Google ends the sign-in after 7 days.
+The Applied tab then says so; run `uv run backtoit inbox --connect` again.
+`--disconnect` forgets the sign-in on this computer; remove access fully at
+https://myaccount.google.com/permissions.
+
+For each message it decides which application it is about, what kind of reply it is
+(offer, interview, not selected, they ask for something, or just "we received it"),
+and whether it looks fake:
+
+- Sure and safe replies from the organisation's own domain move the tracker forward.
+  "We received your application" is noted but is not counted as a reply.
+- Mail that only names the organisation, comes from a personal address, could fit two
+  of your applications, or would take back an offer goes to **Check these**, where you
+  decide with one click.
+- Lookalike sender domains, lookalike links and requests for fees or passwords are
+  shown as **Looks fake** and never change anything.
+
+Try it on the fictional demo inbox: `uv run backtoit inbox --from-folder demo/mail`.
+
 ## Daily runs and fresh data
 
 `uv run backtoit daily` checks every enabled **real** source once (never the fictional
@@ -302,6 +343,10 @@ uv run backtoit schedule            # shows the timer it would install; changes 
 uv run backtoit schedule --install  # daily at 06:00 (or --at 07:30); runs at start-up if missed
 uv run backtoit schedule --uninstall
 ```
+
+`--install` also starts the dashboard when you log in (a `backtoit-web` user
+service on http://127.0.0.1:8765/dashboard, localhost only), and once mail is set up
+the daily run reads your inbox too. `--uninstall` turns both off.
 
 The dashboard's **Data freshness** card shows when each source was last checked and its
 health. A warning appears when real listings are more than 36 hours old. Listings

@@ -14,7 +14,7 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Protocol
 
-from opportunity_atlas.applications import STATUSES, Application
+from opportunity_atlas.applications import STATUSES, Application, MailFindingRow
 from opportunity_atlas.domain.models import (
     CrawlRun,
     CrawlRunStatus,
@@ -404,6 +404,99 @@ class SQLiteRepository:
             )
             for x in rows
         }
+
+    def record_mail(
+        self, findings: list[MailFindingRow], read_count: int, error: str | None
+    ) -> int:
+        """Store new findings and apply the tracker updates they carry.
+
+        Returns how many findings were new. A finding seen before changes nothing, so
+        reading the same inbox twice is safe.
+        """
+        new = 0
+        with self.conn:
+            for f in findings:
+                cur = self.conn.execute(
+                    "INSERT OR IGNORE INTO mail_findings (id, opportunity_id, kind, decision,"
+                    " new_status, sender, subject, received_at, quote, reasons_json, also_json,"
+                    " found_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (
+                        f.id,
+                        f.opportunity_id,
+                        f.kind,
+                        f.decision,
+                        f.new_status,
+                        f.sender,
+                        f.subject,
+                        f.received_at,
+                        f.quote,
+                        json.dumps(f.reasons),
+                        json.dumps(f.also),
+                        _now(),
+                    ),
+                )
+                new += cur.rowcount
+                if cur.rowcount == 1 and f.decision == "updated" and f.new_status:
+                    answered = f.new_status in ("replied", "interview", "offer", "rejected")
+                    self.conn.execute(
+                        "UPDATE applications SET status=?, updated_at=?,"
+                        " applied_at=COALESCE(applied_at, ?),"
+                        " replied_at=CASE WHEN ? THEN COALESCE(replied_at, ?) ELSE replied_at END"
+                        " WHERE opportunity_id=?",
+                        (
+                            f.new_status,
+                            _now(),
+                            f.received_at,
+                            answered,
+                            f.received_at,
+                            f.opportunity_id,
+                        ),
+                    )
+            self.conn.execute(
+                "INSERT OR REPLACE INTO mail_checks (checked_at, read_count, matched, updated,"
+                " error) VALUES (?,?,?,?,?)",
+                (
+                    _now(),
+                    read_count,
+                    len(findings),
+                    sum(1 for f in findings if f.decision == "updated"),
+                    error,
+                ),
+            )
+        return new
+
+    def mail_findings(self) -> list[MailFindingRow]:
+        rows = self.conn.execute("SELECT * FROM mail_findings ORDER BY received_at DESC").fetchall()
+        return [
+            MailFindingRow(
+                id=str(x["id"]),
+                opportunity_id=x["opportunity_id"],
+                kind=str(x["kind"]),
+                decision=str(x["decision"]),
+                new_status=x["new_status"],
+                sender=str(x["sender"]),
+                subject=str(x["subject"]),
+                received_at=str(x["received_at"]),
+                quote=str(x["quote"]),
+                reasons=list(json.loads(x["reasons_json"])),
+                also=list(json.loads(x["also_json"])),
+            )
+            for x in rows
+        ]
+
+    def resolve_mail(self, finding_id: str) -> None:
+        """You dealt with a finding that needed you; it leaves the "check these" list."""
+        with self.conn:
+            self.conn.execute(
+                "UPDATE mail_findings SET decision='done' WHERE id=? AND decision='review'",
+                (finding_id,),
+            )
+
+    def last_mail_check(self) -> dict[str, object] | None:
+        row = self.conn.execute(
+            "SELECT * FROM mail_checks ORDER BY checked_at DESC LIMIT 1"
+        ).fetchone()
+        return dict(row) if row else None
 
     def set_application(self, opportunity_id: str, status: str | None) -> None:
         """Record a step; None removes the listing from the tracker.

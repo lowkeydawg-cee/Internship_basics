@@ -52,6 +52,31 @@ def canonicalize_url(url: str) -> str:
     return urlunsplit((scheme, netloc, path, urlencode(query), ""))
 
 
+def request_url(url: str) -> str:
+    """Return ``url`` checked for safety but otherwise as the site wrote it, for fetching.
+
+    Same refusals as canonicalize_url (only http(s), no credentials, a host); the
+    fragment and tracking parameters (utm_...) are dropped, but the path and the
+    rest of the query are kept exactly. A canonical form is for comparing listings;
+    requesting it can loop forever on sites that redirect /feed to /feed/
+    (help.unhcr.org, chevening.org and the national internship call on lmis.ippis.rw
+    all do).
+    """
+    canonicalize_url(url)  # raises UnsafeUrlError for anything unsafe
+    parts = urlsplit(url.strip())
+    netloc = (parts.hostname or "").lower().rstrip(".")
+    if parts.port:
+        netloc = f"{netloc}:{parts.port}"
+    query = urlencode(
+        [
+            (k, v)
+            for k, v in parse_qsl(parts.query, keep_blank_values=True)
+            if not k.lower().startswith(_TRACKING_PREFIXES) and k.lower() not in _TRACKING_KEYS
+        ]
+    )
+    return urlunsplit((parts.scheme.lower(), netloc, parts.path or "/", query, ""))
+
+
 def hostname(url: str) -> str:
     return (urlsplit(url).hostname or "").lower().rstrip(".")
 

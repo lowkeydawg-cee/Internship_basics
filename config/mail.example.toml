@@ -1,0 +1,11 @@
+# Copy this file to config/mail.toml (gitignored) on your own computer.
+#
+# BackToIt reads Gmail with Google's read-only permission (gmail.readonly): Google
+# itself blocks sending, deleting or changing mail. It keeps only the sender, subject,
+# date and one short quote of mail about an application you track. Setup steps are in
+# the README section "Replies from your inbox".
+[mail]
+address = "you@gmail.com"
+# client_file = "config/google-oauth-client.json"   # downloaded from Google Cloud
+# token_file = "var/gmail-token.json"                # written by `backtoit inbox --connect`
+# lookback_days = 90

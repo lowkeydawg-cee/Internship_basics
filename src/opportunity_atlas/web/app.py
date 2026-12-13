@@ -18,6 +18,7 @@ from datetime import UTC, date, datetime, timedelta
 from importlib import resources
 from pathlib import Path
 from typing import Annotated, Any
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
@@ -32,6 +33,7 @@ from opportunity_atlas.cv.extract import ALLOWED_SUFFIXES, MAX_CV_BYTES, cv_text
 from opportunity_atlas.cv.reader import CvReading, read_cv
 from opportunity_atlas.domain.models import Opportunity, ReviewStatus, Source
 from opportunity_atlas.domain.profile import CandidateProfile
+from opportunity_atlas.mail.reader import KIND_LABELS
 from opportunity_atlas.matching.crosscheck import CrossCheckResult
 from opportunity_atlas.matching.cv_match import MatchResult, match_all
 from opportunity_atlas.matching.eligibility import EligibilityResult
@@ -85,6 +87,33 @@ def _safe_link(url: str | None) -> str | None:
         return canonicalize_url(url)
     except UnsafeUrlError:
         return None
+
+
+_HOME_PATHS = {"", "/", "/index.html", "/index.htm", "/index.php", "/home"}
+
+
+def _site(host: str) -> str:
+    return ".".join(host.lower().split(".")[-2:])
+
+
+def apply_target(c: Any) -> tuple[str | None, bool]:
+    """Where the Apply button goes: (url, direct).
+
+    direct is True when the listing's own link points at this opportunity. A bare
+    home page (no path, no query) on another site, or an index page, says nothing
+    about this listing and may not even load (the national internship call linked
+    to rdb.rw's home page). Then the button opens the official call the listing was
+    read from instead, and says so.
+    """
+    link = _safe_link(c.apply_url.value)
+    source = _safe_link(str(c.source_url))
+    if link:
+        u, s = urlsplit(link), urlsplit(source or "")
+        homepage = u.path in _HOME_PATHS and not u.query
+        index_page = u.path.lower().startswith("/index.")
+        if not ((homepage and _site(u.netloc) != _site(s.netloc)) or index_page):
+            return link, True
+    return source, False
 
 
 def _load(model: Any, raw: str | None) -> Any:
@@ -439,7 +468,7 @@ def create_app(
         finally:
             r.close()
         opps = [o for o in all_opps if keep(o.source_id, with_demo)]
-        apply_links = {o.id: _safe_link(o.candidate.apply_url.value) for o in opps}
+        apply_links = {o.id: apply_target(o.candidate) for o in opps}
         demo_hidden = len(all_opps) - len(opps)
         since = datetime.fromisoformat(previous) if previous else None
         new_ids = {
@@ -630,6 +659,27 @@ def create_app(
         anchor = "#r-" + opportunity_id.replace(":", "-") if target != "/applications" else ""
         return RedirectResponse(f"{target}{anchor}", status_code=303)
 
+    @app.post("/applications/inbox")
+    def resolve_inbox(
+        csrf: str = Form(...), finding_id: str = Form(...), action: str = Form(...)
+    ) -> RedirectResponse:
+        """You decide on a reply the reader was unsure about: apply its step, or not."""
+        if not hmac.compare_digest(csrf, token):
+            raise HTTPException(status_code=403, detail="invalid form token")
+        if action not in ("apply", "dismiss"):
+            raise HTTPException(status_code=400, detail="unknown action")
+        r = repo()
+        try:
+            f = next((x for x in r.mail_findings() if x.id == finding_id), None)
+            if f is None or f.decision != "review":
+                raise HTTPException(status_code=404, detail="nothing to decide")
+            if action == "apply" and f.opportunity_id and f.new_status in STATUSES:
+                r.set_application(f.opportunity_id, f.new_status)
+            r.resolve_mail(finding_id)
+        finally:
+            r.close()
+        return RedirectResponse("/applications#inbox", status_code=303)
+
     @app.get("/applications", response_class=HTMLResponse)
     def applications_screen() -> HTMLResponse:
         today = datetime.now(UTC).date()
@@ -637,8 +687,27 @@ def create_app(
         try:
             tracked = r.applications()
             by_id = {o.id: o for o in r.list_opportunities()}
+            mail = r.mail_findings()
+            last_check = r.last_mail_check()
         finally:
             r.close()
+        latest: dict[str, Any] = {}
+        for f in mail:  # newest first
+            if f.opportunity_id and f.decision != "suspicious":
+                latest.setdefault(f.opportunity_id, f)
+
+        def _title(oid: str | None) -> str:
+            o = by_id.get(oid or "")
+            return str(o.candidate.title.value or o.title) if o else "a listing"
+
+        review = [
+            {"f": f, "title": _title(f.opportunity_id), "also": [_title(x) for x in f.also]}
+            for f in mail
+            if f.decision == "review"
+        ]
+        fake = [
+            {"f": f, "title": _title(f.opportunity_id)} for f in mail if f.decision == "suspicious"
+        ]
         rows: list[dict[str, Any]] = []
         for app_row in tracked.values():
             o = by_id.get(app_row.opportunity_id)
@@ -652,8 +721,10 @@ def create_app(
                     "title": c.title.value or "untitled listing",
                     "org": c.organization.value,
                     "deadline": o.deadline,
-                    "link": _safe_link(c.apply_url.value),
+                    "link": apply_target(c)[0],
+                    "direct": apply_target(c)[1],
                     "waiting": app_row.days_waiting(today),
+                    "mail": latest.get(o.id),
                     "follow_up": app_row.needs_follow_up(today),
                 }
             )
@@ -678,6 +749,10 @@ def create_app(
             labels=STATUS_LABELS,
             follow_up_days=FOLLOW_UP_AFTER_DAYS,
             csrf=token,
+            review=review,
+            fake=fake,
+            last_check=last_check,
+            kind_labels={k.value: v for k, v in KIND_LABELS.items()},
         )
         return HTMLResponse(html)
 

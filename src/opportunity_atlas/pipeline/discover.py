@@ -54,6 +54,9 @@ from opportunity_atlas.pipeline.health import (
 from opportunity_atlas.policy.scam import FetchContext, evaluate
 from opportunity_atlas.storage.repository import Repository
 
+# Largest job-board JSON accepted in one piece (ATS boards are read whole).
+ATS_MAX_BYTES = 12_000_000
+
 
 class Fetcher(Protocol):
     def get(self, url: str, min_interval: float = ..., max_bytes: int = ...) -> FetchResult: ...
@@ -181,7 +184,12 @@ def run_discovery(
     candidates: list[ListingCandidate] = []
     result: FetchResult | None = None
     try:
-        result = fetcher.get(str(source.url), source.min_interval_seconds)
+        if source.kind in ATS_KINDS:
+            # A whole job board is one JSON document; Zipline's is 3.4 MB. Cut at the
+            # page limit it was not valid JSON any more and the source looked broken.
+            result = fetcher.get(str(source.url), source.min_interval_seconds, ATS_MAX_BYTES)
+        else:
+            result = fetcher.get(str(source.url), source.min_interval_seconds)
         if not path_allowed(result.final_url, source.allowed_paths):
             raise SecurityPolicyError(
                 f"final URL {result.final_url} is outside allowed_paths {source.allowed_paths}"

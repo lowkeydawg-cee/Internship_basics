@@ -122,3 +122,50 @@ def test_redirect_loop_bounded() -> None:
 
     with pytest.raises(FetchError, match="too many redirects"):
         make_client(h).get("https://example.edu/0")
+
+
+def test_trailing_slash_redirect_is_followed_not_looped() -> None:
+    """help.unhcr.org, chevening.org and lmis.ippis.rw redirect /feed to /feed/.
+
+    Requesting the canonical form (slash removed) used to loop until "too many
+    redirects" and the source was marked failed.
+    """
+    seen: list[str] = []
+
+    def h(req: httpx.Request) -> httpx.Response:
+        if req.url.path == "/robots.txt":
+            return httpx.Response(404)
+        seen.append(req.url.path)
+        if not req.url.path.endswith("/"):
+            return httpx.Response(301, headers={"location": req.url.path + "/"})
+        return httpx.Response(200, text="<rss/>")
+
+    r = make_client(h).get("https://help.example.org/rwanda/feed/")
+    assert r.status == 200
+    assert seen == ["/rwanda/feed/"]  # asked for exactly what the source says
+    r = make_client(h).get("https://help.example.org/rwanda/feed")
+    assert r.final_url == "https://help.example.org/rwanda/feed/"
+    assert r.redirects == ("https://help.example.org/rwanda/feed/",)
+
+
+def test_request_url_keeps_the_path_but_refuses_unsafe_urls() -> None:
+    from opportunity_atlas.net.urls import UnsafeUrlError, request_url
+
+    assert (
+        request_url("HTTPS://Help.Example.ORG/a/b/?x=1#top") == "https://help.example.org/a/b/?x=1"
+    )
+    for bad in ("file:///etc/passwd", "https://user:pw@example.org/", "javascript:alert(1)"):
+        with pytest.raises(UnsafeUrlError):
+            request_url(bad)
+
+
+def test_large_job_board_is_read_whole_when_allowed() -> None:
+    big = '{"jobs": [' + ",".join(['{"id": 1, "content": "' + "x" * 1000 + '"}'] * 3000) + "]}"
+
+    def h(req: httpx.Request) -> httpx.Response:
+        if req.url.path == "/robots.txt":
+            return httpx.Response(404)
+        return httpx.Response(200, text=big)
+
+    r = make_client(h).get("https://boards-api.example.io/v1/boards/x/jobs", 0.0, 12_000_000)
+    assert len(r.text) == len(big)  # 3 MB, not cut at the 2 MB page limit

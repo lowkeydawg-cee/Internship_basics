@@ -282,9 +282,9 @@
         {% for t in r.overlap %}<button type="button" class="badge info skill-chip" data-skill="{{ t|lower }}" title="Show every listing that names {{ t }}">{{ t }}</button>{% endfor %}
       </div>
     </div>
-    {% set link = apply_links.get(r.opportunity_id) %}{% set t = my_apps.get(r.opportunity_id) %}
+    {% set link, direct = apply_links.get(r.opportunity_id, (none, false)) %}{% set t = my_apps.get(r.opportunity_id) %}
     <div class="apply-row">
-      {% if r.open and link and r.verification.level != 'rejected' and (not t or t.status == 'saved') %}<a class="btn solid apply" href="{{ link }}" target="_blank" rel="noopener noreferrer">Apply on the official page</a>{% endif %}
+      {% if r.open and link and r.verification.level != 'rejected' and (not t or t.status == 'saved') %}{% if direct %}<a class="btn solid apply" href="{{ link }}" target="_blank" rel="noopener noreferrer">Apply on the official page</a>{% else %}<a class="btn apply" href="{{ link }}" target="_blank" rel="noopener noreferrer" title="This listing gives no direct application link, so this opens the official call. It says how to apply.">Read the official call</a>{% endif %}{% endif %}
       {% if t %}<a class="badge st-{{ t.status }}" href="/applications">{{ t.label }}{% if t.days_waiting(today) is not none %} · {{ t.days_waiting(today) }} day{{ 's' if t.days_waiting(today) != 1 }}{% endif %}</a>{% endif %}
       {% if r.verification.level != 'rejected' and (not t or t.status == 'saved') %}
       <form method="post" action="/applications/mark" class="track">

@@ -262,12 +262,101 @@ def _cmd_daily(args: argparse.Namespace, s: Settings) -> int:
         ),
         flush=True,
     )
+    mail_file = Path(os.environ.get("ATLAS_MAIL_FILE", "config/mail.toml"))
+    if mail_file.exists():
+        # A mail problem is recorded on the Applied tab; it never fails the daily run.
+        _cmd_inbox(
+            argparse.Namespace(from_folder=None, json=True, connect=False, disconnect=False), s
+        )
     # A source that is blocked or down is recorded in source health; the run itself
     # only fails when nothing could be checked at all.
     return 1 if failed == len(selected) else 0
 
 
+def _cmd_inbox(args: argparse.Namespace, s: Settings) -> int:
+    """Read your Gmail with Google's read-only permission and update the tracker."""
+    from opportunity_atlas.mail.google import (
+        REVOKE_HELP,
+        GmailInbox,
+        GoogleMailError,
+        OAuthClient,
+        sign_in,
+    )
+    from opportunity_atlas.mail.messages import FolderInbox, Inbox
+    from opportunity_atlas.mail.service import check_inbox
+    from opportunity_atlas.mail.settings import MailSettingsError, load_mail_settings
+
+    own = ""
+    inbox: Inbox
+    if args.from_folder:
+        inbox = FolderInbox(Path(args.from_folder))
+    else:
+        try:
+            ms = load_mail_settings(Path(os.environ.get("ATLAS_MAIL_FILE", "config/mail.toml")))
+        except MailSettingsError as exc:
+            print(f"error: config/mail.toml: {exc}", file=sys.stderr)
+            return 2
+        if ms is None:
+            print(
+                'Mail is not set up yet. Follow "Replies from your inbox" in the README:\n'
+                "copy config/mail.example.toml to config/mail.toml, save your Google\n"
+                "Desktop OAuth client as config/google-oauth-client.json, then run\n"
+                "`uv run backtoit inbox --connect` to sign in (read-only Gmail access).",
+                file=sys.stderr,
+            )
+            return 2
+        if args.disconnect:
+            ms.token_file.unlink(missing_ok=True)
+            print(f"Signed out on this computer. To remove access fully, visit {REVOKE_HELP}")
+            return 0
+        try:
+            client = OAuthClient.from_file(ms.client_file)
+            if args.connect:
+                who = sign_in(client, ms.token_file)
+                print(f"Connected{(' as ' + who) if who else ''} with read-only Gmail access.")
+                return 0
+        except GoogleMailError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        own = ms.address
+        inbox = GmailInbox(client, ms.token_file, ms.lookback_days)
+    sources = load_registry(s.sources_file, strict=False)
+    s.database_path.parent.mkdir(parents=True, exist_ok=True)
+    repo = SQLiteRepository(s.database_path)
+    try:
+        result = check_inbox(repo, inbox, sources, own_address=own)
+    except (GoogleMailError, OSError) as exc:
+        reason = str(exc) if isinstance(exc, GoogleMailError) else "Gmail could not be reached"
+        repo.record_mail([], 0, reason)
+        print(f"error: {reason}", file=sys.stderr)
+        return 1
+    finally:
+        repo.close()
+    print(json.dumps({"inbox": dataclasses.asdict(result)}), flush=True)
+    if not args.json:
+        print(
+            f"Read {result.read} messages. {result.matched} are about your applications:"
+            f" {result.updated} moved your tracker, {result.review} need you,"
+            f" {result.suspicious} look fake. Open /applications to see them.",
+            file=sys.stderr,
+        )
+    return 0
+
+
 UNIT_NAME = "backtoit-daily"
+WEB_UNIT = "backtoit-web"
+
+
+def _stable_uv(found: str | None) -> str:
+    """The uv command to write into a unit file.
+
+    Inside `uv run`, uv from snap resolves to a versioned path such as
+    /snap/astral-uv/1864/bin/uv, which disappears at the next snap refresh and
+    would silently stop the timer. Use the stable /snap/bin/uv link instead.
+    """
+    if found and found.startswith("/snap/astral-uv/") and Path("/snap/bin/uv").exists():
+        return "/snap/bin/uv"
+    return found or "uv"
 
 
 def _units(project: Path, uv: str, at: str) -> dict[str, str]:
@@ -286,7 +375,20 @@ def _units(project: Path, uv: str, at: str) -> dict[str, str]:
         "Persistent=true\nRandomizedDelaySec=15min\n\n"
         "[Install]\nWantedBy=timers.target\n"
     )
-    return {f"{UNIT_NAME}.service": service, f"{UNIT_NAME}.timer": timer}
+    web = (
+        "[Unit]\n"
+        "Description=BackToIt dashboard on this computer (http://127.0.0.1:8765)\n\n"
+        "[Service]\n"
+        f"WorkingDirectory={project}\n"
+        f"ExecStart={uv} run backtoit serve --host 127.0.0.1 --port 8765\n"
+        "Restart=on-failure\nRestartSec=10\n\n"
+        "[Install]\nWantedBy=default.target\n"
+    )
+    return {
+        f"{UNIT_NAME}.service": service,
+        f"{UNIT_NAME}.timer": timer,
+        f"{WEB_UNIT}.service": web,
+    }
 
 
 def _cmd_schedule(args: argparse.Namespace, s: Settings) -> int:
@@ -298,18 +400,19 @@ def _cmd_schedule(args: argparse.Namespace, s: Settings) -> int:
     if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", args.at):
         print("error: --at needs a time like 06:30 (24-hour clock)", file=sys.stderr)
         return 2
-    uv = shutil.which("uv") or "uv"
+    uv = _stable_uv(shutil.which("uv"))
     units = _units(Path.cwd(), uv, args.at)
     target = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "systemd/user"
     systemctl = shutil.which("systemctl")
     if args.uninstall:
         if systemctl:
-            subprocess.run(  # noqa: S603  # nosec B603
-                [systemctl, "--user", "disable", "--now", f"{UNIT_NAME}.timer"], check=False
-            )
+            for unit in (f"{UNIT_NAME}.timer", f"{WEB_UNIT}.service"):
+                subprocess.run(  # noqa: S603  # nosec B603
+                    [systemctl, "--user", "disable", "--now", unit], check=False
+                )
         for name in units:
             (target / name).unlink(missing_ok=True)
-        print("Daily runs turned off.")
+        print("Daily runs and the start-up dashboard are turned off.")
         return 0
     if not args.install:
         for name, text in units.items():
@@ -329,7 +432,11 @@ def _cmd_schedule(args: argparse.Namespace, s: Settings) -> int:
     target.mkdir(parents=True, exist_ok=True)
     for name, text in units.items():
         (target / name).write_text(text, "utf-8")
-    for cmd in (["daemon-reload"], ["enable", "--now", f"{UNIT_NAME}.timer"]):
+    for cmd in (
+        ["daemon-reload"],
+        ["enable", "--now", f"{UNIT_NAME}.timer"],
+        ["enable", "--now", f"{WEB_UNIT}.service"],
+    ):
         done = subprocess.run([systemctl, "--user", *cmd], check=False)  # noqa: S603  # nosec B603
         if done.returncode != 0:
             print(f"error: systemctl --user {' '.join(cmd)} failed", file=sys.stderr)
@@ -337,6 +444,7 @@ def _cmd_schedule(args: argparse.Namespace, s: Settings) -> int:
     print(
         f"Daily runs are on: every day at {args.at} (or at the next start-up if the laptop\n"
         f"was off). Check with: systemctl --user list-timers {UNIT_NAME}.timer\n"
+        "The dashboard now starts with the laptop: http://127.0.0.1:8765\n"
         "Turn off with: uv run backtoit schedule --uninstall"
     )
     return 0
@@ -665,6 +773,12 @@ def build_parser() -> argparse.ArgumentParser:
     sv.add_argument("--allow-remote", action="store_true")
     sv.add_argument("--demo", action="store_true", help="show fictional demo listings too")
     sub.add_parser("daily", help="check every enabled real source once (for a daily timer)")
+    ib = sub.add_parser("inbox", help="read your Gmail (read-only) and track who replied")
+    ib.add_argument("--from-folder", help="read .eml files from a folder instead (demo/mail)")
+    ib.add_argument("--json", action="store_true", help="only print the JSON summary")
+    ibx = ib.add_mutually_exclusive_group()
+    ibx.add_argument("--connect", action="store_true", help="sign in with Google (read-only)")
+    ibx.add_argument("--disconnect", action="store_true", help="forget the sign-in here")
     sc = sub.add_parser("schedule", help="show or install a daily timer for `backtoit daily`")
     sc.add_argument("--at", default="06:00", help="time of day, 24-hour clock (default 06:00)")
     act = sc.add_mutually_exclusive_group()
@@ -689,6 +803,7 @@ def main(argv: list[str] | None = None) -> int:
         "serve": _cmd_serve,
         "daily": _cmd_daily,
         "schedule": _cmd_schedule,
+        "inbox": _cmd_inbox,
     }[args.cmd]
     try:
         return handler(args, s)
