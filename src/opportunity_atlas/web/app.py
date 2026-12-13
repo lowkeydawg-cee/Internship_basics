@@ -765,7 +765,8 @@ def create_app(
             raise HTTPException(status_code=400, detail="unknown document")
         r = repo()
         try:
-            if r.get(opportunity_id) is None:
+            o = r.get(opportunity_id)
+            if o is None or not keep(o.source_id, show_demo):
                 raise HTTPException(status_code=404, detail="unknown listing")
             r.set_pack_item(opportunity_id, item, ready == "1")
         finally:
