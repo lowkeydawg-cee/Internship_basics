@@ -42,6 +42,12 @@ from opportunity_atlas.matching.crosscheck import CrossCheckResult
 from opportunity_atlas.matching.cv_match import MatchResult, match_all
 from opportunity_atlas.matching.eligibility import EligibilityResult
 from opportunity_atlas.matching.opportunity_type import TYPE_HELP, TYPE_LABELS, classify
+from opportunity_atlas.matching.outcomes import (
+    DIMENSIONS,
+    MIN_SENT_GROUP,
+    MIN_SENT_TOTAL,
+    learn,
+)
 from opportunity_atlas.matching.rwanda import (
     DEFAULT_FEED,
     LABELS,
@@ -518,7 +524,8 @@ def create_app(
             if cv and cv.get("confirmed_profile_json")
             else None
         )
-        results = match_all(opps, profile, as_of(opps)) if profile else []
+        lessons = learn(my_apps, {o.id: o for o in all_opps})
+        results = match_all(opps, profile, as_of(opps), lessons) if profile else []
         alerts = compute_alerts(results, marks)
         by_opp = {o.id: o for o in opps}
         skills = (
@@ -654,13 +661,16 @@ def create_app(
         r = repo()
         try:
             cv = r.latest_cv()
-            opps = [o for o in r.list_opportunities() if keep(o.source_id, show_demo)]
+            everything = r.list_opportunities()
+            tracked = r.applications()
         finally:
             r.close()
+        opps = [o for o in everything if keep(o.source_id, show_demo)]
         if not cv or not cv.get("confirmed_profile_json"):
             return [], opps
         profile = CandidateProfile.model_validate_json(str(cv["confirmed_profile_json"]))
-        return match_all(opps, profile, as_of(opps)), opps
+        lessons = learn(tracked, {o.id: o for o in everything})
+        return match_all(opps, profile, as_of(opps), lessons), opps
 
     def _draft_context(opportunity_id: str) -> dict[str, Any]:
         r = repo()
@@ -923,6 +933,10 @@ def create_app(
             kind_labels={k.value: v for k, v in KIND_LABELS.items()},
             recs=recs,
             rec_labels=REC_STATUSES,
+            lessons=learn(tracked, by_id, today),
+            dims=DIMENSIONS,
+            min_total=MIN_SENT_TOTAL,
+            min_group=MIN_SENT_GROUP,
             nudges=letter_nudges(
                 [by_id[x] for x in tracked if x in by_id],
                 {k for k, v in tracked.items() if v.status in ("saved", "applied")},

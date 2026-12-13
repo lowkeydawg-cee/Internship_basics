@@ -91,6 +91,28 @@
 </section>
 {% endif %}{% endfor %}
 
+<section class="card" id="learned">
+  <h2>What answers you</h2>
+  {% if not lessons.enough %}
+  <p class="muted">Not enough data yet: {{ lessons.sent }} of the {{ min_total }} sent applications needed{% if lessons.too_early %}, plus {{ lessons.too_early }} still inside the {{ follow_up_days }}-day fair wait{% endif %}. BackToIt counts only what this tracker shows, so it will not guess which places answer you.</p>
+  {% else %}
+  <p>{{ lessons.answered }} of your {{ lessons.sent }} sent applications got an answer{% if lessons.positive %}, {{ lessons.positive }} of them an interview or offer{% endif %}{% if lessons.median_days is not none %}; the usual wait was {{ "%.0f"|format(lessons.median_days) }} days{% endif %}.{% if lessons.too_early %} {{ lessons.too_early }} more are still inside the {{ follow_up_days }}-day fair wait and are not counted yet.{% endif %}</p>
+  <table class="learned">
+    <thead><tr><th>Group</th><th>Answered</th><th>Usual wait</th></tr></thead>
+    <tbody>
+    {% for g in lessons.groups %}
+      <tr{% if not g.enough %} class="muted"{% endif %}>
+        <td>{{ dims[g.dimension] }}: {{ g.label }}</td>
+        <td>{{ g.answered }} of {{ g.sent }}{% if not g.enough %} (needs {{ min_group }} to count){% endif %}</td>
+        <td>{% if g.median_days is not none %}{{ "%.0f"|format(g.median_days) }} days{% else %}–{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted">On Matches, open listings in a group that answers you clearly more often than your average move up a little, and the reason shows as the step "Answers you". Nothing is ever pushed down.</p>
+  {% endif %}
+</section>
+
 <section class="card" id="letters">
   <h2>Recommendation letters</h2>
   {% for n in nudges %}
