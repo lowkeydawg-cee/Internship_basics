@@ -986,3 +986,5 @@ html[data-look="glass"] .badge.k-offer, html[data-look="glass"] .badge.k-intervi
 .pack-item .tick { width: 32px; height: 32px; border-radius: 10px; padding: 0; font-weight: 800; }
 .pack-item.is-ready b { text-decoration: line-through; opacity: .7; }
 .pack-progress { margin: 6px 0 0; font-size: .92em; }
+.skill-gaps { list-style: none; padding: 0; display: grid; gap: 12px; }
+.skill-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }

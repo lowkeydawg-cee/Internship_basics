@@ -49,6 +49,7 @@ from opportunity_atlas.matching.rwanda import (
     RwandaRelevance,
 )
 from opportunity_atlas.matching.score import ScoreResult
+from opportunity_atlas.matching.skills_gap import skills_report
 from opportunity_atlas.matching.verification import VerificationResult
 from opportunity_atlas.net.urls import UnsafeUrlError, canonicalize_url
 from opportunity_atlas.notify import (
@@ -519,6 +520,15 @@ def create_app(
         )
         results = match_all(opps, profile, as_of(opps)) if profile else []
         alerts = compute_alerts(results, marks)
+        by_opp = {o.id: o for o in opps}
+        skills = (
+            skills_report(
+                [by_opp[x.opportunity_id] for x in results if x.open and x.in_default_feed],
+                profile,
+            )
+            if profile
+            else None
+        )
         summary = {
             "open": sum(1 for x in results if x.open and x.in_default_feed),
             "verified": sum(1 for x in results if x.open and x.verification.level == "verified"),
@@ -548,6 +558,7 @@ def create_app(
             defaults=defaults_from(reading) if reading else None,
             profile=profile,
             results=results,
+            skills=skills,
             visible=visible,
             shown_count=len(visible),
             radar=radar,
