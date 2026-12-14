@@ -332,6 +332,21 @@ and whether it looks fake:
 
 Try it on the fictional demo inbox: `uv run backtoit inbox --from-folder demo/mail`.
 
+## Scanned PDFs and JavaScript-only pages
+
+- **Scanned announcements.** Some official PDFs (several HEC calls) are photos of paper
+  with no text. When `pdftoppm` and `tesseract` are installed
+  (`sudo apt install poppler-utils tesseract-ocr`, plus `tesseract-ocr-fra` for
+  French), BackToIt reads them by text recognition: at most 4 pages, a time limit, a
+  private temporary folder. Anything read this way is labelled so you confirm it on the
+  PDF. Without the tools, the listing says the PDF is a scan and guesses nothing.
+- **Pages that only show listings with JavaScript** (like internship.rw). Install the
+  browser reader once: `uv sync --extra browser && uv run playwright install chromium`,
+  then set `render = true` on that source. The page is fetched politely first (robots,
+  rate limit, SSRF and redirect checks), then rendered in a headless browser that may
+  only reach the source's official domains over HTTPS (plus `render_hosts` a person
+  adds after checking them); images, downloads and service workers are off.
+
 ## Daily runs and fresh data
 
 `uv run backtoit daily` checks every enabled **real** source once (never the fictional

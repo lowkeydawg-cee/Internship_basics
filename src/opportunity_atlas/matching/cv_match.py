@@ -25,6 +25,7 @@ from opportunity_atlas.matching.opportunity_type import (
     classify,
     profile_fit,
 )
+from opportunity_atlas.matching.outcomes import BONUS, Lessons
 from opportunity_atlas.matching.rwanda import DEFAULT_FEED, LABELS, RelevanceDecision
 from opportunity_atlas.matching.score import Recommendation, ScoreResult, score
 from opportunity_atlas.matching.verification import VerificationResult, VerificationState
@@ -76,6 +77,7 @@ class MatchResult(BaseModel):
     steps: tuple[Step, ...]
     kind: TypeDecision
     kind_fits: bool | None = None
+    lift: int = 0  # small lift from "learn from replies"; shown as its own step
 
 
 _STOP = {"and", "of", "the", "in", "&", "science", "studies", "general"}
@@ -315,8 +317,30 @@ def is_duplicate(o: Opportunity) -> bool:
     return cross.primary_id not in (None, o.id)
 
 
+def _with_lift(r: MatchResult, o: Opportunity, lessons: Lessons | None) -> MatchResult:
+    if lessons is None or not r.open:
+        return r
+    g = lessons.lift_for(o)
+    if g is None:
+        return r
+    when = f", usually within {g.median_days:.0f} days" if g.median_days is not None else ""
+    step = Step(
+        name="Answers you",
+        mark=Mark.INFO,
+        text=(
+            f"{g.label} answered {g.answered} of your {g.sent} applications{when}; "
+            f"your average is {lessons.answered} of {lessons.sent}. "
+            f"Moved up a little (+{BONUS})."
+        ),
+    )
+    return r.model_copy(update={"lift": BONUS, "steps": (*r.steps, step)})
+
+
 def match_all(
-    opportunities: list[Opportunity], profile: CandidateProfile, as_of: date
+    opportunities: list[Opportunity],
+    profile: CandidateProfile,
+    as_of: date,
+    lessons: Lessons | None = None,
 ) -> list[MatchResult]:
     """Usable listings first, then by score, then by how many of your terms they name.
 
@@ -324,9 +348,9 @@ def match_all(
     keeps every copy and its cross-check.
     """
     results = [
-        match_one(o, profile, as_of)
+        _with_lift(match_one(o, profile, as_of), o, lessons)
         for o in opportunities
         if o.relevance_json and not is_duplicate(o)
     ]
-    results.sort(key=lambda r: (not r.open, -r.score.total, -len(r.overlap), r.title))
+    results.sort(key=lambda r: (not r.open, -(r.score.total + r.lift), -len(r.overlap), r.title))
     return results

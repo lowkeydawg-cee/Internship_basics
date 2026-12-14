@@ -143,6 +143,11 @@ class Source(Frozen):
     empty_state_marker: str | None = None
     # The source contract allows an empty page with no marker (e.g. a seasonal feed).
     allow_empty: bool = False
+    # The page only shows listings with JavaScript: render it with the browser reader.
+    render: bool = False
+    # Extra hosts the rendered page may call (e.g. the site's own API on another
+    # domain). A person adds these after checking them; nothing else is reachable.
+    render_hosts: tuple[str, ...] = ()
 
     @model_validator(mode="after")
     def _verified_board_needs_evidence(self) -> Self:
@@ -179,6 +184,8 @@ class ListingCandidate(Frozen):
     location: Claim
     description: Claim
     kind: OpportunityKind = OpportunityKind.UNKNOWN
+    # What the official announcement (e.g. a linked PDF) says to submit, when read.
+    requirements: Claim | None = None
 
 
 class Opportunity(Frozen):

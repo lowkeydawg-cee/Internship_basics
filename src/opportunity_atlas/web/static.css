@@ -973,3 +973,18 @@ html[data-look="glass"] .badge.st-replied, html[data-look="glass"] .badge.st-int
 html[data-look="glass"] .mail-item { background: color-mix(in srgb, var(--void, #000) 35%, transparent); border-color: color-mix(in srgb, var(--ink) 14%, transparent); }
 html[data-look="glass"] .mail-item.fake { border-color: #d64545; }
 html[data-look="glass"] .badge.k-offer, html[data-look="glass"] .badge.k-interview { background: linear-gradient(135deg, var(--glow-a), var(--glow-b)); color: #fff; border-color: transparent; }
+
+/* --- application drafts --- */
+.draft-form { display: grid; gap: 12px; }
+.draft-form label { display: grid; gap: 4px; font-weight: 600; }
+.draft-form input, .draft-form textarea { font: inherit; font-weight: 400; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line, currentColor); background: transparent; color: inherit; }
+.draft-form textarea { line-height: 1.5; resize: vertical; }
+.draft-sources { list-style: none; padding: 0; display: grid; gap: 10px; }
+.badge.src-you { color: #fff; background: #c77d1a; border-color: #c77d1a; }
+.pack-list { list-style: none; padding: 0; display: grid; gap: 10px; }
+.pack-item { display: grid; grid-template-columns: 40px 1fr; gap: 12px; align-items: start; }
+.pack-item .tick { width: 32px; height: 32px; border-radius: 10px; padding: 0; font-weight: 800; }
+.pack-item.is-ready b { text-decoration: line-through; opacity: .7; }
+.pack-progress { margin: 6px 0 0; font-size: .92em; }
+.skill-gaps { list-style: none; padding: 0; display: grid; gap: 12px; }
+.skill-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }

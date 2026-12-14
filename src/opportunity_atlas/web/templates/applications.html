@@ -67,10 +67,12 @@
         <span class="badge st-{{ x.a.status }}">{{ x.a.label }}</span>
         <a class="app-title" href="/review/{{ x.id|urlencode }}">{{ x.title }}</a>
         <div class="muted">{{ x.org or "organization not stated" }}{% if x.deadline %} · deadline {{ x.deadline }}{% endif %}{% if x.a.applied_at %} · applied {{ x.a.applied_at[:10] }}{% endif %}{% if x.a.replied_at %} · answer recorded {{ x.a.replied_at[:10] }}{% endif %}</div>
+        {% if x.pack %}<p class="pack-progress"><a href="/drafts/{{ x.id }}#pack">Documents: {{ x.pack | selectattr("ready") | list | length }} of {{ x.pack | length }} ready</a></p>{% endif %}
         {% if x.mail %}<p class="mail-latest"><span class="badge k-{{ x.mail.kind }}">{{ kind_labels.get(x.mail.kind, x.mail.kind) }}</span> {{ x.mail.received_at[:10] }} · {{ x.mail.sender }}: <q>{{ x.mail.quote }}</q></p>{% endif %}
         {% if x.waiting is not none %}<p class="waiting{{ ' nudge' if x.follow_up }}">{% if x.follow_up %}No reply after {{ x.waiting }} days. A short, polite follow-up email to the organisation is reasonable now.{% else %}Waiting {{ x.waiting }} day{{ 's' if x.waiting != 1 }}.{% endif %}</p>{% endif %}
       </div>
       <div class="app-actions">
+        {% if x.a.status == 'saved' %}<a class="btn" href="/drafts/{{ x.id }}">Draft application</a>{% endif %}
         {% if x.link and x.a.status == 'saved' %}<a class="btn solid" href="{{ x.link }}" target="_blank" rel="noopener noreferrer">{{ 'Apply on the official page' if x.direct else 'Read the official call' }}</a>{% endif %}
         <form method="post" action="/applications/mark" class="app-status">
           <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -88,5 +90,61 @@
   </ul>
 </section>
 {% endif %}{% endfor %}
+
+<section class="card" id="learned">
+  <h2>What answers you</h2>
+  {% if not lessons.enough %}
+  <p class="muted">Not enough data yet: {{ lessons.sent }} of the {{ min_total }} sent applications needed{% if lessons.too_early %}, plus {{ lessons.too_early }} still inside the {{ follow_up_days }}-day fair wait{% endif %}. BackToIt counts only what this tracker shows, so it will not guess which places answer you.</p>
+  {% else %}
+  <p>{{ lessons.answered }} of your {{ lessons.sent }} sent applications got an answer{% if lessons.positive %}, {{ lessons.positive }} of them an interview or offer{% endif %}{% if lessons.median_days is not none %}; the usual wait was {{ "%.0f"|format(lessons.median_days) }} days{% endif %}.{% if lessons.too_early %} {{ lessons.too_early }} more are still inside the {{ follow_up_days }}-day fair wait and are not counted yet.{% endif %}</p>
+  <table class="learned">
+    <thead><tr><th>Group</th><th>Answered</th><th>Usual wait</th></tr></thead>
+    <tbody>
+    {% for g in lessons.groups %}
+      <tr{% if not g.enough %} class="muted"{% endif %}>
+        <td>{{ dims[g.dimension] }}: {{ g.label }}</td>
+        <td>{{ g.answered }} of {{ g.sent }}{% if not g.enough %} (needs {{ min_group }} to count){% endif %}</td>
+        <td>{% if g.median_days is not none %}{{ "%.0f"|format(g.median_days) }} days{% else %}–{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted">On Matches, open listings in a group that answers you clearly more often than your average move up a little, and the reason shows as the step "Answers you". Nothing is ever pushed down.</p>
+  {% endif %}
+</section>
+
+<section class="card" id="letters">
+  <h2>Recommendation letters</h2>
+  {% for n in nudges %}
+  <p class="{{ 'warn-text' if n.urgent }}"><b>{{ n.title }}</b> needs {{ n.needed }} letter{{ 's' if n.needed != 1 }}; {{ n.have }} secured{% if n.days_left is not none %}, closes in {{ n.days_left }} day{{ 's' if n.days_left != 1 }}{% endif %}.{% if n.urgent %} Ask now: most people need two to three weeks.{% endif %}</p>
+  {% endfor %}
+  {% if recs %}
+  <ul class="mail-list">
+  {% for r in recs %}
+    <li class="mail-item rec">
+      <b>{{ r.name }}</b>{% if r.role %} <span class="muted">· {{ r.role }}</span>{% endif %}
+      <div class="muted">{% if r.opportunity_id %}for {{ titles.get(r.opportunity_id, "a listing") }}{% else %}any application{% endif %}{% if r.asked_on %} · asked {{ r.asked_on }}{% endif %}</div>
+      <form method="post" action="/recommenders" class="mail-actions">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="rec_id" value="{{ r.id }}">
+        <input type="hidden" name="action" value="update">
+        <label class="sr-only" for="rs-{{ r.id }}">Status</label>
+        <select name="status" id="rs-{{ r.id }}">{% for k, v in rec_labels.items() %}<option value="{{ k }}"{{ ' selected' if k == r.status }}>{{ v }}</option>{% endfor %}</select>
+        <button>Update</button>
+      </form>
+    </li>
+  {% endfor %}
+  </ul>
+  {% endif %}
+  <form method="post" action="/recommenders" class="draft-form rec-add">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="action" value="add">
+    <label>Who <input name="name" maxlength="80" required placeholder="e.g. Dr. Uwase"></label>
+    <label>Role <input name="role" maxlength="80" placeholder="e.g. my supervisor at UR"></label>
+    <label>For <select name="opportunity_id"><option value="">any application</option>{% for k, t in titles.items() %}<option value="{{ k }}">{{ t }}</option>{% endfor %}</select></label>
+    <label>Status <select name="status">{% for k, v in rec_labels.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+    <button class="solid">Add</button>
+  </form>
+</section>
 {% endif %}
 {% endblock %}

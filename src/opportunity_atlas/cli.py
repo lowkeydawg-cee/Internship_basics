@@ -136,9 +136,12 @@ def _crawl(
     failed = 0
     domains = registry_domains(sources)
     for src in selected:
-        run = run_discovery(
-            src, fetcher, repo, today=as_of, profile=profile, registry_domains=domains
-        )
+        f: Fetcher = fetcher
+        if src.render and isinstance(fetcher, PoliteHttpClient):
+            from opportunity_atlas.net.browser import BrowserFetcher
+
+            f = BrowserFetcher(fetcher, src, fetcher.user_agent)
+        run = run_discovery(src, f, repo, today=as_of, profile=profile, registry_domains=domains)
         failed += int(run.status.value == "failed" and src.id not in expected_failures)
         print(run.model_dump_json())
         health = repo.health_history(src.id)

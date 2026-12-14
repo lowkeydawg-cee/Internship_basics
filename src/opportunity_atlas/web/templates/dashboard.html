@@ -294,6 +294,7 @@
         {% if not t %}<button name="status" value="saved" class="btn-quiet">Save</button>{% endif %}
         <button name="status" value="applied" class="btn-quiet">I applied</button>
       </form>
+      <a class="btn-quiet draft-link" href="/drafts/{{ r.opportunity_id }}">Draft</a>
       {% endif %}
     </div>
     <button type="button" class="star" data-star="{{ r.opportunity_id }}" aria-pressed="false" title="Add to my shortlist (kept on this computer only)" hidden>☆</button>
@@ -312,6 +313,22 @@
 <p class="muted empty" id="empty" {{ 'hidden' if shown_count else '' }}>No listings in this view. {% if total == 0 %}Run <span class="quote">uv run backtoit seed-demo</span> to load the listings.{% else %}Try “everything”, “include general international” or Clear filters.{% endif %}</p>
 </section>
 
+
+{% if skills and skills.gaps %}
+<section class="card" id="skills"><h2>Skills employers keep asking for</h2>
+<p class="muted">Across the {{ skills.listings }} open listings in your feed. Your confirmed CV does not show these yet. Each count links to the listings' own words; the courses are free places to start, chosen by BackToIt, not by the listings.</p>
+<ul class="skill-gaps">
+{% for g in skills.gaps %}
+  <li class="skill-gap">
+    <div class="skill-head"><b>{{ g.skill }}</b> <span class="badge">{{ g.count }} listing{{ 's' if g.count != 1 }}</span> <a class="btn-quiet" href="{{ g.url }}" target="_blank" rel="noopener noreferrer">{{ g.course }}</a></div>
+    <details><summary>Where it is asked</summary><ul class="reasons">{% for id, title, q in g.examples %}<li><a href="/review/{{ id|urlencode }}">{{ title }}</a>: <q>{{ q }}</q></li>{% endfor %}</ul></details>
+  </li>
+{% endfor %}
+</ul>
+{% if skills.strengths %}<p class="muted">Already on your CV and asked for: {% for k, n in skills.strengths %}{{ k }} ({{ n }}){{ ", " if not loop.last }}{% endfor %}.</p>{% endif %}
+<p class="muted">Learned one? Add it to your CV with where you used it, upload again and confirm.</p>
+</section>
+{% endif %}
 <section class="card" id="how-verified"><h2>4 · How verified is the information?</h2>
 <p class="muted">Each result above carries one of these levels. Click a level to show only those results. The checks themselves are listed on each listing's review page.</p>
 <table><thead><tr><th>Level</th><th>What it means</th></tr></thead><tbody>

@@ -11,6 +11,7 @@ import asyncio
 import hashlib
 import hmac
 import json
+import re
 import secrets
 import uuid
 from collections.abc import Awaitable, Callable
@@ -18,7 +19,7 @@ from datetime import UTC, date, datetime, timedelta
 from importlib import resources
 from pathlib import Path
 from typing import Annotated, Any
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
@@ -31,13 +32,22 @@ from opportunity_atlas.config import Settings
 from opportunity_atlas.cv.confirm import build_profile, defaults_from
 from opportunity_atlas.cv.extract import ALLOWED_SUFFIXES, MAX_CV_BYTES, cv_text
 from opportunity_atlas.cv.reader import CvReading, read_cv
+from opportunity_atlas.documents.pack import letter_nudges, pack_for
+from opportunity_atlas.documents.requirements import CATALOG
 from opportunity_atlas.domain.models import Opportunity, ReviewStatus, Source
 from opportunity_atlas.domain.profile import CandidateProfile
+from opportunity_atlas.drafts import GAP, build_draft, gmail_compose_url, mailto_url
 from opportunity_atlas.mail.reader import KIND_LABELS
 from opportunity_atlas.matching.crosscheck import CrossCheckResult
 from opportunity_atlas.matching.cv_match import MatchResult, match_all
 from opportunity_atlas.matching.eligibility import EligibilityResult
 from opportunity_atlas.matching.opportunity_type import TYPE_HELP, TYPE_LABELS, classify
+from opportunity_atlas.matching.outcomes import (
+    DIMENSIONS,
+    MIN_SENT_GROUP,
+    MIN_SENT_TOTAL,
+    learn,
+)
 from opportunity_atlas.matching.rwanda import (
     DEFAULT_FEED,
     LABELS,
@@ -45,6 +55,7 @@ from opportunity_atlas.matching.rwanda import (
     RwandaRelevance,
 )
 from opportunity_atlas.matching.score import ScoreResult
+from opportunity_atlas.matching.skills_gap import skills_report
 from opportunity_atlas.matching.verification import VerificationResult
 from opportunity_atlas.net.urls import UnsafeUrlError, canonicalize_url
 from opportunity_atlas.notify import (
@@ -77,6 +88,17 @@ CSP = (
 )
 ACTIONS = {"approve", "reject", "mark_uncertain"}
 MAX_NOTE = 2000
+
+
+REQUIREMENT_KEYS = frozenset(k for k, _, _ in CATALOG)
+REC_STATUSES = {
+    "to_ask": "To ask",
+    "asked": "Asked",
+    "promised": "Said yes",
+    "sent": "Letter sent",
+    "declined": "Declined",
+}
+EMAIL_ONLY = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 
 
 def _safe_link(url: str | None) -> str | None:
@@ -502,8 +524,18 @@ def create_app(
             if cv and cv.get("confirmed_profile_json")
             else None
         )
-        results = match_all(opps, profile, as_of(opps)) if profile else []
+        lessons = learn(my_apps, {o.id: o for o in all_opps})
+        results = match_all(opps, profile, as_of(opps), lessons) if profile else []
         alerts = compute_alerts(results, marks)
+        by_opp = {o.id: o for o in opps}
+        skills = (
+            skills_report(
+                [by_opp[x.opportunity_id] for x in results if x.open and x.in_default_feed],
+                profile,
+            )
+            if profile
+            else None
+        )
         summary = {
             "open": sum(1 for x in results if x.open and x.in_default_feed),
             "verified": sum(1 for x in results if x.open and x.verification.level == "verified"),
@@ -533,6 +565,7 @@ def create_app(
             defaults=defaults_from(reading) if reading else None,
             profile=profile,
             results=results,
+            skills=skills,
             visible=visible,
             shown_count=len(visible),
             radar=radar,
@@ -628,13 +661,156 @@ def create_app(
         r = repo()
         try:
             cv = r.latest_cv()
-            opps = [o for o in r.list_opportunities() if keep(o.source_id, show_demo)]
+            everything = r.list_opportunities()
+            tracked = r.applications()
         finally:
             r.close()
+        opps = [o for o in everything if keep(o.source_id, show_demo)]
         if not cv or not cv.get("confirmed_profile_json"):
             return [], opps
         profile = CandidateProfile.model_validate_json(str(cv["confirmed_profile_json"]))
-        return match_all(opps, profile, as_of(opps)), opps
+        lessons = learn(tracked, {o.id: o for o in everything})
+        return match_all(opps, profile, as_of(opps), lessons), opps
+
+    def _draft_context(opportunity_id: str) -> dict[str, Any]:
+        r = repo()
+        try:
+            o = r.get(opportunity_id)
+            cv = r.latest_cv()
+            saved = r.get_draft(opportunity_id)
+            name = r.get_state("applicant_name") or ""
+            ready = r.pack().get(opportunity_id, set())
+        finally:
+            r.close()
+        if o is None or not keep(o.source_id, show_demo):
+            raise HTTPException(status_code=404, detail="unknown listing")
+        pack = pack_for(o, ready)
+        if not cv or not cv.get("confirmed_profile_json"):
+            return {"o": o, "no_profile": True, "pack": pack}
+        profile = CandidateProfile.model_validate_json(str(cv["confirmed_profile_json"]))
+        src = _registry().get(o.source_id)
+        fresh = build_draft(o, profile, src.official_domains if src else (), name)
+        to = (
+            saved["to_addr"]
+            if saved
+            else (fresh.route.to or "" if fresh.route.how == "email" else "")
+        )
+        subject = saved["subject"] if saved else fresh.subject
+        body = saved["body"] if saved else fresh.body
+        gaps = GAP.findall(f"{subject}\n{body}")
+        can_send = not gaps and bool(to) and bool(EMAIL_ONLY.fullmatch(to))
+        return {
+            "o": o,
+            "no_profile": False,
+            "draft": fresh,
+            "to": to,
+            "subject": subject,
+            "body": body,
+            "name": name,
+            "gaps": gaps,
+            "saved": saved,
+            "gmail": gmail_compose_url(to, subject, body) if can_send else None,
+            "mailto": mailto_url(to, subject, body) if can_send else None,
+            "official": _safe_link(o.candidate.apply_url.value) or _safe_link(o.canonical_url),
+            "pack": pack,
+        }
+
+    @app.get("/drafts/{opportunity_id:path}", response_class=HTMLResponse)
+    def draft_page(opportunity_id: str) -> HTMLResponse:
+        ctx = _draft_context(opportunity_id)
+        html = env.get_template("draft.html").render(nav="applications", csrf=token, **ctx)
+        return HTMLResponse(html)
+
+    @app.post("/drafts/{opportunity_id:path}")
+    def draft_save(
+        opportunity_id: str,
+        csrf: str = Form(...),
+        action: str = Form("save"),
+        to: str = Form(""),
+        subject: str = Form(""),
+        body: str = Form(""),
+        name: str = Form(""),
+    ) -> RedirectResponse:
+        """Save your edits (or start over). Nothing is sent from here."""
+        if not hmac.compare_digest(csrf, token):
+            raise HTTPException(status_code=403, detail="invalid form token")
+        to = to.strip()
+        if to and not EMAIL_ONLY.fullmatch(to):
+            raise HTTPException(status_code=400, detail="'To' must be one email address")
+        if len(body) > 8000 or len(subject) > 300 or len(name) > 120:
+            raise HTTPException(status_code=400, detail="draft too long")
+        r = repo()
+        try:
+            o = r.get(opportunity_id)
+            if o is None:
+                raise HTTPException(status_code=404, detail="unknown listing")
+            if action == "reset":
+                r.delete_draft(opportunity_id)
+            else:
+                if name.strip():
+                    r.set_state("applicant_name", name.strip())
+                r.save_draft(opportunity_id, to, subject.strip(), body.replace("\r\n", "\n"))
+        finally:
+            r.close()
+        return RedirectResponse(f"/drafts/{quote(opportunity_id, safe=':')}#send", status_code=303)
+
+    @app.post("/pack/{opportunity_id:path}")
+    def pack_tick(
+        opportunity_id: str, csrf: str = Form(...), item: str = Form(...), ready: str = Form("1")
+    ) -> RedirectResponse:
+        """Tick a document as ready (or not) for one listing."""
+        if not hmac.compare_digest(csrf, token):
+            raise HTTPException(status_code=403, detail="invalid form token")
+        if item not in REQUIREMENT_KEYS:
+            raise HTTPException(status_code=400, detail="unknown document")
+        r = repo()
+        try:
+            o = r.get(opportunity_id)
+            if o is None or not keep(o.source_id, show_demo):
+                raise HTTPException(status_code=404, detail="unknown listing")
+            r.set_pack_item(opportunity_id, item, ready == "1")
+        finally:
+            r.close()
+        return RedirectResponse(f"/drafts/{quote(opportunity_id, safe=':')}#pack", status_code=303)
+
+    @app.post("/recommenders")
+    def recommenders_edit(
+        csrf: str = Form(...),
+        action: str = Form("add"),
+        rec_id: str = Form(""),
+        name: str = Form(""),
+        role: str = Form(""),
+        opportunity_id: str = Form(""),
+        status: str = Form("to_ask"),
+    ) -> RedirectResponse:
+        """Keep track of who you asked for a letter. Name and role only."""
+        if not hmac.compare_digest(csrf, token):
+            raise HTTPException(status_code=403, detail="invalid form token")
+        if status not in REC_STATUSES or action not in ("add", "update", "delete"):
+            raise HTTPException(status_code=400, detail="unknown status")
+        r = repo()
+        try:
+            if action == "delete":
+                r.delete_recommender(rec_id)
+            elif action == "update":
+                rec = next((x for x in r.recommenders() if x["id"] == rec_id), None)
+                if rec is None:
+                    raise HTTPException(status_code=404, detail="unknown recommender")
+                r.save_recommender(
+                    str(rec["name"]), str(rec["role"]), rec["opportunity_id"], status, rec_id
+                )
+            else:
+                name = " ".join(name.split())[:80]
+                if not name:
+                    raise HTTPException(status_code=400, detail="name needed")
+                if opportunity_id and r.get(opportunity_id) is None:
+                    raise HTTPException(status_code=404, detail="unknown listing")
+                r.save_recommender(
+                    name, " ".join(role.split())[:80], opportunity_id or None, status
+                )
+        finally:
+            r.close()
+        return RedirectResponse("/applications#letters", status_code=303)
 
     @app.post("/applications/mark")
     def mark_application(
@@ -689,6 +865,8 @@ def create_app(
             by_id = {o.id: o for o in r.list_opportunities()}
             mail = r.mail_findings()
             last_check = r.last_mail_check()
+            ready_by = r.pack()
+            recs = r.recommenders()
         finally:
             r.close()
         latest: dict[str, Any] = {}
@@ -725,6 +903,7 @@ def create_app(
                     "direct": apply_target(c)[1],
                     "waiting": app_row.days_waiting(today),
                     "mail": latest.get(o.id),
+                    "pack": pack_for(o, ready_by.get(o.id, set())),
                     "follow_up": app_row.needs_follow_up(today),
                 }
             )
@@ -753,6 +932,23 @@ def create_app(
             fake=fake,
             last_check=last_check,
             kind_labels={k.value: v for k, v in KIND_LABELS.items()},
+            recs=recs,
+            rec_labels=REC_STATUSES,
+            lessons=learn(tracked, by_id, today),
+            dims=DIMENSIONS,
+            min_total=MIN_SENT_TOTAL,
+            min_group=MIN_SENT_GROUP,
+            nudges=letter_nudges(
+                [by_id[x] for x in tracked if x in by_id],
+                {k for k, v in tracked.items() if v.status in ("saved", "applied")},
+                recs,
+                today,
+            ),
+            titles={
+                k: str(by_id[k].candidate.title.value or by_id[k].title)
+                for k in tracked
+                if k in by_id
+            },
         )
         return HTMLResponse(html)
 
