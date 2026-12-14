@@ -9,6 +9,7 @@ labelled "read by text recognition" for you to confirm on the PDF itself.
 
 from __future__ import annotations
 
+import hashlib
 import shutil
 import subprocess  # nosec B404 - fixed argument lists, no shell
 import tempfile
@@ -46,8 +47,28 @@ def _langs(runner: Runner, tesseract: str) -> str:
     return "eng+fra" if {"eng", "fra"} <= have else OCR_LANGS
 
 
+# Successful readings by PDF hash: the same scan is read once per process (a daily run
+# sees the same announcement PDFs from several listings). Bounded, never written to disk.
+_CACHE: dict[str, OcrText] = {}
+_CACHE_MAX = 64
+
+
 def ocr_pdf(content: bytes, runner: Runner = _run) -> OcrText:
     """Recognise the text of the first pages of a scanned PDF. Never raises."""
+    if runner is not _run:
+        return _ocr(content, runner)
+    key = hashlib.sha256(content).hexdigest()
+    if key in _CACHE:
+        return _CACHE[key]
+    result = _ocr(content, runner)
+    if result.text is not None:
+        if len(_CACHE) >= _CACHE_MAX:
+            _CACHE.pop(next(iter(_CACHE)))
+        _CACHE[key] = result
+    return result
+
+
+def _ocr(content: bytes, runner: Runner) -> OcrText:
     pdftoppm, tesseract = shutil.which("pdftoppm"), shutil.which("tesseract")
     if not (pdftoppm and tesseract):
         return OcrText(None, "text recognition is not installed (poppler-utils, tesseract-ocr)")
